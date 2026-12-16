@@ -7,9 +7,10 @@ Last updated: 2026-11-30
 
 Hard bans for ALL drafts (replies, posts, hooks, threads). Every drafting bot must check this section before writing:
 - **"X is what most people miss" / "what most people miss" / "the part most people ignore"** (Ali flagged Nov 27, 2026 as a dead-giveaway AI slop tell). Write the concrete point or plain praise directly instead ("that's gold..", "that part matters a lot").
-- **"It's not X, it's Y" / "That's not X — it's Y"** antithetical contrast frames. Just state what it is directly.
-- **Em dashes (`—`)** anywhere in any draft. Use `..`, a comma, or a period instead.
-- **"Here's the thing" / "Let that sink in" / "Read that again" / "Game changer" / "Quietly doing X" / "Unlock" / "Delve" / "Tapestry" / "Testament to"**. Use plain, conversational words.
+- **"It's not X, it's Y" / "That's not X, it's Y"** antithetical contrast frames. Just state what it is directly.
+- **Em dashes** anywhere in any draft. Use a comma, colon, or period instead.
+- **"Here's the thing" / "The catch" / "The catch is" / "Here's the catch" / "Let that sink in" / "Read that again" / "Game changer" / "Quietly doing X" / "Unlock" / "Delve" / "Tapestry" / "Testament to"**. Use plain, conversational words. (Ali flagged `"the catch"` on Dec 16, 2026 as dead-giveaway AI slop.)
+- **"Most people..." / "Most founders..." / "Most developers..." generic opener** (Ali flagged Dec 16, 2026 alongside `"not X, it's Y"`). Open directly with a real Ryan hook from `rules/hooks/ryan-50-hooks.md` (Curiosity Gap, Contrarian/Side-Picking, or direct `Stop X / Start Y` command) instead of lecturing `"most people"`.
 - **Observer/narrator filler ("curious how...", "the part I'd study...")** that echoes the author's post back to them. Ask the direct question or give a concrete reaction.
 - **"I'd <verb>..." / "i'd ..." / "I would ..." / "I wouldn't ..." / "if I were you" / "I'd probably" advice framing** (Ali flagged Nov 29, 2026 as a clear AI-slop signal; hard ban after a @ryanvogel redraft repeated it). Never frame a tip as what you would do. Write the useful observation or tip directly ("an action log with undo can do a lot for trust", not "i'd keep each agent to one job"). A pre-push lint in `/workspace/x-growth/reply-bot/lint-drafts.py` rejects these in draft text.
 - **"Here's why X matters" / "Why this matters:" / "This is why it matters"** announcing a point before making it (Graphite counts put "this matters" at about 116x and "why _ matters" at about 92x pre-ChatGPT web text, per Tejas Kumar, Oct 2026). Just make the point ("caching fixed most of it for us").

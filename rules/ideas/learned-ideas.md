@@ -1,5 +1,9 @@
 # Learned Post-Ideation Preferences
 
+**Ali's writing only, Dec 16, 2026 Damascus.** Apply `rules/RULES.md` section 5 to all drafting, examples, learning passes and briefs. Use verified self-written posts and replies or just the substantive insight Ali personally added. Ignore unchanged approvals, generated redrafts, cosmetic edits and uncertain authorship, including historical examples. Direct feedback still applies.
+
+Dashboard event excerpts below are audit records only. Use them for matching and operational history. Keep direct instructions separate. Never feed unverified wording into drafting briefs.
+
 Persistent learning log for Ali Homsi's (`@Ali_Homsi`) post-ideation workflow. Mirrors `rules/reply-bot/learned-preferences.md`, but strictly for original posts, quote-posts, prompt sheets, and weekly pillars.
 
 Updated automatically at the start of every post-ideation run (from `grok_export.py export` diffs of `ideas` and `idea_redrafts`) and every Saturday morning Damascus (from `own_posts` performance analytics).
@@ -23,6 +27,11 @@ All 5 cards from the Dec 16 morning batch (`#874` to `#878`) were rejected by Al
 6. **What Ali Actually Posted (Dec 9 to 15, 2026 baseline):**
    - Copy-pasteable agent prompts & drop-in sheets (`2132798942110753258` Lauren Tan skill audit sheet; `2132585913712828482` $0 contact shortlist via Monid API; `2132434332551672150` Level 0 to 7 Grok Bot playbook, 871 views / 3 bm; `2132174931320533231` ChatGPT prompt to apply Dan Koe's article; `2132048965675680165` $10 CommandCode DeepSeek V4.1 Flash + Neon build rules).
    - Direct, natural builder opinions & reactions (`2130775370571886828` switching models/providers in T3, 1.2k views; `2132020112630992940` T3 vs ChatGPT/Claude desktop apps; `2132523702478618882` T3 adding background compaction; `2131177895699603965` X hiding view counts helping small creators; `2130886223166377988` AI reasoning/secret language).
+7. **Live Calibration Rules (Dec 16, 2026 evening Damascus, HARD):**
+   - **Never skip `rules/hooks/ryan-50-hooks.md`:** Every draft (including quick chat drafts) MUST explicitly pick a high-pull hook lever from `ryan-50-hooks.md` (Ali's priority: Curiosity Gap, Contrarian/Side-Picking, Specific Proof, Save-Worthy Promise) and run `slop-banlist.md` + Python lint checks BEFORE showing a single word. Never default to a soft explanatory opener.
+   - **New explicit slop bans:** `"the catch"` / `"the catch is"` / `"here's the catch"` AND `"Most people..."` generic openers (same synthetic AI rhythm as `"not X, it's Y"`).
+   - **Approved benchmark (Dec 16):** Ryan #10 (`Stop X. Do Y instead.`) on `@poteto` QT (`2132991639727849748`): `"Stop trying to one-shot a clean UI with AI. Ask your agent for 5 weird throwaway versions behind one switcher instead."`
+   - **Always include direct tweet URLs** for every QT candidate pitched or drafted.
 
 ## Seeded Baseline Lessons (Dec 15, 2026 Damascus)
 
