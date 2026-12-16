@@ -6,7 +6,7 @@ Zero em dashes or en dashes. Never write `"I'd <verb>"`, `"i would"`, or `"if I 
 
 ## 1. Hard Content & Anti-Slop Bans (Always Enforced)
 
-1. **Zero em/en dashes (`—`, `–`) and `--`:** Fail any draft or `why` line containing them.
+1. **Zero em/en dashes and `--`:** Fail any draft or `why` line containing them.
 2. **Banned frames & slop (`../reply-bot/lint-drafts.py`):** No `"I'd <verb>"`, `"i would"`, `"if I were you"`, or slop banlist phrases.
 3. **No hashtags & no private goals:** Never expose private follower/revenue targets (`20k followers`, `$3k/mo`, `$10k/mo`, `$100K MRR`, Pura revenue/installs).
 4. **No vague benefit claims (`../writer/vague-claims.py`):** Never write "saves hours", "half the morning", "way faster", "in minutes", "10x your", "doubles", "massively", "tons of" without a real sourced number in the same sentence.
@@ -15,10 +15,14 @@ Zero em dashes or en dashes. Never write `"I'd <verb>"`, `"i would"`, or `"if I 
 7. **Stanley 12 AI tells & stock openers (`../writer/copybible.py` `text_tells` + `batch_fails`):** Fail any of the 12 tells (`not X, it's Y`, adjective triads, 4+ same-length sentences, `here's the thing`, `that's the game`, favorite AI words, stacked filler, choppy fragments, 3+ questions in a row, tacked-on summary lesson, uncheckable big claims) and stock openers (`Most X...`, `Nobody remembers...`). No two cards in one batch may open with the same first 3 words.
 8. **Anti-engagement-solicitation check (Tobia / X Creator Rewards rule):** Fail spammy payout-throttling CTAs such as `"bookmark this"`, `"repost to save"`, `"retweet if"`, `"like if you agree"`, `"drop a comment below"`, `"comment X below"`, or `"follow for more"`. Use clean natural closers, real experience questions, or `"none"`. (A concrete usage cue on an attached drop-in sheet, such as `"save the image and tag your Grok @Bot"`, is allowed.)
 9. **Anti-gaming format lock (`../writer/anti-gaming.py`):** A card's format is locked from the idea or source (`text`, `thread`, `video`, `graphic`, `article`). Never downgrade a `graphic` card to `text` just to skip making the image. Promise-delivery check still holds (if the hook promises N steps or a prompt, the body or sheet must deliver them).
+10. **Public-Shareable Filter (Ali Dec 16, 2026):** Only reference personal setups or facts Ali has already shared publicly in his posts or posted replies. Never publish internal Chief-of-Staff plumbing or workarounds (specifically: never post about using Grok Bot as a read-only X-data workaround / tier workaround, internal billing walls, public-account approval walls, or internal lint/gate scripts).
+11. **Zero-Value Recap Kill Rule (Ali Dec 16, 2026):** Never re-explain or summarize another creator's post when the original already explained it clearly (especially X algorithm update breakdowns like `@ThePeterMick`'s). Every post or quote must add genuinely new value.
+12. **Cold-Read Clarity & Complete Sentences (`../writer/ryan-greg-context.md`, Ali Dec 16, 2026):** Every sentence must make immediate sense to a reader seeing it cold. Zero unexplained insider shorthand (`"8-post-up invited check"`, `"cloud pipe"`), zero broken/incomplete sentences, zero reply-fragment spam (`..` clutter) in full posts, and zero forced cramming of `numbers-bank.md` facts where they do not fit naturally.
+13. **Tutorials must be general and copyable:** Any tutorial post or sheet must give concrete steps or a pasteable prompt any reader can run unchanged, without mixing private workflow specifics into general advice.
 
 ## 2. Visual-First & Consistent Sheet Rules
 
-- X rewards image posts. Use `format: "graphic"` (or attach an image) whenever a visual genuinely adds value (copyable prompt sheet, workflow blueprint, decision matrix, or verified receipt).
+- X rewards image posts. Use `format: "graphic"` (or attach an image) ONLY when a visual genuinely adds copyable value (a pasteable prompt sheet, runnable workflow blueprint, decision matrix, or verified receipt). Never attach an abstract summary card nobody can copy.
 - Custom sheets MUST follow `../images/sheet-design-spec.md` (rendered via `state/sheet_renderer.py`, consistent `#F4F3EF` warm-paper sheet, `#121212` dark anchor card, clean white step cards, dashed scorecard card, source credit footer, and dark `@Ali_Homsi` handle pill).
 - Image-first push: an image-needed card is held until the file exists, `../images/lint-images.py` exits 0, and `image_text` has no unbacked numbers or banned phrases. Post text and image must not repeat each other.
 

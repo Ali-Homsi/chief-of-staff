@@ -6,6 +6,24 @@ Updated automatically at the start of every post-ideation run (from `grok_export
 
 Times are Asia/Damascus (UTC+3). Zero em dashes or en dashes.
 
+## Ali's Direct Post-Quality Feedback (Dec 16, 2026 Damascus, HARD)
+
+All 5 cards from the Dec 16 morning batch (`#874` to `#878`) were rejected by Ali. Apply every rule below on every future ideation and drafting pass before any card reaches Blind Judge or push:
+
+1. **Public-Shareable Filter (HARD):** Only share personal setups, workflows, or facts that Ali has already shared publicly in his posts or replies (or explicitly asked to post). NEVER expose internal Chief-of-Staff plumbing or workarounds he has not shared publicly. Specifically:
+   - **NEVER** post about using Grok Bot as a read-only X-data workaround / tier workaround (he built that internally because he is not paying for the higher tier and does not want it public).
+   - **NEVER** leak internal CoS rules (billing walls, public-account approval walls, gate scripts, pre-flight checklists) into public tutorials or sheets.
+2. **Never force Ali's facts into a post:** Do NOT cram entries from `numbers-bank.md` or old replies (such as `"lately I've been relying more on verification tests..."`) into a post where they feel disconnected or forced. Only use a personal detail when it naturally proves the exact point of the post. Check his actual recent posts (last 7 days) and posted replies first to see what he is actively sharing and comfortable saying publicly.
+3. **Zero-Value Recap Kill Rule (HARD):** NEVER re-explain or summarize another creator's post when the original already explained the topic clearly (for example `@ThePeterMick`'s X algorithm updates). Re-explaining what the source already covered adds zero new value and is unacceptable. Algorithm-weight recaps stay killed by default (`WRITER-RULES.md` §A2). Every post or quote must add genuinely NEW value (a copy-pasteable prompt/setup the original did not provide, a clear personal opinion/counter-take, or a concrete builder workflow).
+4. **Cold-Read Clarity & Complete Sentences (`ryan-greg-context.md`, HARD):** Every single line must be directly understandable on its own by someone reading it cold with zero private background.
+   - Ban unexplained insider shorthand (`"8-post-up invited check"`, `"cloud pipe"`).
+   - Ban incomplete, choppy, broken sentences.
+   - Ban mixing specific private rules (`"public accounts and billing"`) into a general tutorial without clear scope. If a tutorial is general, keep it 100% general and directly copyable (clear steps or a pasteable prompt anyone can run right away, like Ali's `#856`, `#857`, `#871`, `2132585913712828482`, `2132798942110753258`).
+5. **Post Voice != Reply Voice:** Stop forcing terse reply-fragment habits (`..` spam, clipped clauses, forced compression) onto full posts. Match Ali's actual Dec 9 to 15 posts: clear, direct, complete spoken English sentences with natural capitalization (`I`, `T3`, `Grok Bot`), concrete copy-pasteable steps or a sharp honest take, and zero "tweet-bro" compression or robotic jargon.
+6. **What Ali Actually Posted (Dec 9 to 15, 2026 baseline):**
+   - Copy-pasteable agent prompts & drop-in sheets (`2132798942110753258` Lauren Tan skill audit sheet; `2132585913712828482` $0 contact shortlist via Monid API; `2132434332551672150` Level 0 to 7 Grok Bot playbook, 871 views / 3 bm; `2132174931320533231` ChatGPT prompt to apply Dan Koe's article; `2132048965675680165` $10 CommandCode DeepSeek V4.1 Flash + Neon build rules).
+   - Direct, natural builder opinions & reactions (`2130775370571886828` switching models/providers in T3, 1.2k views; `2132020112630992940` T3 vs ChatGPT/Claude desktop apps; `2132523702478618882` T3 adding background compaction; `2131177895699603965` X hiding view counts helping small creators; `2130886223166377988` AI reasoning/secret language).
+
 ## Seeded Baseline Lessons (Dec 15, 2026 Damascus)
 
 ### What Ali Loves (Build More Like These)
@@ -16,6 +34,7 @@ Times are Asia/Damascus (UTC+3). Zero em dashes or en dashes.
 - **Early wave catching (Trend Catcher):** Catch topics as 3+ first-mover accounts converge or reply velocity spikes, and deliver angles nobody in that cluster has used yet.
 
 ### What Ali Rejected (Hard Exclusions)
+- **Rejected Dec 16 morning batch (`#874` to `#878`):** All 5 cards rejected. Root causes: re-explaining `@ThePeterMick`'s already-clear X algo posts with zero new value (`#874`, `#875`), leaking Ali's private read-only Grok Bot workaround with vague `"cloud pipe"` jargon (`#876`), forcing a banked verification-test fact and private billing/public-account walls into a vague non-copyable coding-agent tutorial (`#877`), and vague contextless shorthand (`"8-post-up invited check"`) plus broken copywriting tone across the batch (`#878`).
 - **Rejected Dec 15 batch (`notes/ideas-dec15-ryan.json`):** All 5 ideas were rejected. Root causes: meta-navel-gazing ("I sent my assistant 2 posts..."), fake hypotheticals ("dog-walking newsletter"), and generic rehashed tips with zero out-of-the-box utility. Never pitch generic meta-tips about "how I use AI to write better hooks" unless there is a concrete, copyable artifact or verified test.
 - **Excluded specific items:** Reply `2132846189339181291` (excluded from post ideation); lifetime pricing reply example (excluded); Nov 10 `261.9k` vibe-coding post (retired, never reference).
 - **No generic breaking-news sprints:** Ali rarely tests brand-new model drops on release day, so skip pure "X just launched Y" news recaps unless there is a real builder workflow angle he can back.

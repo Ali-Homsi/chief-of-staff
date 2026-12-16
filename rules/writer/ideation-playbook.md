@@ -10,22 +10,24 @@ Times are Asia/Damascus (UTC+3). Zero em dashes or en dashes anywhere. Never wri
 
 ## 1. Niche Scope & Anti-Slop Philosophy
 
-- **Primary focus:** X growth for small builders (`<5k` followers) + Grok Bot / AI agent workflows.
-- **Secondary adjacent signal:** Breaking AI coding agents or model drops ONLY when there is a natural builder workflow angle Ali can genuinely back.
-- **Drop generic breaking-news sprints:** Do not pitch "Tool X just launched" recaps Ali has not tested.
-- **Out-of-the-box utility over regurgitation:** Never copy another creator 1-to-1. Either solve a real follower pain with a concrete Grok Bot / workflow setup people immediately bookmark (benchmark: https://x.com/Denche2005/status/2132871304155947290), turn a primary-source engineer gem into a drop-in 1-sheet blueprint (benchmark: https://x.com/Ali_Homsi/status/2132798942110753258), or borrow a proven repeating format for Ali's own real angle (benchmark: https://x.com/Denche2005/status/2132441723599294722).
-- **Reuse Ali's demonstrated expertise:** Always mine `grok_export.py export` (`own_posts` and recent replies) plus `rules/writer/story-bible.md` and `rules/ideas/active-focus.md` so ideas match what Ali actually builds and explains well.
+- **Primary focus:** X growth for small builders (`<5k` followers) + copy-paste Grok Bot / AI agent workflows + multi-model / T3 Code developer setups Ali publicly talks about.
+- **Secondary adjacent signal:** Breaking AI coding agents or model drops ONLY when there is a natural builder opinion or copyable workflow angle Ali can genuinely back.
+- **Drop generic breaking-news sprints & zero-value recaps (HARD):** Do not pitch "Tool X just launched" recaps Ali has not tested, and **NEVER re-explain or summarize another creator's post when the original already explained it clearly** (especially `@ThePeterMick`'s X algorithm updates; algorithm-weight recaps are killed by default per `WRITER-RULES.md` §A2). Every post or quote must add genuinely NEW value (a copyable prompt/setup, a real opinion/counter-take, or a concrete missing angle).
+- **Public-Shareable Filter (HARD):** Only include personal setups or facts that Ali has actually shared publicly in his posts or posted replies (or explicitly asked to post). NEVER expose internal Chief-of-Staff plumbing or workarounds (never post about using Grok Bot as a read-only X-data workaround / tier workaround, internal billing walls, public-account approval walls, or internal gate/lint rules).
+- **Never force Ali's knowledge into a post:** Do NOT jam facts from `numbers-bank.md` or old replies into a post just to show his expertise. Only mention a personal experience when it flows naturally as direct proof for the post's core point.
+- **Out-of-the-box utility over regurgitation:** Never copy another creator 1-to-1. Either solve a real follower pain with a concrete, directly copyable Grok Bot / AI agent prompt or setup (benchmarks: https://x.com/Denche2005/status/2132871304155947290, https://x.com/Ali_Homsi/status/2132048965675680165, https://x.com/Ali_Homsi/status/2132585913712828482), turn a primary-source engineer gem into a drop-in 1-sheet blueprint (benchmark: https://x.com/Ali_Homsi/status/2132798942110753258), or borrow a proven repeating format for a clear, self-contained builder angle (benchmark: https://x.com/Denche2005/status/2132441723599294722).
+- **Anchor on Ali's real last 7 days:** Always inspect Ali's latest 7-day non-reply posts (`from:Ali_Homsi -is:reply -is:retweet` if `x.db`'s `own_tweets` is >24h stale) plus his recent posted replies from `grok_export.py export`, `rules/ideas/learned-ideas.md`, and `rules/ideas/active-focus.md`.
 
 ---
 
 ## 2. Four Inspiration Engines (VPS-First, Zero Grok LLM Steps)
 
-Grok Bot is strictly a **raw X API pipe** (zero Grok LLM analysis, drafting, or ranking). All mining, clustering, wave detection, drafting, judging, and visual rendering run on the VPS via `state/idea_hunt_helper.py` and `state/sheet_renderer.py`.
+Grok Bot is strictly a **raw X API pipe** internally (zero Grok LLM analysis, drafting, or ranking; never mention this internal plumbing in public posts). All mining, clustering, wave detection, drafting, judging, and visual rendering run on the VPS via `state/idea_hunt_helper.py` and `state/sheet_renderer.py`.
 
 1. **Engine 1: Follower Pain & Unanswered Questions (0 extra Grok wakes)**
    - Mine direct replies and conversations already saved locally in `inbox/grok/` cold-hunt bundles plus questions under Ali's own posts (`grok_export.py export`).
    - Extract recurring questions, frustrations, and broken workflows Ali has demonstrated expertise to solve.
-   - Package the fix as a concrete, out-of-the-box Grok Bot prompt, 5-step routine, or 1-sheet blueprint.
+   - Package the fix as a concrete, directly copyable Grok Bot prompt, step-by-step setup, or 1-sheet blueprint.
 
 2. **Engine 2: Trend Catcher Wave Detection (VPS-side deterministic detector)**
    - Adapted from `@Denche2005`'s Trend Catcher logic (https://x.com/Denche2005/status/2132871304155947290) without burning Grok LLM tokens.
@@ -35,22 +37,23 @@ Grok Bot is strictly a **raw X API pipe** (zero Grok LLM analysis, drafting, or 
      - **Reply-velocity spike:** posts drawing replies much faster than pool median (`replies / age_h` and `views / age_h` breakout).
      - **Fresh launch / update / audit / leak:** new primary-source drop from a tracked builder or engineer.
    - Outputs structured wave cards in `ideas-pool.json`: `what_happened` (2 lines from source text), `convergence_accounts` / velocity metrics, `2 unused angles` nobody in the cluster took yet, and `original_source_url`.
+   - **Kill check on waves:** If the original source post already explained the topic completely (e.g., an X algorithm update breakdown), do NOT summarize it. Either build a genuinely new copyable tool/prompt from it, offer a sharp contrarian take, or skip the wave.
    - Tags every card built from a wave with `wave_caught: true` and `source_age_h` so the Saturday morning review measures how early-caught waves perform vs Ali's rolling median.
 
 3. **Engine 3: Primary-Source Builder Gems -> Drop-In 1-Sheet Blueprint**
    - Watch engineers, researchers, and top practitioners sharing dense raw prompts, audits, or architectures (like Lauren Tan's skill audit).
-   - Distill the core mechanism into a copyable 1-sheet graphic following `rules/images/sheet-design-spec.md`, paired with a crisp pointer post or high-value quote-post.
+   - Distill the core mechanism into a **directly copyable** 1-sheet graphic following `rules/images/sheet-design-spec.md`, paired with a crisp pointer post or high-value quote-post.
 
 4. **Engine 4: Small-Account Repeating Format Outliers & Popping QTs**
    - Apply April Wangtong and Denche's format scanner (`<10k` followers, `bookmarks > likes`, strong `views / followers` ratio, and spotting the **same structural format repeating 3+ times** across recent 7-day winners).
-   - Take the hook type and structural format; leave the source words and topic behind; swap in Ali's real workflow or niche angle.
-   - Keep a live lane for **Popping QTs** (Stanley rule: aim for at least 2 of 5 daily ideas to ride taking-off waves or popping QTs where value beats speed).
+   - Take the hook type and structural format; leave the source words and topic behind; swap in a clear, self-contained builder angle that needs zero insider context.
+   - Keep a live lane for **Popping QTs** (Stanley rule: aim for at least 2 of 5 daily ideas to ride taking-off waves or popping QTs where genuine new value beats speed).
 
 ---
 
 ## 3. Data Collection, Grok Bot Budget, and Fallback Chain
 
-1. **Local-first (0 Grok wakes):** Always ingest `grok_export.py export`, recent `inbox/grok/` cold-hunt bundles, `rules/ideas/learned-ideas.md`, `rules/ideas/active-focus.md`, and `rules/competitors/watchlist.md` first.
+1. **Local-first (0 Grok wakes):** Always ingest `grok_export.py export` (including recent posted replies to see what Ali shares publicly), recent `inbox/grok/` cold-hunt bundles, `rules/ideas/learned-ideas.md`, `rules/ideas/active-focus.md`, and `rules/competitors/watchlist.md` first. If `x.db`'s `own_tweets` is stale (`> 24h` behind), refresh Ali's last 7 days of non-reply posts (`from:Ali_Homsi -is:reply -is:retweet`) so recent topics and post voice are grounded in live reality.
 2. **At most 1 raw-fetch Grok wake (`cosctl.py grok-idea-bundle`):** When 7-day small-account format outliers, primary-builder timelines, or Trend Catcher sweeps are stale (`> 12h`), send **one** batched raw `x_fetch` request (`kind: "x_fetch"`, `fetch: {"fetches": [...]}`) through `grok_bridge.py`. Never send multiple wakes per run. Never ask Grok teammates to draft or analyze.
 3. **Automatic Loud Fallback (`RULES.md` §19 + Ali Dec 15):**
    - If Grok Bot's daily/hourly limit is reached, the bridge is down, or `grok-idea-bundle` returns an error or empty failure, fall back loudly to **Monid** (`cosctl.py x search|posts ... --source auto`).
@@ -59,61 +62,48 @@ Grok Bot is strictly a **raw X API pipe** (zero Grok LLM analysis, drafting, or 
 
 ---
 
-## 4. Two-Phase Drafting & Copywriting Craft (Distilled From All Playbooks + Ryan Thread 2132853187866730695)
+## 4. Two-Phase Drafting & Copywriting Craft (Distilled From All Playbooks + Ryan Thread + `ryan-greg-context.md`)
 
-Never mix writing and judging in the same pass (Dan Koe). Separate **Generative Mode** from **Evaluative Mode**.
+Never mix writing and judging in the same pass (Dan Koe). Separate **Generative Mode** from **Evaluative Mode**. Before writing a single line, obey `rules/writer/ryan-greg-context.md` (Reader Context, Continuity, and Reusable Prompts).
 
 ### Phase A: Generative Drafting (Body First, Hook Last)
-1. **Start from real input, never a bare topic:** Ground every idea in a specific follower pain, Trend Catcher wave, primary-source gem, or repeating small-account format. Name `point`, `audience`, and `topic_source`. Respect **3-week topic decay** (Ryan): what worked 3 weeks ago likely flops now, so chase fresh 24 to 48h waves and outlier topics.
-2. **Match the format to the job (Ryan Formatting 101):** Lists = quick value; Graphics = examples and carrying the payload; Threads = "N" distinct items; Short posts = quick sharp thoughts; Long posts = deep dive without committing to an article; Articles = full deep dives; Quote posts = adding Ali's own angle to someone else's post.
-3. **Write the body/artifact first (Ryan Copywriting Masterclass):** Build the concrete steps, prompt sheet, or insight first so the post delivers real utility before packaging.
-4. **Explore 3 to 5 distinct angles (Stanley):** Generate 3 to 5 genuinely different angles (at least 2 unusual) before locking the winner. Pick one clear angle per post (never cram 3 lessons into 1 post).
-5. **Cut-in-half & word-choice pass (Tobia + Ryan):** Strip filler sentences, throat-clearing intros, and tacked-on summary lessons. Run the word-choice kill list: delete `really`, `very`, `just`, `actually`; swap bloated words (`utilise -> use`, `facilitate -> help`); use strong active verbs; delete any word whose removal keeps the meaning intact.
-6. **Mobile rhythm & readability pass (Ryan):**
-   - Keep every paragraph to **1 to 3 lines max** (4 lines looks like an essay on mobile).
-   - **One thought per line:** if a sentence has two `"and"`s and a comma, split it into two sentences.
-   - Vary sentence length (short punchy lines mixed with slightly longer detail lines) and use short downward connector lines that pull the reader to the next beat.
-   - Plain spoken English (12-year-old readability) in Ali's lowercase rhythm and `..` pauses from `rules/writer/voice-doc.md`.
+1. **Start from real input + Value-Add Kill Check:** Ground every idea in a specific follower pain, Trend Catcher wave, primary-source gem, or repeating small-account format. Name `point`, `audience`, and `topic_source`. Run the **Value-Add Kill Check**: does this draft give the reader something genuinely NEW that the source post did not already explain? If it is just a recap/re-explanation, kill it before drafting.
+2. **Public-Shareable & No-Forced-Facts Check:** Only mention Ali's personal setup if (a) he already shared it publicly in posts or replies, AND (b) it directly supports this exact post. Never leak private CoS plumbing/workarounds and never bolt an unrelated `numbers-bank.md` fact onto a draft.
+3. **Match the format to the job (Ryan Formatting 101):** Lists = quick clear value; Graphics = copyable prompt sheets / blueprints carrying the payload; Threads = "N" distinct items; Short posts = sharp direct takes; Long posts = deep dive without committing to an article; Quote posts = adding Ali's own clear angle to someone else's post (never summarizing it).
+4. **Write the body/artifact first (Ryan Copywriting Masterclass + Greg Reusable Prompts):** Build the concrete steps, copy-paste prompt, or clear argument first. If the post or sheet is a tutorial, make it **100% general and directly copyable** so two readers in different projects can paste/follow it unchanged (never mix private CoS specifics like billing or public-account walls into a generic coding tutorial).
+5. **Explore 3 to 5 distinct angles (Stanley):** Generate 3 to 5 genuinely different angles (at least 2 unusual) before locking the winner. Pick one clear angle per post (never cram 3 lessons into 1 post).
+6. **Cold-Read Clarity, Complete Sentences & Post Voice (`ryan-greg-context.md`, HARD):**
+   - **Read every sentence cold:** Imagine a reader who has NOT seen any planning chat, source thread, or private setup. Can they immediately understand every noun, term, and step? Cut or explain any insider shorthand (never write vague jargon like `"cloud pipe"` or unexplained references like `"the 8-post-up invited check"`).
+   - **Complete, natural English sentences:** Every sentence must read cleanly and grammatically out loud. Do NOT force terse reply-fragment habits (`..` spam, broken incomplete clauses, over-compressed tweet-bro fragments) onto full posts. Match Ali's actual recent posts (Dec 9 to 15): casual, direct, clear spoken English with natural capitalization (`I`, `T3`, `Grok Bot`), short crisp paragraphs, and zero robotic jargon.
+   - **Word-choice pass (Tobia + Ryan):** Strip throat-clearing intros, filler (`really`, `very`, `just`, `actually`), bloated words (`utilise -> use`), and tacked-on summary lessons. Keep paragraphs to **1 to 3 lines max** on mobile, with one clear thought per line.
 7. **Pick the lever first, stack 2 to 3 levers, and write 5 to 10 hooks last (`rules/hooks/ryan-50-hooks.md` + Ryan Thread):**
-   - Put 90% of packaging effort into line 1. Match the psychological lever to the X algorithm signal you want:
-     - **Curiosity Gap + Utility** -> **dwell time & bookmarks** (best for 1-sheet blueprints and Grok Bot setups)
-     - **Pattern Interrupt** -> **replies & quotes (5x)** (best for Trend Catcher waves and popping QTs)
-     - **Identity Callout + Exclusivity** -> **DM shares to friends (top signal)** (pairs with Stanley's Forward Test)
-     - Also use **Proof & Specifics**, **Loss Aversion**, and **Vulnerability** (`"I was wrong"`, `"I almost quit X, then I did this"`). Stack **2 to 3 levers** per hook.
-   - **4-beat hook stacking for long posts, threads, and articles (Ryan):**
-     1. Simple high-TAM payoff line (line 1)
-     2. Problem / pain point right below it
-     3. The concrete solution / mechanism
-     4. Real credibility or verified proof ASAP (never bury proof at the bottom)
-   - **You > I in the first 3 lines (April + Ryan):** Sell the hole, not the drill. Put the reader's pain or payoff upfront.
-   - **Optimize the line right before "Show more" (Denche):** Make the fold line create an open loop that earns the click.
-   - **Show it or don't post it (Denche):** Concrete inputs, commands, steps, or receipts only. No vague benefit claims ("saves hours", "10x", "way faster") without a real sourced number.
-8. **Clean closer (Tobia X Creator Rewards rule + Ryan Open/Close):** Never trail off. Close intentionally with a crisp 1 to 2 line concrete takeaway, a tease of what's next, or one specific natural action cue that stays compliant with X Creator Rewards:
-   - **Reply:** a sharp debate or experience question (`"Which one do you disagree with?"` or `"What broke first when you tried this?"`)
-   - **Share (Forward Test):** `"Send this to a friend building on X."`
-   - **Sheet cue (only with an attached sheet):** `"Save the image and tag your Grok @Bot."`
-   - **Hard ban (never use, even though Ryan lists them):** `"bookmark this"`, `"repost to save"`, `"retweet if"`, `"drop a comment"`, `"comment below"`, `"like if you agree"`, `"follow for more"`, or `"DM me 'X'"` engagement bait. Those risk X Creator Rewards payout throttling and fail `lint-ideas.py`.
-9. **Forward Test (Stanley):** Name the exact kind of person a reader would DM this post to. If nobody comes to mind, rewrite the hook 3 ways.
+   - Put 90% of packaging effort into line 1, while keeping line 1 100% plain and immediately understandable (never cryptic).
+   - Match the psychological lever to the signal you want: Curiosity Gap + Utility (bookmarks), Pattern Interrupt (replies/quotes), Identity Callout + Exclusivity (DM shares / Forward Test), Proof & Specifics, Loss Aversion, or Vulnerability.
+   - **You > I in the first 3 lines:** Put the reader's problem or payoff upfront.
+   - **Optimize the fold line right before "Show more"** so it opens a clear loop without leaking the payoff.
+   - **Show it or don't post it:** Concrete inputs, prompts, commands, steps, or real proof only. No vague benefit claims without a real sourced number.
+8. **Clean closer (Tobia X Creator Rewards rule + Ryan Open/Close):** Never trail off and never tack on a generic AI moral lesson. Close with a plain fact, a crisp concrete takeaway, a real experience question, or a sheet cue (`"save the image and tag your Grok @Bot"` when a real copyable sheet is attached). Hard ban on `"bookmark this"`, `"repost to save"`, `"drop a comment below"`, `"like if you agree"`, `"follow for more"`.
+9. **Forward Test (Stanley):** Name the exact kind of friend a reader would DM this post to. If nobody comes to mind, rewrite the angle or hook.
 10. **No outbound `http(s)://` URLs in public post text:** Put source links in the sheet footer, `sources` metadata, or self-reply suggestion only.
 
 ### Phase B: Visual-First Packaging
-- X rewards image posts. Attach a visual wherever it adds genuine lingering-time value (copyable prompt sheet, workflow blueprint, decision matrix, or verified receipt screenshot).
-- Every custom sheet MUST be rendered deterministically via `state/sheet_renderer.py` following `rules/images/sheet-design-spec.md` (consistent `#F4F3EF` sheet on `#FFFFFF`, `#121212` dark anchor card, crisp white step cards, dashed scorecard card, source credit footer, and dark `@Ali_Homsi` handle pill).
-- Never duplicate the post text inside the image. Post text frames the payoff; the sheet holds the full actionable payload.
+- X rewards image posts. Attach a visual ONLY when it carries genuine copyable value (a drop-in prompt sheet, runnable checklist, workflow blueprint, or receipt). Never bolt on an abstract summary graphic that nobody can copy.
+- Every custom sheet MUST be rendered deterministically via `state/sheet_renderer.py` following `rules/images/sheet-design-spec.md`.
+- Never duplicate the post text inside the image. Post text frames the payoff; the sheet holds the full self-contained, copyable payload.
 - Run `rules/images/lint-images.py` on every visual card before pushing.
 
-### Phase C: Fresh-Context Blind Judge -> Redraft Loop (Tobia)
+### Phase C: Fresh-Context Blind Judge -> Redraft Loop (Tobia + Dec 16 Cold-Read Gate)
 1. Pass **only the raw draft text + image text** (stripped of author notes, rationales, and hook labels) to a **fresh read-only Blind Judge** (`pi` DeepSeek or fresh read-only context).
 2. The Blind Judge scores **0 to 20** across 5 dimensions (0 to 4 each):
-   - **Scroll-stop, stacked levers & curiosity gap (/4):** Would a `<5k` builder stop mid-scroll on line 1 and click "Show more"? Does line 1 pull 2 to 3 levers cleanly?
-   - **Concrete utility / out-of-the-box value (/4):** Does it give a real setup, prompt, or insight people actually save, or is it generic slop?
-   - **Authentic Ali voice & zero AI tells (/4):** Sounds like Ali in `voice-doc.md`? Zero em dashes, zero `"not X, it's Y"`, zero filler (`really`, `very`, `just`, `actually`), zero fake hype?
-   - **Mobile rhythm, skimmability & fold line (/4):** 1 to 3 line paragraphs, one thought per line, "you" > "I" opening, strong fold line?
-   - **Forward Test & clean closer (/4):** Would someone DM this to a builder friend? Ends cleanly (never trails off) with zero spammy engagement-solicitation?
-3. The Blind Judge MUST quote the single **weakest line** and specify the exact fix.
-4. **Redraft, never drop good ideas:**
-   - **Pass bar:** `score >= 17/20`.
-   - **If `< 17/20`:** Do NOT discard the idea. Send the draft + the Blind Judge's weakest-line critique to a fresh redraft pass (`pi` DeepSeek per `RULES.md` §9), fix the weak line(s), and re-judge (up to 3 rounds). Only hold an idea if it still fails `< 17/20` after 3 real redraft rounds or lacks verified source evidence.
+   - **Cold-Read Clarity & Complete Sentences (/4, HARD KILL IF <= 2):** Can a builder reading this completely cold understand every single line on the first read? Penalize heavily for unexplained shorthand, made-up jargon (`"cloud pipe"`), incomplete/broken sentences, or mixing private specifics into a general tutorial.
+   - **Genuinely New Value & Copyable Utility (/4, HARD KILL IF <= 2):** Does this give a real copy-pasteable prompt, actionable workflow, or sharp original take? Penalize heavily if it just re-explains someone else's post, gives abstract tutorial advice nobody can copy, or forces disconnected personal facts into the text.
+   - **Natural Ali Post Voice & Zero AI Tells (/4):** Reads like a real human engineer writing clear, direct posts (like Ali's Dec 9 to 15 posts) instead of forced reply-fragment spam or AI slop (`not X, it's Y`, em dashes, tacked-on lessons, fake hype)?
+   - **Scroll-Stop Hook & Mobile Readability (/4):** Clear, high-pull first line that makes sense immediately, 1 to 3 line paragraphs, strong fold line?
+   - **Forward Test & Clean Closer (/4):** Would someone actually DM this to a builder friend? Ends cleanly with zero spammy engagement-solicitation?
+3. The Blind Judge MUST quote the single **weakest line** (or vaguest phrase) and specify the exact fix.
+4. **Redraft, never drop good ideas (unless the topic itself is a zero-value recap or private workaround leak, which MUST be killed and replaced):**
+   - **Pass bar:** `score >= 17/20` AND Cold-Read Clarity >= 3 AND New Value >= 3.
+   - **If `< 17/20` (or clarity/value fails):** Redraft to fix the exact vague/broken lines and re-judge (up to 3 rounds). If the underlying premise is a recap or private workaround, kill the premise and pick a better candidate from `ideas-pool.json`.
 
 ---
 
