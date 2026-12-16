@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import errno
+import hashlib
 import json
 import math
 import os
@@ -188,6 +189,144 @@ METRIC_ALIASES = {
     "followers": ("followers", "followers_count"),
 }
 
+IDEA_LIST_KEY = "idea_list_01"
+IDEA_VISUAL_KEY = "idea_visual_01"
+
+
+def _clean_media_type(value):
+    if not isinstance(value, str):
+        return None
+    text = value.strip().casefold()
+    if not text or len(text) > 40 or "://" in text or "/" in text or " " in text:
+        return None
+    return text
+
+
+def _media_objects(value) -> list[dict]:
+    out: list[dict] = []
+    if isinstance(value, dict):
+        if any(key in value for key in ("type", "media_type", "media_key", "mediaKey", "id")):
+            out.append(value)
+        for field in ("media", "photos", "videos", "items", "data"):
+            if field in value:
+                out.extend(_media_objects(value.get(field)))
+    elif isinstance(value, list):
+        for item in value:
+            out.extend(_media_objects(item))
+    return out
+
+
+def _media_index(inc) -> dict[str, str | None]:
+    out: dict[str, str | None] = {}
+    if not isinstance(inc, dict):
+        return out
+    media = inc.get("media")
+    if media is None:
+        return out
+    if isinstance(media, dict) and "data" in media and isinstance(media.get("data"), list):
+        media = media.get("data")
+    values = media if isinstance(media, list) else ([media] if isinstance(media, dict) else [])
+    for obj in values:
+        if not isinstance(obj, dict):
+            continue
+        typ = _clean_media_type(obj.get("type") or obj.get("media_type") or obj.get("kind"))
+        keys = []
+        for field in ("media_key", "mediaKey", "id", "key"):
+            raw = obj.get(field)
+            if isinstance(raw, (str, int)) and not isinstance(raw, bool) and str(raw).strip():
+                keys.append(str(raw).strip())
+        for key in keys:
+            if key not in out or (out[key] is None and typ is not None):
+                out[key] = typ
+        for key in keys:
+            out.setdefault(key, typ)
+    return out
+
+
+def _merge_include_media(base_inc, parent_inc) -> dict:
+    out = dict(base_inc) if isinstance(base_inc, dict) else {}
+    media_items: list = []
+
+    def collect(inc) -> None:
+        if not isinstance(inc, dict):
+            return
+        media = inc.get("media")
+        if isinstance(media, dict) and "data" in media and isinstance(media.get("data"), list):
+            media = media.get("data")
+        if isinstance(media, list):
+            media_items.extend(media)
+        elif isinstance(media, dict):
+            media_items.append(media)
+
+    collect(base_inc)
+    collect(parent_inc)
+    if media_items:
+        out["media"] = media_items
+    return out
+
+
+def _row_media_evidence(row: dict, includes: dict, media_lookup: dict | None) -> dict:
+    keys: list[str] = []
+    objs: list[dict] = []
+    raw_keys = row.get("media_keys")
+    if isinstance(raw_keys, list):
+        keys.extend(str(k) for k in raw_keys if isinstance(k, (str, int)) and not isinstance(k, bool))
+    attachments = row.get("attachments")
+    if isinstance(attachments, dict):
+        ak = attachments.get("media_keys") or attachments.get("mediaKeys")
+        if isinstance(ak, list):
+            keys.extend(str(k) for k in ak if isinstance(k, (str, int)) and not isinstance(k, bool))
+        objs.extend(_media_objects(attachments.get("media")))
+        for field in ("photos", "videos"):
+            objs.extend(_media_objects(attachments.get(field)))
+    elif isinstance(attachments, list):
+        objs.extend(_media_objects(attachments))
+    for field in ("media", "extended_entities", "entities"):
+        value = row.get(field)
+        if isinstance(value, dict) and field in ("extended_entities", "entities"):
+            objs.extend(_media_objects(value.get("media")))
+        else:
+            objs.extend(_media_objects(value))
+    if isinstance(row.get("photos"), list):
+        objs.extend(_media_objects(row.get("photos")))
+    index = dict(includes and _media_index(includes) or {})
+    if isinstance(media_lookup, dict):
+        for key, val in media_lookup.items():
+            if key not in index or (index[key] is None and val is not None):
+                index[key] = val
+    types: list[str] = []
+    from_includes = False
+    from_raw = bool(keys)
+    for obj in objs:
+        if not isinstance(obj, dict):
+            continue
+        from_raw = True
+        typ = _clean_media_type(obj.get("type") or obj.get("media_type") or obj.get("kind"))
+        if typ:
+            types.append(typ)
+        for field in ("media_key", "mediaKey", "id", "key"):
+            raw = obj.get(field)
+            if isinstance(raw, (str, int)) and not isinstance(raw, bool) and str(raw).strip():
+                keys.append(str(raw).strip())
+    for key in keys:
+        if key in index:
+            from_includes = True
+            typ = index.get(key)
+            if typ:
+                types.append(typ)
+    has_media = bool(objs or keys)
+    types = sorted(set(types))
+    if not has_media:
+        return {"has_media": False, "media_type": None, "media_types": [], "media_source": None}
+    if from_raw and from_includes:
+        source = "raw_attachments+includes_media"
+    elif from_includes:
+        source = "includes_media"
+    else:
+        source = "raw_attachments"
+    media_type = types[0] if len(types) == 1 else ("+".join(types) if types else "unknown")
+    return {"has_media": True, "media_type": media_type, "media_types": types, "media_source": source}
+
 
 def extract_metrics(row: dict, users_by_id: dict, author_id: str | None) -> dict:
     pm = row.get("public_metrics")
@@ -216,7 +355,8 @@ HANDLE_VALID_RE = re.compile(r"^[a-z0-9_]{1,15}$")
 
 
 def normalize_row(raw: dict, *, key: str, includes: dict, fetched_at: str,
-                  users_by_id: dict, origin: str = "original", now: datetime | None = None) -> dict | None:
+                  users_by_id: dict, origin: str = "original", now: datetime | None = None,
+                  media_lookup: dict | None = None) -> dict | None:
     if not isinstance(raw, dict):
         return None
     try:
@@ -306,6 +446,13 @@ def normalize_row(raw: dict, *, key: str, includes: dict, fetched_at: str,
     out["_origin"] = origin
     raw_source_key = row.get("_source_key") if isinstance(row.get("_source_key"), str) else ""
     out["_source_key"] = raw_source_key.strip() or key
+    media = _row_media_evidence(row, includes, media_lookup)
+    out["has_media"] = bool(media["has_media"])
+    out["media_type"] = media["media_type"]
+    if media["media_types"]:
+        out["media_types"] = media["media_types"]
+    if media["media_source"]:
+        out["media_source"] = media["media_source"]
     return out
 
 
@@ -407,18 +554,23 @@ def normalize_page(page, *, key: str, includes: dict, fetched_at: str,
     else:
         base_users_by_id = {}
         _apply_include_users(base_users_by_id, global_inc, key)
+    base_media = _media_index(global_inc)
     out: list[dict] = []
     for item, stack in entries:
         if not isinstance(item, dict):
             continue
+        media_lookup: dict = dict(base_media)
         if stack:
             users_by_id: dict = dict(base_users_by_id)
             for inc in stack:
                 _apply_include_users(users_by_id, inc, key)
+                for mk, mv in _media_index(inc).items():
+                    if mk not in media_lookup or (media_lookup[mk] is None and mv is not None):
+                        media_lookup[mk] = mv
         else:
             users_by_id = base_users_by_id
         norm = normalize_row(item, key=key, includes=global_inc, fetched_at=fetched_at,
-                             users_by_id=users_by_id, now=now)
+                             users_by_id=users_by_id, now=now, media_lookup=media_lookup)
         if norm is not None:
             out.append(norm)
     return out
@@ -448,6 +600,8 @@ def reconcile_snapshot(rows_by_id: dict, entry: dict) -> dict | None:
     old_t, new_t = _snapshot_time(existing), _snapshot_time(entry)
     sticky_manual = bool(existing.get("is_manual_reply") or entry.get("is_manual_reply"))
     sticky_outgoing = bool(existing.get("is_outgoing") or entry.get("is_outgoing"))
+    existing_root = existing.get("_thread_root")
+    entry_root = entry.get("_thread_root")
     if new_t >= old_t:
         merged = dict(entry)
         merged["keys"] = sorted(set(existing.get("keys") or []) | set(entry.get("keys") or []))
@@ -455,6 +609,8 @@ def reconcile_snapshot(rows_by_id: dict, entry: dict) -> dict | None:
             merged["is_manual_reply"] = True
         if sticky_outgoing:
             merged["is_outgoing"] = True
+        if existing_root and not merged.get("_thread_root"):
+            merged["_thread_root"] = existing_root
         rows_by_id[rid] = merged
         return merged
     existing["keys"] = sorted(set(existing.get("keys") or []) | set(entry.get("keys") or []))
@@ -462,6 +618,8 @@ def reconcile_snapshot(rows_by_id: dict, entry: dict) -> dict | None:
         existing["is_manual_reply"] = True
     if sticky_outgoing:
         existing["is_outgoing"] = True
+    if entry_root and not existing.get("_thread_root"):
+        existing["_thread_root"] = entry_root
     return existing
 
 
@@ -612,6 +770,7 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
     rows: list[dict] = []
     covered: set[str] = set()
     adapted_includes = _safe_adapt_includes(includes)
+    combined_parent_includes = adapted_includes
     base_users_cache: dict[tuple[str, bool], dict] = {}
     adapted_parent_inc: dict | None = None
 
@@ -629,10 +788,11 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
 
     def add_page(value, page_key: str, parent_id: str | None = None, use_parent_inc: bool = False) -> list[dict]:
         added = []
+        page_includes = combined_parent_includes if (use_parent_inc and adapted_parent_inc) else adapted_includes
         for entry in normalize_page(
             value,
             key=page_key,
-            includes=adapted_includes,
+            includes=page_includes,
             fetched_at=fetched_at,
             now=now,
             includes_adapted=True,
@@ -649,6 +809,7 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
         parent_inc = parents.get("includes") if isinstance(parents.get("includes"), dict) else None
         if parent_inc:
             adapted_parent_inc = _safe_adapt_includes(parent_inc)
+            combined_parent_includes = _merge_include_media(adapted_includes, adapted_parent_inc)
         parent_items = parents.get("data")
         if isinstance(parent_items, dict):
             parent_items = [parent_items]
@@ -691,13 +852,17 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
                 continue
             replies = adapted_thread.get("replies")
             page_key = parent_keys.get(str(pid), key)
+            added = []
             if isinstance(replies, dict) and "data" in replies:
                 if isinstance(replies.get("data"), (list, dict)):
-                    add_page(replies, page_key, str(pid))
+                    added = add_page(replies, page_key, str(pid))
             elif isinstance(replies, list):
-                add_page(replies, page_key, str(pid))
+                added = add_page(replies, page_key, str(pid))
             elif "data" in adapted_thread and isinstance(adapted_thread.get("data"), (list, dict)):
-                add_page(adapted_thread, page_key, str(pid))
+                added = add_page(adapted_thread, page_key, str(pid))
+            for entry in added:
+                if not entry.get("_thread_root"):
+                    entry["_thread_root"] = str(pid)
     manual = doc.get("manual_replies")
     if isinstance(manual, (list, dict)):
         if isinstance(manual, list):
@@ -715,6 +880,98 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
             if "manual" in requested:
                 covered.add("manual")
     return rows, covered
+
+
+def _fetch_spec_map(*containers) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    for container in containers:
+        if not isinstance(container, dict):
+            continue
+        fetch = container.get("fetch")
+        if not isinstance(fetch, dict):
+            continue
+        fetches = fetch.get("fetches")
+        if not isinstance(fetches, list):
+            continue
+        for item in fetches:
+            if not isinstance(item, dict):
+                continue
+            key = item.get("key")
+            if isinstance(key, str) and key.strip() and key.strip() not in out:
+                out[key.strip()] = item
+    return out
+
+
+def _is_list_spec(key: str, spec: dict | None) -> bool:
+    if key == IDEA_LIST_KEY:
+        return True
+    if isinstance(spec, dict):
+        list_id = spec.get("list_id")
+        if list_id is not None and str(list_id).strip() == BREAKOUT_LIST_ID:
+            return True
+        source = str(spec.get("source") or "").strip().casefold()
+        if source == "breakout list":
+            return True
+        if spec.get("_spec") == "breakout":
+            return True
+    return False
+
+
+def _is_verified_visual_spec(spec: dict | None) -> bool:
+    if not isinstance(spec, dict):
+        return False
+    query = spec.get("query")
+    if not isinstance(query, str):
+        return False
+    return bool(re.search(r"(?:^|\s)has:images(?:$|\s)", query, re.I))
+
+
+def _freeze_evidence(entry: dict) -> dict:
+    preserved = {}
+    for field in ("has_media", "media_type", "media_types", "media_source",
+                  "_spec", "_source", "_list_id"):
+        val = entry.get(field)
+        if val not in (None, False, "", []):
+            preserved[field] = val
+    return preserved
+
+
+def _restore_evidence(entry: dict, preserved: dict, *, is_list: bool, verified_visual: bool) -> None:
+    for field in ("has_media", "media_type", "media_types", "media_source"):
+        old = preserved.get(field)
+        if old in (None, False, "", []):
+            continue
+        cur = entry.get(field)
+        if field == "has_media":
+            if cur is not True:
+                entry[field] = old
+        elif field == "media_type":
+            if cur in (None, "unknown") and old not in (None, "unknown"):
+                entry[field] = old
+            elif cur is None:
+                entry[field] = old
+        elif field == "media_types":
+            if not cur:
+                entry[field] = old
+        elif field == "media_source":
+            if cur is None and old is not None:
+                entry[field] = old
+            elif cur in (None, "verified_visual_search") and old not in (None, "verified_visual_search"):
+                entry[field] = old
+    for field in ("_spec", "_source", "_list_id"):
+        old = preserved.get(field)
+        if old is None or entry.get(field) is not None:
+            continue
+        entry[field] = old
+    if is_list:
+        entry["_spec"] = "breakout"
+        if entry.get("_source") is None:
+            entry["_source"] = "breakout list"
+        entry["_list_id"] = BREAKOUT_LIST_ID
+    if verified_visual and not entry.get("has_media"):
+        entry["has_media"] = True
+        entry["media_type"] = "unknown"
+        entry["media_source"] = "verified_visual_search"
 
 
 def read_bundles(inbox_dir: Path, explicit: Path | None, now: datetime) -> tuple[list[dict], dict]:
@@ -751,6 +1008,7 @@ def read_bundles(inbox_dir: Path, explicit: Path | None, now: datetime) -> tuple
         staged = _read_staged_request(req_id)
         staged_keys = _staged_keys(staged, meta["kind"]) if isinstance(staged, dict) else []
         requested = staged_keys if staged_keys else _requested_keys(doc)
+        fetch_specs = _fetch_spec_map(staged, doc)
         if not requested:
             notes.append(f"invalid file {path.name}: missing_keys")
             continue
@@ -813,9 +1071,17 @@ def read_bundles(inbox_dir: Path, explicit: Path | None, now: datetime) -> tuple
                 missing.append(key)
                 continue
             covered[key] = meta["fetched_at"]
+            spec = fetch_specs.get(key)
+            is_list = _is_list_spec(key, spec)
+            verified_visual = _is_verified_visual_spec(spec) and not is_list
             for entry in normalize_page(value, key=key, includes=includes, fetched_at=meta["fetched_at"],
                                         now=now, includes_adapted=True):
-                reconcile_snapshot(rows_by_id, entry)
+                old = rows_by_id.get(str(entry.get("id"))) if entry.get("id") is not None else None
+                preserved = _freeze_evidence(old) if isinstance(old, dict) else {}
+                _restore_evidence(entry, preserved, is_list=is_list, verified_visual=verified_visual)
+                stored = reconcile_snapshot(rows_by_id, entry)
+                if isinstance(stored, dict):
+                    _restore_evidence(stored, preserved, is_list=is_list, verified_visual=verified_visual)
         accepted[req_id] = {"id": req_id, "kind": meta["kind"], "fetched_at": meta["fetched_at"],
                             "doc": doc, "requested": list(requested), "failed": False,
                             "failed_keys": failed_keys, "missing": missing, "covered": covered,
@@ -1408,7 +1674,7 @@ def _fallback_window_hours(key: str, since, now: datetime, hours: float | None) 
             if horizon < 0:
                 horizon = 0.0
             return min(horizon, FALLBACK_MAX_WINDOW_H)
-    if key.startswith("idea_format_"):
+    if key.startswith("idea_format_") or key.startswith("idea_visual_"):
         return FALLBACK_MAX_WINDOW_H
     if key.startswith("idea_roster_"):
         return 48.0
@@ -1428,7 +1694,7 @@ def fallback_search(queries: list, *, reason: str, runner=None, handoff: Path | 
     wall_clock = clock if callable(clock) else time.time
     attempts: list[dict] = []
     rows: list[dict] = []
-    selected: list[tuple[str, str, float | None]] = []
+    selected: list[tuple[str, str, float | None, bool]] = []
     seen: set[str] = set()
     for raw in queries or []:
         if isinstance(raw, dict):
@@ -1442,6 +1708,8 @@ def fallback_search(queries: list, *, reason: str, runner=None, handoff: Path | 
         if not q or q.casefold() in seen:
             continue
         seen.add(q.casefold())
+        verified_visual = bool(str(key).strip().startswith("idea_visual_")
+                               and _is_verified_visual_spec({"query": q}))
         if since and not re.search(r"since_time:|since:", q, re.I):
             when = parse_utc(since)
             if when is not None:
@@ -1449,13 +1717,13 @@ def fallback_search(queries: list, *, reason: str, runner=None, handoff: Path | 
         if len(q) > 512:
             continue
         window_h = _fallback_window_hours(key, since, now, hours)
-        selected.append((key, q, window_h))
+        selected.append((key, q, window_h, verified_visual))
         if len(selected) >= FALLBACK_MAX_CALLS:
             break
     if not selected:
         return rows, attempts
     target = Path(handoff) if handoff is not None else LAST_XREAD
-    for key, query, window_h in selected:
+    for key, query, window_h, verified_visual in selected:
         nonce = secrets.token_hex(16)
         env = dict(os.environ, TMPDIR="/tmp", COS_XREAD_NONCE=nonce)
         cmd = [sys.executable, str(COSCTL), "x", "search", query, "--source", "auto"]
@@ -1524,6 +1792,10 @@ def fallback_search(queries: list, *, reason: str, runner=None, handoff: Path | 
                 continue
             if window_h is not None and (now - created).total_seconds() > window_h * 3600.0:
                 continue
+            if verified_visual and not row.get("has_media"):
+                row["has_media"] = True
+                row["media_type"] = "unknown"
+                row["media_source"] = "verified_visual_search"
             kept_rows.append(row)
         rows.extend(kept_rows)
         cost = payload.get("cost")
@@ -1566,7 +1838,7 @@ PAIN_TERM_RE = re.compile(r"\?|\b(how do|anyone know|struggling|broken|issue|hel
 PRIMARY_BUILDERS = {"poteto", "bcherny", "karpathy", "0xmorlex", "denche2005",
                    "ryangrowthh", "stanleybystan", "tobiadonadon_", "april_wangtong"}
 SEED_WEIGHTS = {"pain": 0.35, "wave": 0.30, "format": 0.15, "qt": 0.30, "gem": 0.20}
-LANE_PRIORITY = {"wave": 0, "pain": 1, "format": 2, "qt": 3}
+LANE_PRIORITY = {"wave": 0, "pain": 1, "format": 2, "qt": 3, "visual": 4}
 GAP_CATEGORIES = [
     ("pain", {"pain", "struggle", "struggling", "hard", "hardest", "annoying"}),
     ("checklist", {"checklist", "checklists", "steps", "step"}),
@@ -1830,7 +2102,568 @@ def _primary_builder_evidence(row: dict, now: datetime) -> bool:
     return has_link or has_prompt or steps >= 3
 
 
-def _engine_pain(rows: list[dict], context: dict, now: datetime, hours: int) -> list[dict]:
+QUESTION_PRODUCT_RULES = [
+    (re.compile(r"\bgrok[\s_-]*(?:bot|bots|agent|agents)\b", re.I), "grok_bot"),
+    (re.compile(r"\bgrokbot\b", re.I), "grok_bot"),
+    (re.compile(r"\bclaude[\s_-]*code\b", re.I), "claude_code"),
+    (re.compile(r"\bclaudecode\b", re.I), "claude_code"),
+    (re.compile(r"\bx[\s_-]*growth\b", re.I), "x_growth"),
+    (re.compile(r"\bxgrowth\b", re.I), "x_growth"),
+    (re.compile(r"\bcontent[\s_-]*os\b", re.I), "content_os"),
+    (re.compile(r"\bagent(?:ic)?[\s_-]*workflows?\b", re.I), "agent_workflow"),
+    (re.compile(r"\bskill[\s_-]*audits?\b", re.I), "skill_audit"),
+    (re.compile(r"\bchat[\s_-]*gpt\b", re.I), "chatgpt"),
+    (re.compile(r"\bchatgpt\b", re.I), "chatgpt"),
+    (re.compile(r"\bopen[\s_-]*ai\b", re.I), "openai"),
+    (re.compile(r"\bapi[\s_-]*key\b", re.I), "api_key"),
+    (re.compile(r"\bapikey\b", re.I), "api_key"),
+    (re.compile(r"\bset\s*[\s_-]\s*up\b|\bsetup\b|\bconfigure\b|\bconfig\b|\binstall\b|\bintegrate\b|\bconnect\b", re.I), " setup "),
+    (re.compile(r"\b(?:using|use|run|running)\b", re.I), " use "),
+]
+
+QUESTION_SPELLING = {
+    "claud": "claude", "cluade": "claude", "gork": "grok", "grokt": "grok",
+    "threds": "threads", "promt": "prompt", "promts": "prompt", "prompting": "prompt",
+    "prompts": "prompt", "setup": "setup", "setups": "setup", "config": "setup",
+    "configuration": "setup", "configs": "setup", "installing": "setup",
+    "dont": "do not", "cant": "can not", "wont": "will not", "isnt": "is not",
+    "doesnt": "does not", "didnt": "did not", "whats": "what is", "what's": "what is",
+    "colour": "color", "analyse": "analyze", "organise": "organize",
+}
+
+QUESTION_STOPWORDS = set(STOPWORDS) | set(
+    "how why what whats which when where who whom whose can could should would will shall do does did done "
+    "is are was were am be been being i im me my we our you your u ur the a an to for of in on at by with "
+    "from as and or but if then so this that these those it its get getting got make making need needs want wants "
+    "please pls help anyone someone somebody any advice advise recommend recommendation suggest suggestion best top "
+    "good better vs versus compare comparison difference between possible way ways thing things more most much many "
+    "some every all also just really actually fine ok okay yet still now here there about into out up down over "
+    "under again once off only own same too very fix fixing broken break breaks fail failing failed error errors "
+    "issue issues problem problems bug bugs stuck crash crashing free price pricing cost costs costing cheap paid "
+    "subscription subscribe plan plans worth afford working work works not no none cannot couldn't doesn't "
+    "don't didn't isn't aren't wasn't weren't won't can't couldn't shouldn't wouldn't comment comments".split()
+)
+
+RHETORICAL_QUESTION_RE = re.compile(
+    r"\b(?:who else|am i (?:the only|alone)|is it just me|can we (?:talk|all)|is anyone else|why is (?:everyone|nobody)|"
+    r"what(?:'s| is)? even|what even is|who cares|does it get any|how is this (?:real|possible|even)|"
+    r"is this a joke|really\?|right\?|isn't it|aren't they|don't you|doesn't it|wouldn't you|shouldn't we|"
+    r"what could go wrong|who asked|who wants to tell)\b", re.I)
+
+PROMO_QUESTION_RE = re.compile(
+    r"\b(?:giveaway|promo code|coupon|discount code|buy (?:now|my)|order now|subscribe to my|join my|dm me|"
+    r"message me|link in bio|check out my|check my (?:post|page|product|shop|profile)|follow me|"
+    r"like and subscribe|repost to|affiliate link|sponsored|telegram|whatsapp|onlyfans|crypto|nft|"
+    r"link below|click here|sign up now|register now|limited offer|act now)\b", re.I)
+
+QUESTION_TOPIC_RE = re.compile(
+    r"\bgrok[\s_-]*(?:bot|bots|agent|agents)\b|\bgrokbot\b|\bgrok\b|"
+    r"\bclaude[\s_-]*code\b|\bclaudecode\b|\bclaude\b|"
+    r"\bcodex\b|\bcursor\b|\bwindsurf\b|\bcopilot\b|"
+    r"\bchat[\s_-]*gpt\b|\bchatgpt\b|\bopen[\s_-]*ai\b|\bmcp\b|\bapi[\s_-]*keys?\b|"
+    r"\bcoding[\s_-]*agents?\b|\bagent(?:ic)?[\s_-]*workflows?\b|\bai[\s_-]*agents?\b|"
+    r"\b(?:system|prompt)[\s_-]*(?:prompt|workflow|template|engineering)s?\b|"
+    r"\bx[\s_-]*growth\b|\bxgrowth\b|\b(?:x|twitter)[\s_-]*(?:algorithm|growth)\b|"
+    r"\bgrow(?:ing)?\s+(?:on|your)\s+(?:x|twitter)\b|"
+    r"\bcontent[\s_-]*os\b|\bskill[\s_-]*audits?\b|\bsub[\s_-]*agents?\b", re.I)
+
+QUESTION_BANTER_RE = re.compile(
+    r"\b(?:lol|lmao|lmfao|haha+|hehe+|rofl|jk|kidding|joking|joke|jokes|meme|memes|"
+    r"trolling?|shitpost(?:ing)?|bruh|wtf|smh|meh|huh|eh|hmm+|what is this|what's this|"
+    r"whats this|knock knock|walks? into a bar)\b", re.I)
+
+QUESTION_ROOT_LIMIT = 80
+
+
+def _has_question_topic(text: str, handle: str, roster: set[str]) -> bool:
+    if handle and handle in roster:
+        return True
+    return bool(QUESTION_TOPIC_RE.search(str(text or "")))
+
+
+def _is_banter_question(text: str) -> bool:
+    return bool(QUESTION_BANTER_RE.search(text or ""))
+
+
+def _row_author_key(row: dict) -> str:
+    author = str(row.get("_author_id") or "").strip()
+    if author:
+        return author
+    handle = canon_handle(row.get("handle"))
+    if handle:
+        return handle
+    return str(row.get("id") or "")
+
+
+def _question_intent(low: str) -> str:
+    if re.search(r"\b(?:broken|not working|doesn.t work|does not work|error|errors|failing|failed|fail|issue|issues|"
+                 r"problem|problems|bug|bugs|stuck|crash|crashing|too slow|rate limit|quota|banned|suspended)\b", low):
+        return "troubleshoot"
+    if re.search(r"\b(?:vs\.?|versus|compare|compared|comparison|difference|better than)\b", low):
+        return "comparison"
+    if re.search(r"\b(?:price|pricing|cost|costs|costing|free|paid|subscription|subscribe|plan|plans|cheap|cheaper|worth|afford)\b", low) or re.search(r"\bhow much\b", low):
+        return "pricing"
+    if re.search(r"\b(?:best|recommend|recommendation|suggest|suggestion|top|should i)\b", low):
+        return "recommend"
+    if re.search(r"\bwhy\b", low):
+        return "why"
+    if re.search(r"\bwhich\b", low):
+        return "which"
+    if re.search(r"\bwhere\b", low):
+        return "where"
+    if re.search(r"\bwhen\b", low):
+        return "when"
+    if re.search(r"\bwho\b", low):
+        return "who"
+    if re.search(r"\bwhat\b", low):
+        return "what"
+    if re.search(r"\bhow\b", low) or re.search(r"\b(?:setup|configure|config|install|integrate|connect)\b", low):
+        return "howto"
+    if re.match(r"^(?:is|are|can|does|do|will|should|has|have|was|were)\b", low):
+        return "yesno"
+    if re.search(r"\b(?:anyone|any advice|anyone know|someone)\b", low):
+        return "ask"
+    return "question"
+
+
+def _stem_question_token(tok: str) -> str:
+    if "_" in tok:
+        return tok
+    if tok in ("using", "used", "uses", "use", "run", "running", "ran"):
+        return "use"
+    if len(tok) > 4 and tok.endswith("ies"):
+        return tok[:-3] + "y"
+    if len(tok) > 4 and tok.endswith("es") and not tok.endswith(("ses", "xes", "zes")):
+        tok = tok[:-2]
+    elif len(tok) > 3 and tok.endswith("s") and not tok.endswith("ss"):
+        tok = tok[:-1]
+    if len(tok) > 5 and tok.endswith("ing"):
+        tok = tok[:-3]
+    elif len(tok) > 4 and tok.endswith("ed"):
+        tok = tok[:-2]
+    return tok
+
+
+def _question_profile(text: str) -> tuple[str, str, list[str], str]:
+    raw = str(text or "")
+    clean = URL_RE.sub(" ", raw)
+    clean = MENTION_RE.sub(" ", clean)
+    low = clean.casefold()
+    for bad, good in (("what's", "what is"), ("don't", "do not"), ("doesn't", "does not"),
+                      ("didn't", "did not"), ("isn't", "is not"), ("can't", "can not"),
+                      ("won't", "will not"), ("i'm", "i am"), ("i've", "i have"),
+                      ("dont", "do not"), ("cant", "can not"), ("wont", "will not"),
+                      ("isnt", "is not"), ("doesnt", "does not"), ("didnt", "did not"),
+                      ("whats", "what is"), ("im", "i am")):
+        low = re.sub(r"(?<![a-z0-9])" + re.escape(bad) + r"(?![a-z0-9])", good, low)
+    for bad, good in sorted(QUESTION_SPELLING.items(), key=lambda kv: -len(kv[0])):
+        low = re.sub(r"(?<![a-z0-9])" + re.escape(bad) + r"(?![a-z0-9])", good, low)
+    rewritten = low
+    rewritten = re.sub(r"'s\b", " ", rewritten)
+    for pattern, repl in QUESTION_PRODUCT_RULES:
+        rewritten = pattern.sub(" " + repl + " ", rewritten)
+    intent = _question_intent(rewritten)
+    pricing_filler: set[str] = set()
+    if intent == "pricing":
+        pricing_filler = {"month", "monthly", "year", "yearly", "annual", "annually", "per",
+                          "billing", "bill", "fee", "fees", "charge", "charges", "rate", "rates"}
+    tokens: list[str] = []
+    for raw_tok in re.findall(r"[a-z0-9_]+", rewritten):
+        tok = QUESTION_SPELLING.get(raw_tok, raw_tok)
+        if tok in QUESTION_STOPWORDS or tok in pricing_filler:
+            continue
+        if "_" not in tok:
+            tok = _stem_question_token(tok)
+        if not tok or tok in QUESTION_STOPWORDS or tok in pricing_filler:
+            continue
+        tokens.append(tok)
+    tokens = sorted(set(tokens))
+    key = intent + "|" + " ".join(tokens)
+    return intent, key, tokens, low
+
+
+def _is_rhetorical_question(text: str, low: str) -> bool:
+    if RHETORICAL_QUESTION_RE.search(text or "") or RHETORICAL_QUESTION_RE.search(low or ""):
+        return True
+    stripped = re.sub(r"\s+", " ", (text or "").strip().casefold())
+    if re.search(r"\b(?:thoughts|agree|am i right|crazy|insane|wild)\s*\?\s*$", stripped):
+        return True
+    return False
+
+
+def _is_promo_question(text: str) -> bool:
+    return bool(PROMO_QUESTION_RE.search(text or ""))
+
+
+def _looks_like_question(text: str, intent: str) -> bool:
+    if not text or not text.strip():
+        return False
+    low = text.casefold()
+    if "?" in text:
+        return True
+    if re.match(r"^(?:how|why|what|which|where|when|who|can|could|should|does|do|is|are|will|would|anyone|any advice|help)\b", low):
+        return True
+    if re.search(r"\b(?:how (?:to|do|can|should|would)|does anyone|anyone know|is there|can i|"
+                 r"any advice|help with|need help)\b", low):
+        return True
+    return False
+
+
+def _question_root(row: dict, rows_by_id: dict) -> str:
+    cur = row
+    seen: set[str] = set()
+    last_parent = None
+    thread_root = row.get("_thread_root") if row.get("_thread_root") is not None else None
+    while isinstance(cur, dict):
+        rid = cur.get("id")
+        pid = cur.get("parent_id")
+        if not pid:
+            return str(rid) if rid is not None else (str(thread_root) if thread_root else (str(last_parent) if last_parent else ""))
+        last_parent = str(pid)
+        if rid is not None:
+            seen.add(str(rid))
+        parent = rows_by_id.get(str(pid))
+        if parent is None:
+            if thread_root:
+                return str(thread_root)
+            conv = cur.get("conversation_id") or row.get("conversation_id")
+            if conv is not None and str(conv) in rows_by_id:
+                return str(conv)
+            if conv is not None and str(conv) not in seen:
+                return str(conv)
+            return last_parent
+        if parent is cur:
+            break
+        if str(parent.get("id")) in seen:
+            break
+        cur = parent
+        if thread_root is None and cur.get("_thread_root"):
+            thread_root = cur.get("_thread_root")
+    return str(thread_root) if thread_root else (last_parent or (str(row.get("id")) if row.get("id") is not None else ""))
+
+
+def _select_question_roots(rows: list[dict], context: dict, now: datetime, hours: float = 48) -> tuple[set[str], dict]:
+    rows_by_id: dict[str, dict] = {}
+    for row in rows:
+        if isinstance(row, dict) and row.get("id") is not None:
+            rid = str(row.get("id"))
+            existing = rows_by_id.get(rid)
+            if existing is None or _snapshot_time(row) >= _snapshot_time(existing):
+                rows_by_id[rid] = row
+    local_counts: dict[str, int] = {}
+    for row in rows_by_id.values():
+        if not row.get("parent_id") or _age_hours(row, now) > hours:
+            continue
+        if row.get("is_manual_reply") or row.get("is_outgoing"):
+            continue
+        if canon_handle(row.get("handle")) == ALI_HANDLE:
+            continue
+        if not str(row.get("text") or "").strip():
+            continue
+        if is_duplicate(row, context)[0]:
+            continue
+        root = _question_root(row, rows_by_id)
+        if root and root != str(row.get("id")):
+            local_counts[root] = local_counts.get(root, 0) + 1
+    roster = _roster(context)
+    candidates = []
+    for rid, row in rows_by_id.items():
+        if row.get("parent_id"):
+            continue
+        handle = canon_handle(row.get("handle"))
+        text = str(row.get("text") or "")
+        if not _english_known(text, row.get("lang")):
+            continue
+        if _hard_exclusion_reason(row, context):
+            continue
+        if not _has_question_topic(text, handle, roster) and not _is_niche(
+                set(_ntokens(text)) - {"setup", "workflow", "prompt", "use"}, context, roster, handle):
+            continue
+        local = local_counts.get(rid, 0)
+        if local <= 0:
+            continue
+        likes = whole_nonneg(row.get("likes")) or 0
+        bookmarks = whole_nonneg(row.get("bookmarks")) or 0
+        views = whole_nonneg(row.get("views")) or 0
+        engagement = local + likes + bookmarks + views
+        candidates.append(((-engagement, -local, rid), rid))
+    candidates.sort(key=lambda item: item[0])
+    selected = {rid for _key, rid in candidates[:QUESTION_ROOT_LIMIT]}
+    return selected, rows_by_id
+
+
+def _question_clusters(rows: list[dict], context: dict, now: datetime, hours: int) -> list[dict]:
+    limit_hours = float(hours) if isinstance(hours, (int, float)) and hours > 0 else 48.0
+    selected_roots, rows_by_id = _select_question_roots(rows, context, now, limit_hours)
+    if not selected_roots:
+        return []
+    expertise = set(context.get("expertise_tokens") or [])
+    roster = _roster(context)
+    groups: dict[str, dict] = {}
+
+    def _strip_surface(value: str) -> str:
+        cleaned = URL_RE.sub(" ", str(value or ""))
+        cleaned = MENTION_RE.sub(" ", cleaned)
+        cleaned = re.sub(r"\b(?:[a-z0-9-]+\.)+(?:com|co|io|org|net|ai)\b(?:/\S*)?", " ", cleaned, flags=re.I)
+        return cleaned
+
+    def _topic_tokens_from_text(value: str) -> list[str]:
+        low = _strip_surface(value).casefold()
+        for bad, good in sorted(QUESTION_SPELLING.items(), key=lambda kv: -len(kv[0])):
+            low = re.sub(r"(?<![a-z0-9])" + re.escape(bad) + r"(?![a-z0-9])", good, low)
+        products: list[str] = []
+        for pattern, repl in QUESTION_PRODUCT_RULES:
+            name = repl.strip()
+            if name in ("setup", "use"):
+                continue
+            if pattern.search(low) and name not in products:
+                products.append(name)
+        if products:
+            return sorted(products)
+        topics: list[str] = []
+        for match in QUESTION_TOPIC_RE.finditer(low):
+            for raw_tok in re.findall(r"[a-z0-9_]+", match.group(0)):
+                tok = QUESTION_SPELLING.get(raw_tok, raw_tok)
+                if tok in QUESTION_STOPWORDS:
+                    continue
+                if "_" not in tok:
+                    tok = _stem_question_token(tok)
+                if tok and tok not in QUESTION_STOPWORDS and tok not in topics:
+                    topics.append(tok)
+        return sorted(topics)
+
+    def _context_category(text: str, intent: str) -> str | None:
+        low = text.casefold()
+        if intent == "pricing" or re.search(
+                r"\b(?:cost|costs|price|pricing|paid|free|plan|plans|subscription|subscribe|"
+                r"worth|afford|cheap|cheaper|trial|billing|bill|quota|credits?)\b", low) or re.search(r"\bhow much\b", low):
+            return "pricing"
+        if re.search(
+                r"\b(?:setup|set up|configure|config|install|integrate|connect|schedule|"
+                r"routine|routines|automation|automate|deploy|template|workflow)\b", low):
+            return "setup"
+        if intent == "troubleshoot" or re.search(
+                r"\b(?:broken|not working|does not work|error|errors|fail|failing|failed|"
+                r"issue|issues|problem|problems|bug|bugs|stuck|crash|crashing|fix|debug|"
+                r"troubleshoot|rate limit|banned|suspended)\b", low):
+            return "debugging"
+        if re.search(
+                r"\b(?:use|using|run|running|schedule|routine|routines|start|operate|"
+                r"works|working)\b", low):
+            return "use"
+        if re.search(
+                r"\b(?:followers?|audience|growth|grow|growing|reach|impressions|views|"
+                r"engagement|post|posts|posting|thread|threads|content|hook|hooks|viral|algorithm)\b", low):
+            return "growth"
+        return None
+
+    def _root_is_niche(root: str) -> bool:
+        root_row = rows_by_id.get(str(root))
+        if not isinstance(root_row, dict):
+            return False
+        root_handle = canon_handle(root_row.get("handle"))
+        root_clean = _strip_surface(str(root_row.get("text") or ""))
+        if root_handle in roster or bool(QUESTION_TOPIC_RE.search(root_clean)):
+            return True
+        return _is_niche(set(_ntokens(root_clean)), context, roster, root_handle)
+
+    def _context_parent_tokens(row: dict, root: str) -> list[str]:
+        seen_parents: set[str] = set()
+        cur = row.get("parent_id")
+        while cur is not None and str(cur) not in seen_parents:
+            seen_parents.add(str(cur))
+            parent = rows_by_id.get(str(cur))
+            if not isinstance(parent, dict):
+                break
+            parent_text = _strip_surface(str(parent.get("text") or ""))
+            if parent_text.strip():
+                toks = _topic_tokens_from_text(parent_text)
+                if toks:
+                    return toks
+            cur = parent.get("parent_id")
+        return _topic_tokens_from_text(rows_by_id[root].get("text") or [])
+
+    for row in rows_by_id.values():
+        pid = row.get("parent_id")
+        if not pid:
+            continue
+        if row.get("is_manual_reply") or row.get("is_outgoing"):
+            continue
+        handle = canon_handle(row.get("handle"))
+        if handle == ALI_HANDLE:
+            continue
+        dup, _reason = is_duplicate(row, context)
+        if dup:
+            continue
+        age = _age_hours(row, now)
+        if age > limit_hours:
+            continue
+        root = _question_root(row, rows_by_id)
+        if not root or root not in selected_roots:
+            continue
+        raw_text = str(row.get("text") or "").strip()
+        if not raw_text:
+            continue
+        text = _strip_surface(raw_text).strip()
+        if not text:
+            continue
+        intent, key, tokens, low = _question_profile(text)
+        if not _looks_like_question(text, intent):
+            continue
+        if _is_rhetorical_question(text, low) or _is_promo_question(text):
+            continue
+        if _is_banter_question(text):
+            continue
+        if QUESTION_TOPIC_RE.search(text):
+            if not tokens:
+                continue
+        else:
+            if not _context_category(text, intent):
+                continue
+            if not _root_is_niche(root):
+                continue
+            parent_tokens = _context_parent_tokens(row, root)
+            if parent_tokens:
+                tokens = sorted(set(tokens) | set(parent_tokens))
+            elif not tokens:
+                tokens = ["thread_" + root]
+            key = intent + "|" + " ".join(tokens)
+        author_key = _row_author_key(row)
+        url = row.get("url") if isinstance(row.get("url"), str) and row.get("url") else canon_url(handle or "i", str(row.get("id")))
+        entry = {"row": row, "root": root, "author": author_key, "url": url, "intent": intent,
+                 "key": key, "tokens": tokens, "age": age, "text": text}
+        groups.setdefault(key, {"intent": intent, "key": key, "records": []})["records"].append(entry)
+    clusters: list[dict] = []
+    for key, group in groups.items():
+        records = group["records"]
+        if not records:
+            continue
+        users = sorted({str(r["author"]) for r in records if r["author"]})
+        roots = sorted({str(r["root"]) for r in records if r["root"]})
+        reps = sorted(records, key=lambda r: (str(r["row"].get("created_at") or ""), str(r["row"].get("id") or "")))
+        rep = reps[0]
+        rep_text = _snippet(re.sub(r"\s+", " ", rep["text"]).strip(), 240)
+        urls = sorted({r["url"] for r in records if isinstance(r["url"], str) and r["url"]})
+        ids = sorted({str(r["row"].get("id")) for r in records if r["row"].get("id") is not None})
+        token_union = set()
+        for rec in records:
+            token_union.update(rec["tokens"])
+        digest = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+        signals = ["question:cluster", "question:intent_" + group["intent"],
+                   "question:users_" + str(len(users)), "question:threads_" + str(len(roots))]
+        cluster = {
+            "id": "question-" + digest,
+            "cluster_key": key,
+            "normalized_key": key,
+            "intent": group["intent"],
+            "distinct_users": len(users),
+            "users": len(users),
+            "author_ids": users,
+            "distinct_threads": len(roots),
+            "threads": len(roots),
+            "root_count": len(roots),
+            "root_ids": roots,
+            "question_count": len(records),
+            "representative_text": _sanitize_dashes(rep_text),
+            "representative_reply_url": rep["url"],
+            "representative_source_url": rep["url"],
+            "source_reply_urls": urls,
+            "source_reply_ids": ids,
+            "source_ids": ids,
+            "signals": _sanitize_dashes(signals),
+            "expertise": sorted(token_union & expertise),
+            "focus": _focus_hits(token_union, context),
+            "source_age_h": min((r["age"] for r in records), default=0.0),
+        }
+        clusters.append(cluster)
+    clusters.sort(key=lambda c: (-c["distinct_users"], -c["distinct_threads"], c["cluster_key"]))
+    return clusters
+
+
+def _engine_visual(rows: list[dict], context: dict, now: datetime) -> list[dict]:
+    roster = _roster(context)
+    expertise = set(context.get("expertise_tokens") or [])
+    out: list[dict] = []
+    for row in _originals(rows, now):
+        dup, _reason = is_duplicate(row, context)
+        if dup:
+            continue
+        age = _age_hours(row, now)
+        if age > 168.0:
+            continue
+        if row.get("has_media") is not True:
+            continue
+        handle = canon_handle(row.get("handle"))
+        text = str(row.get("text") or "")
+        tokens = set(_ntokens(text))
+        if not _is_niche(tokens, context, roster, handle):
+            continue
+        followers = whole_nonneg(row.get("followers"))
+        views = whole_nonneg(row.get("views"))
+        bookmarks = whole_nonneg(row.get("bookmarks"))
+        if followers is None or followers <= 0 or views is None or bookmarks is None:
+            continue
+        bookmark_rate = bookmarks / float(followers)
+        view_rate = views / float(followers)
+        media_type = row.get("media_type") if isinstance(row.get("media_type"), str) and row.get("media_type") else "unknown"
+        score = 4.0 + bookmark_rate + view_rate
+        url = row.get("url") if isinstance(row.get("url"), str) and row.get("url") else canon_url(handle, str(row.get("id")))
+        out.append({"id": "visual-" + str(row.get("id")), "lane": "visual", "score": float(score),
+                    "source_ids": [str(row.get("id"))], "original_source_url": url,
+                    "source_age_h": age, "topic": media_type,
+                    "excerpt": _snippet(text), "signals": _sanitize_dashes(["visual:" + media_type, "visual:niche_media"]),
+                    "expertise": sorted(tokens & expertise), "focus": _focus_hits(tokens, context),
+                    "wave_caught": False, "media_type": media_type, "has_media": True,
+                    "followers": followers, "views": views, "likes": whole_nonneg(row.get("likes")),
+                    "replies": whole_nonneg(row.get("replies")), "bookmarks": bookmarks,
+                    "bookmark_rate": bookmark_rate, "view_rate": view_rate,
+                    "canonical_url": url, "handle": handle})
+    out.sort(key=lambda c: (-c["score"], -c["bookmark_rate"], -c["view_rate"], str(c["id"])))
+    return out
+
+
+def _active_conversations(rows: list[dict], context: dict, now: datetime) -> list[dict]:
+    roster = _roster(context)
+    out: list[dict] = []
+    for row in _originals(rows, now):
+        dup, _reason = is_duplicate(row, context)
+        if dup:
+            continue
+        handle = canon_handle(row.get("handle"))
+        text = str(row.get("text") or "")
+        tokens = set(_ntokens(text))
+        if not _is_niche(tokens, context, roster, handle):
+            continue
+        age = _age_hours(row, now)
+        replies = whole_nonneg(row.get("replies"))
+        likes = whole_nonneg(row.get("likes"))
+        bookmarks = whole_nonneg(row.get("bookmarks"))
+        views = whole_nonneg(row.get("views"))
+        followers = whole_nonneg(row.get("followers"))
+        reasons = []
+        if replies is not None and replies >= 50 and age <= 48.0:
+            reasons.append("replies>=50_age<=48h")
+        if likes is not None and likes >= 500 and age <= 168.0:
+            reasons.append("likes>=500_age<=168h")
+        if bookmarks is not None and bookmarks >= 200 and age <= 168.0:
+            reasons.append("bookmarks>=200_age<=168h")
+        if not reasons:
+            continue
+        url = row.get("url") if isinstance(row.get("url"), str) and row.get("url") else canon_url(handle, str(row.get("id")))
+        media_type = row.get("media_type") if isinstance(row.get("media_type"), str) and row.get("media_type") else "unknown"
+        out.append({"source_id": str(row.get("id")), "id": "active-" + str(row.get("id")),
+                    "url": url, "canonical_url": url, "author": handle, "handle": handle,
+                    "visual_type": media_type, "media_type": media_type,
+                    "has_media": bool(row.get("has_media")),
+                    "reason": ";".join(reasons), "reasons": reasons,
+                    "age_h": age, "replies": replies, "likes": likes, "bookmarks": bookmarks,
+                    "views": views, "followers": followers, "text": _snippet(text)})
+    out.sort(key=lambda c: (-max(c["replies"] or 0, c["likes"] or 0, c["bookmarks"] or 0), c["age_h"], c["source_id"]))
+    return out
+
+
+def _engine_pain(rows: list[dict], context: dict, now: datetime, hours: int,
+                 question_clusters: list[dict] | None = None) -> list[dict]:
     expertise = set(context.get("expertise_tokens") or [])
     own_ids = {str(x) for x in (context.get("own_ids") or [])}
     ali_thread_ids = {str(r.get("id")) for r in rows
@@ -1865,7 +2698,7 @@ def _engine_pain(rows: list[dict], context: dict, now: datetime, hours: int) -> 
                         "phrases": phrases, "toks": toks})
     phrase_askers = {}
     for rec in records:
-        asker = canon_handle(rec["row"].get("handle"))
+        asker = _row_author_key(rec["row"])
         for ph in rec["phrases"]:
             phrase_askers.setdefault(ph, set()).add(asker)
     ranked = sorted(phrase_askers, key=lambda p: (-len(phrase_askers[p]), -len(p.split()), -len(p), p))
@@ -1882,7 +2715,7 @@ def _engine_pain(rows: list[dict], context: dict, now: datetime, hours: int) -> 
         grouped.append((ph, [records[i] for i in idxs]))
     out = []
     for phrase, items in sorted(grouped, key=lambda kv: kv[0]):
-        askers = sorted({canon_handle(i["row"].get("handle")) for i in items if canon_handle(i["row"].get("handle"))})
+        askers = sorted({_row_author_key(i["row"]) for i in items if _row_author_key(i["row"])})
         confirmed = any(i["confirmed"] for i in items)
         score = 4 + min(3, len(askers)) + (1 if confirmed else 0)
         origin = sorted(items, key=lambda i: (i["age"], str(i["row"].get("id"))))[0]["row"]
@@ -1896,6 +2729,31 @@ def _engine_pain(rows: list[dict], context: dict, now: datetime, hours: int) -> 
                     "topic": _sanitize_dashes(phrase), "excerpt": _snippet(str(origin.get("text") or "")),
                     "signals": _sanitize_dashes(signals), "expertise": sorted(token_union & expertise),
                     "focus": _focus_hits(token_union, context), "wave_caught": False, "askers": len(askers)})
+    if question_clusters is None:
+        question_clusters = _question_clusters(rows, context, now, hours)
+    for cluster in question_clusters:
+        users = int(cluster.get("distinct_users") or 0)
+        threads = int(cluster.get("distinct_threads") or 0)
+        if users < 2:
+            continue
+        score = 4 + min(3, users) + (1 if threads >= 2 else 0)
+        signals = ["pain:question_cluster", "pain:recurring_need",
+                   "pain:cluster_users_" + str(users), "pain:cluster_threads_" + str(threads)]
+        out.append({"id": "pain-cluster-" + str(cluster.get("id", "")).replace("question-", ""),
+                    "lane": "pain", "score": float(score),
+                    "source_ids": list(cluster.get("source_ids") or []),
+                    "original_source_url": cluster.get("representative_reply_url"),
+                    "source_age_h": cluster.get("source_age_h"),
+                    "topic": _sanitize_dashes(str(cluster.get("cluster_key") or "question")),
+                    "excerpt": cluster.get("representative_text"),
+                    "signals": _sanitize_dashes(signals),
+                    "expertise": list(cluster.get("expertise") or []),
+                    "focus": list(cluster.get("focus") or []),
+                    "wave_caught": False, "askers": users,
+                    "cluster_key": cluster.get("cluster_key"),
+                    "distinct_users": users, "distinct_threads": threads,
+                    "source_reply_urls": list(cluster.get("source_reply_urls") or []),
+                    "representative_text": cluster.get("representative_text")})
     return out
 
 
@@ -1910,6 +2768,7 @@ def _engine_wave(rows: list[dict], context: dict, now: datetime, hours: int, med
         handle = canon_handle(row.get("handle"))
         breakout = any(str(k) == BREAKOUT_LIST_ID or "breakout" in str(k).casefold()
                       for k in (row.get("keys") or []))
+        breakout = breakout or row.get("_spec") == "breakout" or "breakout" in str(row.get("_source") or "").casefold()
         if handle in roster or handle in _primary_handles() or breakout:
             eligible.append(row)
     if not eligible:
@@ -2173,6 +3032,9 @@ def _sanitize_candidate(cand: dict) -> dict:
 def _apply_boosts(candidates: list[dict], context: dict) -> list[dict]:
     learned = _learned_weights(context)
     for cand in candidates:
+        if cand.get("lane") == "visual":
+            _sanitize_candidate(cand)
+            continue
         cand["score"] = cand["score"] + (2 if cand.get("focus") else 0) + (1 if cand.get("expertise") else 0)
         weight_key = "gem" if cand.get("primary_gem") else str(cand.get("lane"))
         seed = SEED_WEIGHTS.get(weight_key)
@@ -2266,21 +3128,32 @@ def _merge_candidates(candidates: list[dict]) -> list[dict]:
     out.sort(key=lambda c: (-c["score"], c.get("source_age_h") if isinstance(c.get("source_age_h"), (int, float)) else 1e9, str(c.get("id"))))
     return out
 
-def score_candidates(rows: list[dict], context: dict, *, now: datetime, hours: int) -> list[dict]:
+def _score_details(rows: list[dict], context: dict, *, now: datetime, hours: int) -> dict:
+    rows = reconcile_rows(rows)
     originals = _originals(rows, now)
     medians = _velocity_medians(rows, context, now, hours)
+    clusters = _question_clusters(rows, context, now, hours)
     candidates = []
-    candidates.extend(_engine_pain(rows, context, now, hours))
+    candidates.extend(_engine_pain(rows, context, now, hours, question_clusters=clusters))
     candidates.extend(_engine_wave(rows, context, now, hours, medians))
     candidates.extend(_engine_format(originals, context, now))
     candidates.extend(_engine_qt(originals, context, now, medians))
+    visual = _engine_visual(originals, context, now)
+    candidates.extend(visual)
     candidates = _apply_boosts(candidates, context)
-    return _merge_candidates(candidates)
+    visual_sorted = sorted(visual, key=lambda c: (-float(c["score"]), -float(c["bookmark_rate"]), -float(c["view_rate"]), str(c["id"])))
+    merged = _merge_candidates(candidates)
+    active = _active_conversations(originals, context, now)
+    return {"candidates": merged, "visual_winners": visual_sorted,
+            "active_conversations": active, "question_clusters": clusters}
+
+
+def score_candidates(rows: list[dict], context: dict, *, now: datetime, hours: int) -> list[dict]:
+    return _score_details(rows, context, now=now, hours=hours)["candidates"]
 
 
 def score_pool(rows: list[dict], context: dict, *, now: datetime, hours: int) -> dict:
-    candidates = score_candidates(rows, context, now=now, hours=hours)
-    return {"candidates": candidates}
+    return _score_details(rows, context, now=now, hours=hours)
 
 
 def _resolve_user_path(value, *, base: Path | None = None) -> Path:
@@ -2341,7 +3214,9 @@ def _protected_input_paths(inbox: Path, explicit: Path | None) -> list[Path]:
     protected = [Path(inbox), RULES_DIR, GROK_EXPORT,
                  STATE_DIR / "drafts.json", STATE_DIR / "idea-metrics.json",
                  LAST_XREAD, STATE_DIR / "grok-bridge-requests.jsonl",
-                 STATE_DIR / "grok-requests"]
+                 STATE_DIR / "grok-requests",
+                 RULES_DIR / "ideas" / "swipe-file.md",
+                 STATE_DIR / "idea-swipe.lock"]
     if explicit is not None:
         protected.append(Path(explicit))
     try:
@@ -2493,7 +3368,12 @@ def _fallback_queries_from_bundle(coverage: dict, now: datetime) -> list[dict]:
         if not isinstance(item, dict):
             continue
         key, query, since = item.get("key"), item.get("query"), item.get("since")
-        if not isinstance(key, str) or key not in missing or not isinstance(query, str):
+        if not isinstance(key, str) or key not in missing:
+            continue
+        spec_key = key.strip()
+        if _is_list_spec(spec_key, item):
+            continue
+        if item.get("list_id") is not None or query is None or not isinstance(query, str):
             continue
         q = query.strip()
         if not q:
@@ -2511,6 +3391,10 @@ def _fallback_queries_from_bundle(coverage: dict, now: datetime) -> list[dict]:
         elif key.startswith("idea_pop_"):
             priority = 3 if not pop_seen else 6
             pop_seen = True
+        elif key.startswith("idea_visual_"):
+            priority = 5
+        elif key.startswith("idea_format_"):
+            priority = 6
         elif "grok bot" in low or "grok agents" in low:
             priority = 1 if not grok_seen else 6
             grok_seen = True
@@ -2521,7 +3405,7 @@ def _fallback_queries_from_bundle(coverage: dict, now: datetime) -> list[dict]:
             priority = 5
         else:
             priority = 6
-        ranked.append((priority, idx, {"key": key, "query": q, "since": since}))
+        ranked.append((priority, idx, {"key": spec_key, "query": q, "since": since}))
     ranked.sort(key=lambda item: (item[0], item[1]))
     out, seen = [], set()
     for _priority, _idx, item in ranked:
@@ -2627,6 +3511,107 @@ def _atomic_write_json(path: Path, doc: dict) -> None:
             pass
 
 
+SWIPE_TOP_LIMIT = 10
+
+
+def _import_update_swipe():
+    try:
+        import idea_learn_helper as learn
+    except ImportError:
+        from state import idea_learn_helper as learn
+    fn = getattr(learn, "update_swipe", None)
+    if not callable(fn):
+        raise RuntimeError("update_swipe unavailable")
+    return fn
+
+
+def _swipe_tweet_id(item: dict) -> str | None:
+    raw = item.get("source_id")
+    if raw is None:
+        raw = item.get("tweet_id")
+    if raw is None:
+        raw = item.get("source_ids")
+        if isinstance(raw, list):
+            raw = raw[0] if raw else None
+    if raw is None:
+        rid = item.get("id")
+        if isinstance(rid, str):
+            for prefix in ("visual-", "active-", "pain-"):
+                if rid.startswith(prefix):
+                    raw = rid[len(prefix):]
+                    break
+        else:
+            raw = rid
+    return canon_id(raw)
+
+
+def _swipe_line(item: dict) -> tuple[str, str] | None:
+    if not isinstance(item, dict):
+        return None
+    tid = _swipe_tweet_id(item)
+    if tid is None:
+        return None
+    handle = canon_handle(item.get("handle") or item.get("author"))
+    if not handle or not HANDLE_VALID_RE.fullmatch(handle):
+        return None
+    counters = {}
+    for field in ("followers", "views", "likes", "replies", "bookmarks"):
+        val = whole_nonneg(item.get(field))
+        if val is None:
+            return None
+        counters[field] = val
+    raw_url = item.get("canonical_url") or item.get("url") or item.get("original_source_url")
+    if not isinstance(raw_url, str) or not raw_url.strip():
+        return None
+    canonical = canon_url(handle, tid)
+    visual_type = item.get("media_type") if isinstance(item.get("media_type"), str) and item.get("media_type").strip() else None
+    if visual_type is None:
+        visual_type = item.get("visual_type") if isinstance(item.get("visual_type"), str) and item.get("visual_type").strip() else None
+    visual_type = _sanitize_dashes(visual_type) if visual_type else "unknown"
+    visual_type = re.sub(r"[^A-Za-z0-9_.+-]+", "-", visual_type).strip("-") or "unknown"
+    line = (f"- @{handle} | followers {counters['followers']} | views {counters['views']} | "
+            f"likes {counters['likes']} | replies {counters['replies']} | "
+            f"bookmarks {counters['bookmarks']} | visual {visual_type} | {canonical}")
+    line = line.replace("\r", " ").replace("\n", " ")
+    return tid, line
+
+
+def _swipe_entries(pool: dict) -> dict[str, str]:
+    entries: dict[str, str] = {}
+    if not isinstance(pool, dict):
+        return entries
+    active = pool.get("active_conversations") if isinstance(pool.get("active_conversations"), list) else []
+    visual = pool.get("visual_winners") if isinstance(pool.get("visual_winners"), list) else []
+    for item in list(active)[:SWIPE_TOP_LIMIT]:
+        built = _swipe_line(item)
+        if built is not None:
+            entries[built[0]] = built[1]
+    for item in list(visual)[:SWIPE_TOP_LIMIT]:
+        built = _swipe_line(item)
+        if built is not None:
+            entries[built[0]] = built[1]
+    return entries
+
+
+def _record_niche_swipes(root: Path, pool: dict) -> int:
+    entries = _swipe_entries(pool)
+    if not entries:
+        return 0
+    updater = _import_update_swipe()
+    added = updater(Path(root), "niche", entries)
+    return int(added) if isinstance(added, int) and not isinstance(added, bool) else 0
+
+
+def _should_record_production(inbox: Path, explicit: Path | None, out: Path) -> bool:
+    if explicit is not None:
+        return False
+    try:
+        return (_resolve_user_path(inbox) == _resolve_user_path(INBOX_DIR)
+                and _resolve_user_path(out) == _resolve_user_path(DEFAULT_OUT))
+    except Exception:
+        return False
+
+
 def mine(args, *, now: datetime, runner=None) -> dict:
     inbox, explicit, out = _prepare_paths(args)
     _check_out_safe(out, _protected_input_paths(inbox, explicit))
@@ -2696,12 +3681,18 @@ def mine(args, *, now: datetime, runner=None) -> dict:
         pool_rows.append(row)
     scored = score_pool(pool_rows, context, now=now, hours=hours)
     candidates = scored.get("candidates", []) if isinstance(scored, dict) else []
+    visual_winners = scored.get("visual_winners", []) if isinstance(scored, dict) else []
+    active_conversations = scored.get("active_conversations", []) if isinstance(scored, dict) else []
+    question_clusters = scored.get("question_clusters", []) if isinstance(scored, dict) else []
     return {
         "version": 2,
         "generated_at": utc_iso(now),
         "coverage": coverage,
         "usage": usage,
         "candidates": candidates if isinstance(candidates, list) else [],
+        "visual_winners": visual_winners if isinstance(visual_winners, list) else [],
+        "active_conversations": active_conversations if isinstance(active_conversations, list) else [],
+        "question_clusters": question_clusters if isinstance(question_clusters, list) else [],
     }
 
 
@@ -2722,7 +3713,7 @@ def _selfcheck_fallback(tmp: Path) -> None:
         return fallback_search(queries, reason=reason, runner=runner, handoff=handoff,
                                now=fixed_now, hours=hours, clock=fixed_clock)
 
-    def make_runner(*, source="monid", rows=None, rc=0, stdout=None, stderr="", nonce_override=None, do_timeout=False, cost=None, budget=None, reason=None, write=True):
+    def make_runner(*, source="monid", rows=None, rc=0, stdout=None, stderr="", nonce_override=None, do_timeout=False, cost=None, budget=None, reason=None, write=True, includes=None):
         calls = []
 
         def runner(cmd, env=None, timeout=None):
@@ -2732,7 +3723,8 @@ def _selfcheck_fallback(tmp: Path) -> None:
                 raise subprocess.TimeoutExpired(cmd, 120)
             if write and isinstance(rc, int) and rc == 0:
                 doc = {"nonce": nonce_override if nonce_override is not None else env.get("COS_XREAD_NONCE"),
-                       "source": source, "result": result_rows if rows is None else rows, "includes": {}}
+                       "source": source, "result": result_rows if rows is None else rows,
+                       "includes": includes if includes is not None else {}}
                 if cost is not None:
                     doc["cost"] = cost
                 if budget is not None:
@@ -2852,6 +3844,8 @@ def _selfcheck_fallback(tmp: Path) -> None:
         pool_local = mine(ns_local, now=usage_now)
         u_local = pool_local.get("usage") or {}
         check(u_local.get("source") == "local-cache" and {"bridge_requests", "x_reads_used", "attempts", "source"} <= set(u_local), "mine usage local-cache schema")
+        check({"visual_winners", "active_conversations", "question_clusters"} <= set(pool_local)
+              and all(isinstance(pool_local[k], list) for k in ("visual_winners", "active_conversations", "question_clusters")), "mine persists new pool fields even empty")
         fresh_doc = {"id": "1717171717", "kind": "x_fetch", "fetched_at": utc_iso(usage_now - dt.timedelta(hours=0.1)), "ok": True, "keys": ["k1"], "data": {"k1": []}}
         explicit_path = tmp / "1717171717.json"
         explicit_path.write_text(json.dumps(fresh_doc), encoding="utf-8")
@@ -2892,6 +3886,7 @@ def _selfcheck_fallback(tmp: Path) -> None:
     (rules_tmp / "competitors").mkdir(parents=True, exist_ok=True)
     (rules_tmp / "competitors" / "watchlist.md").write_text("watch", encoding="utf-8")
     fetch_doc = {"fetch": {"fetches": [
+        {"key": IDEA_LIST_KEY, "list_id": BREAKOUT_LIST_ID, "max_results": 50},
         {"key": "idea_roster_a", "query": "roster alpha"},
         {"key": "idea_roster_b", "query": "roster beta"},
         {"key": "idea_roster_c", "query": "roster gamma"},
@@ -2900,6 +3895,8 @@ def _selfcheck_fallback(tmp: Path) -> None:
         {"key": "idea_x_growth", "query": "X growth small creators"},
         {"key": "idea_pop_1", "query": "popping threads"},
         {"key": "idea_code", "query": "coding agents"},
+        {"key": IDEA_VISUAL_KEY, "query": '(builder OR "Grok Bot") has:images',
+         "since": utc_iso(fixed_now - dt.timedelta(hours=168))},
     ]}}
     old_rules_fb = globals().get("RULES_DIR")
     try:
@@ -2918,6 +3915,45 @@ def _selfcheck_fallback(tmp: Path) -> None:
                 except AttributeError:
                     pass
         check([q["key"] for q in fb_queries] == ["idea_roster_a", "idea_grok_bot", "idea_x_growth", "idea_pop_1"], "fallback priority diversity")
+        check(len(fb_queries) == FALLBACK_MAX_CALLS and all(q["key"] != IDEA_LIST_KEY for q in fb_queries), "fallback skips list specs and keeps cap")
+        check(_fallback_window_hours(IDEA_VISUAL_KEY, None, fixed_now, 1) == FALLBACK_MAX_WINDOW_H
+              and _fallback_window_hours("idea_format_01", None, fixed_now, 1) == FALLBACK_MAX_WINDOW_H, "visual fallback horizon matches format")
+        visual_old = [{"id": "1503", "text": "old visual post", "created_at": "2026-12-10T00:00:00Z",
+                       "author": {"username": "bob"}, "public_metrics": {"impression_count": 100, "reply_count": 2}}]
+        vis_runner, _ = make_runner(rows=visual_old)
+        vis_rows, vis_attempts = run_fallback([{"key": IDEA_VISUAL_KEY, "query": "visual query"}],
+                                              reason="missing", runner=vis_runner, handoff=handoff, hours=24)
+        check(len(vis_rows) == 1 and vis_attempts[0]["rows"] == 1, "visual fallback keeps 7 day horizon")
+        visual_fresh = [{"id": "1504", "text": "fresh visual post", "created_at": "2026-12-15T11:00:00Z",
+                         "author": {"username": "bob"}, "public_metrics": {"impression_count": 100, "reply_count": 2}}]
+        vis_new_runner, _ = make_runner(rows=visual_fresh)
+        vis_new_rows, _ = run_fallback([{"key": IDEA_VISUAL_KEY, "query": '(builder OR "Grok Bot") has:images'}],
+                                       reason="missing", runner=vis_new_runner, handoff=handoff, hours=24)
+        check(len(vis_new_rows) == 1 and vis_new_rows[0].get("has_media") is True
+              and vis_new_rows[0].get("media_type") == "unknown"
+              and vis_new_rows[0].get("media_source") == "verified_visual_search",
+              "fallback verified visual search fills unknown media")
+        visual_with_media = [{"id": "1505", "text": "fresh visual post", "created_at": "2026-12-15T11:00:00Z",
+                              "author": {"username": "bob"}, "public_metrics": {"impression_count": 100, "reply_count": 2},
+                              "attachments": {"media_keys": ["3_1"]}}]
+        vis_media_runner, _ = make_runner(rows=visual_with_media,
+                                          includes={"media": [{"media_key": "3_1", "type": "photo"}]})
+        vis_media_rows, _ = run_fallback([{"key": IDEA_VISUAL_KEY, "query": "has:images builder"}],
+                                         reason="missing", runner=vis_media_runner, handoff=handoff, hours=24)
+        check(len(vis_media_rows) == 1 and vis_media_rows[0].get("has_media") is True
+              and vis_media_rows[0].get("media_type") == "photo"
+              and vis_media_rows[0].get("media_source") != "verified_visual_search",
+              "fallback verified visual keeps actual attachment media type")
+        vis_nonkey_runner, _ = make_runner(rows=visual_fresh)
+        vis_nonkey_rows, _ = run_fallback([{"key": "idea_format_01", "query": "builder has:images"}],
+                                           reason="missing", runner=vis_nonkey_runner, handoff=handoff, hours=24)
+        check(len(vis_nonkey_rows) == 1 and vis_nonkey_rows[0].get("has_media") is False,
+              "non visual key does not gain visual evidence")
+        vis_noimages_runner, _ = make_runner(rows=visual_fresh)
+        vis_noimages_rows, _ = run_fallback([{"key": IDEA_VISUAL_KEY, "query": "builder images"}],
+                                            reason="missing", runner=vis_noimages_runner, handoff=handoff, hours=24)
+        check(len(vis_noimages_rows) == 1 and vis_noimages_rows[0].get("has_media") is False,
+              "visual key without has images query not marked")
     finally:
         if old_rules_fb is not None:
             globals()["RULES_DIR"] = old_rules_fb
@@ -2958,6 +3994,7 @@ def selfcheck() -> int:
         with tempfile.TemporaryDirectory() as td:
             tmp = Path(td)
             _selfcheck_core(tmp)
+            _selfcheck_upgrades(tmp)
             _selfcheck_fallback(tmp)
     except AssertionError as exc:
         _log(f"selfcheck failed: {exc}")
@@ -3237,7 +4274,10 @@ def _selfcheck_core(tmp: Path) -> None:
 
     cold_adapted = {
         "parents": [{"id": "3011", "text": "Grok Bot workflow prompt", "created_at": ago(1), "author": {"username": "poteto"}, "_source": "breakout list"}],
-        "threads": {"3011": [{"id": "3012", "text": "how do prompt workflow?", "created_at": ago(0.5), "author": {"username": "bob"}, "referenced_posts": [{"type": "replied_to", "id": "3011"}]}]},
+        "threads": {"3011": [
+            {"id": "3012", "text": "how do prompt workflow?", "created_at": ago(0.5), "author": {"username": "bob"}, "referenced_posts": [{"type": "replied_to", "id": "3011"}]},
+            {"id": "3014", "text": "how do prompt workflow nested?", "created_at": ago(0.4), "author": {"username": "dave"}, "referenced_posts": [{"type": "replied_to", "id": "9999"}]},
+        ]},
         "manual_replies": [{"id": "3013", "text": "manual reply", "created_at": ago(0.5), "author": {"username": "cara"}, "referenced_posts": [{"type": "replied_to", "id": "3011"}]}],
         "includes": {},
     }
@@ -3247,6 +4287,9 @@ def _selfcheck_core(tmp: Path) -> None:
     check(cold_by_id.get("3012", {}).get("parent_id") == "3011", "cold thread reply parent")
     check("3013" in cold_by_id and "manual" in cold_covered, "cold manual replies read")
     check(cold_by_id.get("3013", {}).get("is_manual_reply") is True and cold_by_id.get("3013", {}).get("is_outgoing") is True, "cold manual replies tagged outgoing")
+    check(cold_by_id.get("3014", {}).get("parent_id") == "9999"
+          and _question_root(cold_by_id["3014"], cold_by_id) == "3011",
+          "cold nested reply keeps thread root when intermediate parent absent")
 
     d_fp = tmp / "failed_precedence"
     d_fp.mkdir()
@@ -3329,7 +4372,8 @@ def _selfcheck_core(tmp: Path) -> None:
     scored = score_candidates([spin_row, qt_in, f_row], pctx, now=now, hours=48)
     check(isinstance(scored, list) and all("lane" in c and "score" in c for c in scored), "score candidates shape")
     pool = score_pool([], pctx, now=now, hours=48)
-    check(pool == {"candidates": []}, "score pool empty")
+    check(pool == {"candidates": [], "visual_winners": [], "active_conversations": [],
+                  "question_clusters": []}, "score pool empty")
 
     d_ps = tmp / "pending_superseded"
     d_ps.mkdir()
@@ -3401,6 +4445,382 @@ def _selfcheck_core(tmp: Path) -> None:
     check(not (atomic_real / "out.json").exists(), "atomic write symlink ancestor untouched")
 
 
+def _selfcheck_upgrades(tmp: Path) -> None:
+    now = datetime(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
+
+    def ago(hours: float) -> str:
+        return utc_iso(now - dt.timedelta(hours=hours))
+
+    def check(cond, msg):
+        if not cond:
+            raise AssertionError(msg)
+
+    def qrow(rid, handle, text, age_h, parent_id=None, author_id=None, replies=None, views=None,
+             followers=None, likes=None, bookmarks=None, keys=None, has_media=None, media_type=None,
+             media_source=None, url=None):
+        row = {"id": str(rid), "handle": handle, "text": text, "created_at": ago(age_h),
+               "url": url if url is not None else f"https://x.com/{handle}/status/{rid}",
+               "keys": list(keys) if keys else ["k1"]}
+        for field, val in (("replies", replies), ("views", views), ("followers", followers),
+                          ("likes", likes), ("bookmarks", bookmarks), ("parent_id", parent_id),
+                          ("_author_id", author_id), ("media_source", media_source)):
+            if val is not None:
+                row[field] = val
+        if has_media is not None:
+            row["has_media"] = has_media
+        if media_type is not None:
+            row["media_type"] = media_type
+        return row
+
+    # New idea bundle spec coverage, list breakout marking and provenance.
+    d_spec = tmp / "idea_spec_inbox"
+    d_spec.mkdir()
+    list_row = {"id": "191", "author": {"username": "poteto"}, "text": "Grok Bot workflow prompt guide",
+                "created_at": ago(1.0), "public_metrics": {"impression_count": 500, "like_count": 20}}
+    spec_doc = {
+        "id": "1919191919", "kind": "x_fetch", "fetched_at": ago(0.1), "ok": True,
+        "fetch": {"fetches": [
+            {"key": IDEA_LIST_KEY, "list_id": BREAKOUT_LIST_ID, "max_results": 50},
+            {"key": IDEA_VISUAL_KEY, "query": '(builder OR "Grok Bot") has:images',
+             "since": ago(168.0), "max_results": 50},
+        ]},
+        "keys": [IDEA_LIST_KEY, IDEA_VISUAL_KEY],
+        "data": {"idea_list_01": [list_row]},
+    }
+    (d_spec / "1919191919.json").write_text(json.dumps(spec_doc), encoding="utf-8")
+    spec_rows, spec_cov = read_bundles(d_spec, None, now)
+    check(spec_cov["status"] == "partial" and spec_cov["missing_keys"] == [IDEA_VISUAL_KEY],
+          "idea bundle coverage tracks both keys")
+    check(len(spec_rows) == 1 and spec_rows[0]["keys"] == [IDEA_LIST_KEY], "list rows keep list key provenance")
+    check(spec_rows[0].get("_spec") == "breakout" and spec_rows[0].get("_source") == "breakout list"
+          and spec_rows[0].get("_list_id") == BREAKOUT_LIST_ID, "list rows marked Breakout")
+    d_spec2 = tmp / "idea_spec_inbox2"
+    d_spec2.mkdir()
+    both_doc = dict(spec_doc, id="1919191920",
+                    data={"idea_list_01": [list_row], "idea_visual_01": [dict(list_row)]})
+    (d_spec2 / "1919191920.json").write_text(json.dumps(both_doc), encoding="utf-8")
+    both_rows, both_cov = read_bundles(d_spec2, None, now)
+    check(both_cov["status"] == "fresh" and both_cov["missing_keys"] == [], "fresh idea bundle covers both keys")
+    check(len(both_rows) == 1 and set(both_rows[0]["keys"]) == {IDEA_LIST_KEY, IDEA_VISUAL_KEY},
+          "same row carries both keys")
+    check(both_rows[0].get("_spec") == "breakout" and both_rows[0].get("_source") == "breakout list",
+          "breakout provenance survives merge")
+    check(both_rows[0].get("has_media") is True and both_rows[0].get("media_type") == "unknown"
+          and both_rows[0].get("media_source") == "verified_visual_search",
+          "verified visual search is retained as unknown media type")
+
+    # Media evidence from raw attachments and matching includes.media, never link text.
+    inc_media = {"media": [{"media_key": "3_1", "type": "photo"}, {"media_key": "7_2", "type": "video"}]}
+    raw_media = {"id": "201", "author": {"username": "poteto"}, "text": "see https://t.co/abc photo",
+                 "created_at": ago(1.0), "public_metrics": {"like_count": 1},
+                 "attachments": {"media_keys": ["3_1"]}}
+    mrows = normalize_page([raw_media], key="k", includes=inc_media, fetched_at=ago(0.1), now=now)
+    check(mrows[0]["has_media"] is True and mrows[0]["media_type"] == "photo"
+          and "includes_media" in str(mrows[0].get("media_source")), "attachments resolve includes media type")
+    raw_entity = {"id": "202", "author": {"username": "poteto"}, "text": "clip", "created_at": ago(1.0),
+                  "extended_entities": {"media": [{"type": "animated_gif"}]}}
+    erows = normalize_page([raw_entity], key="k", includes={}, fetched_at=ago(0.1), now=now)
+    check(erows[0]["has_media"] is True and erows[0]["media_type"] == "animated_gif", "raw entities media type")
+    raw_unknown = {"id": "203", "author": {"username": "poteto"}, "text": "attachment", "created_at": ago(1.0),
+                   "attachments": {"media_keys": ["8_9"]}}
+    urows = normalize_page([raw_unknown], key="k", includes={}, fetched_at=ago(0.1), now=now)
+    check(urows[0]["has_media"] is True and urows[0]["media_type"] == "unknown"
+          and urows[0]["media_source"] == "raw_attachments", "unmatched attachment is explicit unknown type")
+    raw_link = {"id": "204", "author": {"username": "poteto"},
+                "text": "https://x.com/p/status/204 photo image video", "created_at": ago(1.0),
+                "entities": {"urls": [{"expanded_url": "https://x.com/p/status/204"}]}}
+    lrows = normalize_page([raw_link], key="k", includes={}, fetched_at=ago(0.1), now=now)
+    check(lrows[0]["has_media"] is False and lrows[0].get("media_type") is None, "link text never guessed as media")
+    d_cold_media = tmp / "cold_media_inbox"
+    d_cold_media.mkdir()
+    cold_media_doc = {
+        "id": "2020202021", "kind": "cold_hunt_bundle", "fetched_at": ago(0.1), "ok": True, "keys": ["k1"],
+        "parents": {
+            "data": [{"id": "4021", "_source_key": "k1", "text": "Grok Bot workflow photo",
+                      "created_at": ago(1.0), "author": {"username": "poteto"},
+                      "attachments": {"media_keys": ["3_1"]}}],
+            "includes": {
+                "users": [{"id": "u1", "username": "poteto"}],
+                "media": [{"media_key": "3_1", "type": "photo"}],
+            },
+        },
+        "threads": {},
+    }
+    (d_cold_media / "2020202021.json").write_text(json.dumps(cold_media_doc), encoding="utf-8")
+    cm_rows, _cm_cov = read_bundles(d_cold_media, None, now)
+    cm_row = next(r for r in cm_rows if r["id"] == "4021")
+    check(cm_row.get("has_media") is True and cm_row.get("media_type") == "photo"
+          and "includes_media" in str(cm_row.get("media_source")), "cold parents includes media resolves type")
+
+    # Visual winner and active conversation boundaries, metrics nulls and deterministic ties.
+    vctx = {"focus_phrases": [], "expertise_tokens": ["prompt", "workflow", "grok", "grok_bot"],
+            "rules": {}, "own_ids": set(), "dismissed_ids": set(), "rejected_ids": set(),
+            "own_urls": set(), "dismissed_urls": set(), "own_texts": [], "dismissed_texts": []}
+    vis_in = qrow("900", "poteto", "Grok Bot prompt workflow photo", 168.0, replies=1, views=10000,
+                  followers=1000, likes=50, bookmarks=200, has_media=True, media_type="photo")
+    vis_tie = qrow("899", "poteto", "Grok Bot prompt workflow photo", 168.0, replies=1, views=10000,
+                   followers=1000, likes=50, bookmarks=200, has_media=True, media_type="photo")
+    vis_old = qrow("901", "poteto", "Grok Bot prompt workflow photo", 168.01, replies=1, views=90000,
+                   followers=1000, likes=50, bookmarks=500, has_media=True, media_type="photo")
+    vis_zero_f = qrow("902", "poteto", "Grok Bot prompt workflow photo", 1.0, replies=1, views=10000,
+                      followers=0, likes=50, bookmarks=200, has_media=True, media_type="photo")
+    vis_null = qrow("903", "poteto", "Grok Bot prompt workflow photo", 1.0, replies=1, views=10000,
+                    followers=1000, likes=None, bookmarks=None, has_media=True, media_type="video")
+    vis_nomedia = qrow("904", "poteto", "Grok Bot prompt workflow photo", 1.0, replies=1, views=50000,
+                       followers=1000, likes=50, bookmarks=500, has_media=False)
+    act_first = qrow("910", "poteto", "Grok Bot prompt workflow", 0.5, replies=50, views=100, followers=100, likes=1, bookmarks=0)
+    act_48 = qrow("911", "poteto", "Grok Bot prompt workflow", 48.0, replies=50, views=100, followers=100, likes=1, bookmarks=0)
+    act_48_out = qrow("912", "poteto", "Grok Bot prompt workflow", 48.01, replies=50, views=100, followers=100, likes=1, bookmarks=0)
+    act_likes = qrow("913", "poteto", "Grok Bot prompt workflow", 100.0, replies=1, views=500, followers=100, likes=500, bookmarks=0)
+    act_book = qrow("914", "poteto", "Grok Bot prompt workflow", 168.0, replies=1, views=500, followers=100, likes=499, bookmarks=200)
+    act_168_out = qrow("915", "poteto", "Grok Bot prompt workflow", 168.01, replies=1, views=500, followers=100, likes=999, bookmarks=999)
+    act_low = qrow("916", "poteto", "Grok Bot prompt workflow", 1.0, replies=1, views=500,
+                   followers=100, likes=499, bookmarks=199)
+    demo = score_pool([vis_in, vis_tie, vis_old, vis_zero_f, vis_null, vis_nomedia,
+                       act_first, act_48, act_48_out, act_likes, act_book, act_168_out, act_low],
+                      vctx, now=now, hours=24)
+    check([w["source_ids"][0] for w in demo["visual_winners"]] == ["899", "900"],
+          "visual winners boundary and deterministic tie")
+    check(all(w["lane"] == "visual" and "bookmark_rate" in w and "view_rate" in w
+              for w in demo["visual_winners"]), "visual winner fields")
+    check(any(c["lane"] == "visual" and c["source_ids"] == ["900"] for c in demo["candidates"]),
+          "visual lane merged into candidates")
+    act_ids = {a["source_id"] for a in demo["active_conversations"]}
+    check({"910", "911", "913", "914"} <= act_ids and not ({"912", "915", "916"} & act_ids),
+          "active conversation windows and first 24h")
+    check(all({"reason", "source_id", "url", "author", "visual_type", "replies", "likes", "bookmarks"}
+              <= set(a) for a in demo["active_conversations"]), "active conversation slice fields")
+    likes_row = next(a for a in demo["active_conversations"] if a["source_id"] == "913")
+    check("likes>=500_age<=168h" in likes_row["reasons"], "viral window not truncated by hours 24")
+
+    # Question clusters: repeated users, equivalent questions, nested roots, spam, intents, top 20 parents.
+    qrows = [
+        qrow("r1", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=10, likes=100, views=1000),
+        qrow("r2", "poteto", "Grok Bot workflow prompt guide two", 2.0, replies=6, likes=50, views=500),
+        qrow("r3", "poteto", "Grok Bot workflow prompt guide spare", 2.0, replies=2),
+        qrow("a1", "alice", "reply setup", 0.5, parent_id="r1", replies=0),
+        qrow("b1", "bob", "How do I setup Grok Bot?", 0.4, parent_id="a1", replies=0),
+        qrow("b2", "carol", "how to set up grokbot?", 0.4, parent_id="r2", replies=0),
+        qrow("b3", "bob", "How can I set up Grok Bot", 0.3, parent_id="r2", replies=0),
+        qrow("qwhy", "dave", "Why is Grok Bot broken?", 0.3, parent_id="r1", replies=0),
+        qrow("qspam", "promo", "Check out my Grok Bot course link in bio?", 0.3, parent_id="r1", replies=0),
+        qrow("qrhet", "eve", "Why is everyone sleeping on Grok Bot?", 0.3, parent_id="r1", replies=0),
+        qrow("qempty", "eve", "?", 0.3, parent_id="r1", replies=0),
+        qrow("qown", "ali_homsi", "How do I setup Grok Bot?", 0.3, parent_id="r1", replies=0),
+        qrow("qout", "bob", "How do I setup Grok Bot?", 0.3, parent_id="r1", replies=0),
+        qrow("qbanter", "frank", "Grok Bot lol what?", 0.3, parent_id="r1", replies=0),
+        qrow("qjoke", "frank", "Why is Grok Bot a joke?", 0.3, parent_id="r1", replies=0),
+        qrow("qunrelated", "eve", "How do I bake sourdough bread?", 0.3, parent_id="r3", replies=0),
+        qrow("qtool", "frank", "Grok Bot?", 0.3, parent_id="r3", replies=0),
+    ]
+    for row in qrows:
+        if row["id"] == "qout":
+            row["is_outgoing"] = True
+    qctx = dict(vctx, dismissed_ids=set())
+    clusters = _question_clusters(qrows, qctx, now, 48)
+    setup_cluster = next((c for c in clusters if c["intent"] == "howto" and c["distinct_users"] >= 2), None)
+    check(setup_cluster is not None, "equivalent setup questions cluster across roots")
+    check(setup_cluster["distinct_users"] == 2 and setup_cluster["distinct_threads"] == 2
+          and setup_cluster["root_count"] == 2 and setup_cluster["question_count"] == 3,
+          "setup cluster counts distinct users and roots")
+    check(setup_cluster["author_ids"] == ["bob", "carol"] and "r1" in setup_cluster["root_ids"]
+          and "r2" in setup_cluster["root_ids"], "nested reply keeps thread root and handle fallback")
+    check(setup_cluster["representative_text"] and len(set(setup_cluster["source_reply_urls"])) == 3,
+          "cluster representative and reply URLs")
+    skipped_ids = {"qspam", "qrhet", "qempty", "qown", "qout", "qbanter", "qjoke", "qunrelated"}
+    check(all(sid not in skipped_ids for c in clusters for sid in c["source_ids"]),
+          "spam, rhetorical, empty, banter, joke, irrelevant, own and outgoing skipped")
+    check(any(c["intent"] == "troubleshoot" and c["cluster_key"] != setup_cluster["cluster_key"]
+              for c in clusters), "distinct intent stays apart")
+    check(all("sourdough" not in c["cluster_key"] and "bread" not in c["cluster_key"] for c in clusters),
+          "sourdough filtered out")
+    check(any("qtool" in c["source_ids"] for c in clusters), "genuine short tool question kept")
+    check([c["distinct_users"] for c in clusters] == sorted([c["distinct_users"] for c in clusters], reverse=True),
+          "clusters sorted by distinct users")
+    aid_rows = [
+        qrow("ar1", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=2),
+        qrow("au1", "bob", "How do I use Grok Bot?", 0.5, parent_id="ar1", author_id="uid1"),
+        qrow("au2", "carol", "How do I use Grok Bot?", 0.5, parent_id="ar1", author_id="uid1"),
+    ]
+    aclusters = _question_clusters(aid_rows, vctx, now, 48)
+    use_cluster = next((c for c in aclusters if "use" in c["cluster_key"]), None)
+    check(use_cluster is not None and use_cluster["distinct_users"] == 1
+          and use_cluster["author_ids"] == ["uid1"], "distinct author IDs group with handle fallback")
+    top_rows = []
+    for i in range(21):
+        rid = "p" + str(i).zfill(2)
+        top_rows.append(qrow(rid, "poteto", "Grok Bot workflow prompt guide " + rid, 1.0,
+                             replies=100 + i, likes=1000 + i, views=5000))
+        top_rows.append(qrow("t" + rid, "asker" + rid, "How do I use Grok Bot workflow?", 0.5, parent_id=rid))
+    top_decoy = qrow("decoy01", "poteto", "Grok Bot workflow prompt guide decoy", 1.0,
+                     replies=9999, likes=9999, views=999999)
+    top_rows.append(top_decoy)
+    top_rows.append(qrow("expired", "bob", "How do I use Grok Bot?", 49, parent_id="decoy01"))
+    top_selected, _ = _select_question_roots(top_rows, vctx, now)
+    check("p00" in top_selected and "decoy01" not in top_selected,
+          "decoy high view root without cached replies excluded")
+    top_clusters = _question_clusters(top_rows, vctx, now, 48)
+    top_use = next((c for c in top_clusters if c["intent"] == "howto"), None)
+    check(top_use is not None and top_use["distinct_threads"] == 21 and "p00" in top_use["root_ids"],
+          "selection wider than top 20 parents by engagement")
+    weak_root = qrow("weakroot", "stranger", "How do I fix workflow setup?", 1.0, replies=50, views=5000)
+    weak_reply = qrow("weakreply", "bob", "How do I fix workflow setup?", 0.5, parent_id="weakroot")
+    weak_selected, _ = _select_question_roots([weak_root, weak_reply], vctx, now)
+    check("weakroot" not in weak_selected, "weak generic topic root not selected")
+    tracked_root = qrow("trackedroot", "poteto", "weekly notes", 1.0, replies=5)
+    tracked_reply = qrow("trackedreply", "bob", "Grok Bot?", 0.5, parent_id="trackedroot")
+    tracked_selected, _ = _select_question_roots([tracked_root, tracked_reply], vctx, now)
+    check("trackedroot" in tracked_selected, "tracked creator root kept")
+
+    # Question relevance: strip handles and links, no roster-only bypass, context replies.
+    rel_rows = [
+        qrow("relroot", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=10),
+        qrow("relvalid", "poteto", "How much does Grok Bot cost?", 0.4, parent_id="relroot"),
+        qrow("relbrand", "poteto", "is it your brand?", 0.3, parent_id="relroot"),
+        qrow("relchang", "poteto", "Chanching?", 0.3, parent_id="relroot"),
+        qrow("reldid", "poteto", "did you check here?", 0.3, parent_id="relroot"),
+        qrow("relyess", "poteto", "Yess and how did it go?", 0.3, parent_id="relroot"),
+        qrow("relgrok", "poteto", "@grok is this real footage ?", 0.3, parent_id="relroot"),
+        dict(qrow("relctx", "bob", "How much does it cost?", 0.4, parent_id="missing"), _thread_root="relroot"),
+    ]
+    rel_clusters = _question_clusters(rel_rows, vctx, now, 48)
+    rel_ids = {sid for c in rel_clusters for sid in c.get("source_ids") or []}
+    check("relvalid" in rel_ids and "relctx" in rel_ids,
+          "roster valid price question and context price kept")
+    check(not ({"relbrand", "relchang", "reldid", "relyess", "relgrok"} & rel_ids),
+          "roster off topic and banter replies skipped")
+    rel_price = next((c for c in rel_clusters if "relvalid" in (c.get("source_ids") or [])), None)
+    check(rel_price is not None and rel_price["intent"] == "pricing"
+          and rel_price["distinct_users"] == 2 and "relctx" in rel_price["source_ids"],
+          "context price joins same product pricing cluster")
+
+    price_rows = [
+        qrow("proot1", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=5),
+        qrow("proot2", "poteto", "Claude Code setup guide", 1.0, replies=5),
+        qrow("pbob", "bob", "How much does Grok Bot cost?", 0.4, parent_id="proot1"),
+        qrow("pcarol", "carol", "What's the price of Grokbot?", 0.4, parent_id="proot1"),
+        qrow("pdave", "dave", "How much does Claude Code cost?", 0.4, parent_id="proot2"),
+        qrow("perin", "erin", "How much does it cost?", 0.4, parent_id="proot2"),
+    ]
+    price_clusters = _question_clusters(price_rows, vctx, now, 48)
+    grok_price = next((c for c in price_clusters if c["intent"] == "pricing"
+                       and set(c["source_ids"]) == {"pbob", "pcarol"}), None)
+    claude_price = next((c for c in price_clusters if c["intent"] == "pricing"
+                         and set(c["source_ids"]) == {"pdave", "perin"}), None)
+    check(grok_price is not None and grok_price["distinct_users"] == 2,
+          "distinct authors price variants normalize to one pricing cluster")
+    check(claude_price is not None and grok_price["cluster_key"] != claude_price["cluster_key"],
+          "pricing of different products stays separate")
+
+    context_rows = [
+        qrow("croot_grok", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=8),
+        qrow("croot_x", "poteto", "X growth notes for small accounts", 1.0, replies=8),
+        qrow("ccost", "bob", "How much does it cost?", 0.4, parent_id="croot_grok"),
+        qrow("cplan", "carol", "What plan are you on?", 0.4, parent_id="croot_grok"),
+        qrow("croutine", "dave", "How do I schedule a routine?", 0.4, parent_id="croot_grok"),
+        qrow("cdebug", "frank", "How do I fix this error?", 0.4, parent_id="croot_grok"),
+        qrow("cuse", "grace", "How do I use it?", 0.4, parent_id="croot_grok"),
+        qrow("cfollowers", "erin", "How did you get your first followers?", 0.4, parent_id="croot_x"),
+    ]
+    context_clusters = _question_clusters(context_rows, vctx, now, 48)
+    context_ids = {sid for c in context_clusters for sid in c.get("source_ids") or []}
+    check({"ccost", "cplan", "croutine", "cdebug", "cuse", "cfollowers"} <= context_ids,
+          "context setup pricing use growth debugging questions kept")
+
+    # Recurring needs surface to pain scoring while existing singles stay.
+    solo = qrow("solo1", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=1)
+    pain_rows = [solo, qrow("pans", "bob", "how do prompt workflow?", 0.5, parent_id="solo1")]
+    single_out = _engine_pain(pain_rows, vctx, now, 48)
+    check(len([c for c in single_out if c["lane"] == "pain" and not str(c["id"]).startswith("pain-cluster-")]) == 1,
+          "existing single pain remains")
+    rec_root = qrow("rr1", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=5)
+    rec_rows = [rec_root,
+                qrow("ra1", "bob", "How do I setup Grok Bot?", 0.5, parent_id="rr1"),
+                qrow("ra2", "carol", "How to setup grokbot?", 0.5, parent_id="rr1")]
+    rec_out = _engine_pain(rec_rows, vctx, now, 48)
+    check(any(str(c["id"]).startswith("pain-cluster-") and "pain:recurring_need" in c["signals"]
+              for c in rec_out), "recurring question cluster surfaces to pain scoring")
+    rec_clusters = _question_clusters(rec_rows, vctx, now, 48)
+    check(any(c["question_count"] == 2 and c["distinct_users"] == 2 for c in rec_clusters),
+          "repetition grouped for recurring need")
+    one_author_rows = [
+        qrow("oa_r1", "poteto", "Grok Bot workflow prompt guide", 1.0, replies=2),
+        qrow("oa_r2", "poteto", "Grok Bot workflow prompt guide two", 2.0, replies=2),
+        qrow("oa1", "bob", "How do I setup Grok Bot?", 0.5, parent_id="oa_r1", author_id="uid_same"),
+        qrow("oa2", "bob", "How to setup grokbot?", 0.5, parent_id="oa_r2", author_id="uid_same"),
+    ]
+    oa_clusters = _question_clusters(one_author_rows, vctx, now, 48)
+    oa_setup = next((c for c in oa_clusters if c["intent"] == "howto"), None)
+    check(oa_setup is not None and oa_setup["distinct_users"] == 1 and oa_setup["distinct_threads"] == 2,
+          "one author across two threads stays one distinct user")
+    oa_pain = _engine_pain(one_author_rows, vctx, now, 48)
+    check(not any(str(c["id"]).startswith("pain-cluster-") or "pain:recurring_need" in (c.get("signals") or [])
+                  for c in oa_pain), "one author on two threads stays unpromoted")
+
+    # Swipe recording against a temp root, idempotence, skip incomplete and unsafe aliases.
+    swipe_root = tmp / "swipe_root"
+    (swipe_root / "rules" / "ideas").mkdir(parents=True)
+    (swipe_root / "state").mkdir(parents=True)
+    swipe_file = swipe_root / "rules" / "ideas" / "swipe-file.md"
+    swipe_file.write_text("# Swipe file\n\n## Ali's Winning Posts (2x+ Rolling Median)\n- existing own\n\n"
+                          "## Niche Breakout & Visual Winners\n- existing niche\n", encoding="utf-8")
+    swipe_pool = {
+        "active_conversations": [
+            {"source_id": "7001", "handle": "bob", "followers": 1200, "views": 9000, "likes": 300,
+             "replies": 60, "bookmarks": 80, "visual_type": "unknown",
+             "url": "https://x.com/bob/status/7001"},
+            {"source_id": "7002", "handle": "carol", "followers": 1200, "views": 9000, "likes": None,
+             "replies": 60, "bookmarks": 80, "visual_type": "unknown",
+             "url": "https://x.com/carol/status/7002"},
+            {"source_id": "7003", "handle": "dave", "followers": 1200, "views": 9000, "likes": 30,
+             "replies": 60, "bookmarks": 80, "visual_type": "unknown", "url": None},
+        ],
+        "visual_winners": [
+            {"id": "visual-7004", "source_ids": ["7004"], "handle": "poteto", "followers": 5000,
+             "views": 40000, "likes": 900, "replies": 100, "bookmarks": 600,
+             "media_type": "photo", "original_source_url": "https://x.com/poteto/status/7004"},
+        ],
+    }
+    before_swipe = swipe_file.read_text(encoding="utf-8")
+    score_pool([], vctx, now=now, hours=48)
+    check(swipe_file.read_text(encoding="utf-8") == before_swipe, "score_pool never writes swipe file")
+    added = _record_niche_swipes(swipe_root, swipe_pool)
+    swipe_text = swipe_file.read_text(encoding="utf-8")
+    check(added == 2 and "- existing niche" in swipe_text and "- existing own" in swipe_text,
+          "niche recording appends after output")
+    check(all(part in swipe_text for part in ("@bob", "followers 1200", "views 9000", "likes 300",
+                                             "replies 60", "bookmarks 80", "visual unknown",
+                                             "https://x.com/bob/status/7001")),
+          "swipe line includes exact metrics, visual unknown and canonical URL")
+    check("7002" not in swipe_text and "7003" not in swipe_text, "incomplete metrics and missing URL skipped")
+    check(all(part in swipe_text for part in ("@poteto", "followers 5000", "views 40000", "likes 900",
+                                             "replies 100", "bookmarks 600", "visual photo",
+                                             "https://x.com/poteto/status/7004")),
+          "visual winner recorded with actual media type")
+    added_again = _record_niche_swipes(swipe_root, swipe_pool)
+    check(added_again == 0 and swipe_file.read_text(encoding="utf-8") == swipe_text,
+          "niche swipe recording is idempotent")
+    old_rules_up = globals().get("RULES_DIR")
+    old_state_up = globals().get("STATE_DIR")
+    try:
+        globals()["RULES_DIR"] = swipe_root / "rules"
+        globals()["STATE_DIR"] = swipe_root / "state"
+        protected = _protected_input_paths(tmp / "inbox", None)
+        for bad_out in (swipe_file, swipe_root / "state" / "idea-swipe.lock"):
+            try:
+                _check_out_safe(bad_out, protected)
+                check(False, "output alias of swipe file or lock must fail")
+            except ValueError:
+                pass
+        check(not _should_record_production(tmp / "inbox", tmp / "explicit.json", tmp / "pool.json"),
+              "explicit fixture input never triggers production swipe write")
+    finally:
+        if old_rules_up is not None:
+            globals()["RULES_DIR"] = old_rules_up
+        if old_state_up is not None:
+            globals()["STATE_DIR"] = old_state_up
+
+
 def _parse_args(argv: list[str]):
     parser = argparse.ArgumentParser(prog="idea_hunt_helper.py", allow_abbrev=False)
     parser.add_argument("--selfcheck", action="store_true")
@@ -3448,14 +4868,19 @@ def main(argv: list[str] | None = None) -> int:
         pool = mine(args, now=now, runner=None)
         _check_out_safe(out, _protected_input_paths(_inbox, _explicit))
         _atomic_write_json(out, pool)
+        attempts = (pool.get("usage") or {}).get("attempts") or []
+        terminal_failure = any(isinstance(a, dict) and a.get("terminal") for a in attempts)
+        if not terminal_failure and _should_record_production(_inbox, _explicit, out):
+            try:
+                _record_niche_swipes(ROOT, pool)
+            except Exception as exc:
+                _log(f"swipe update skipped: {type(exc).__name__}")
     except ValueError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except Exception as exc:
         print(f"error: runtime failure: {type(exc).__name__}", file=sys.stderr)
         return 1
-    attempts = (pool.get("usage") or {}).get("attempts") or []
-    terminal_failure = any(isinstance(a, dict) and a.get("terminal") for a in attempts)
     print(json.dumps({"status": pool["coverage"]["status"], "candidates": len(pool["candidates"]),
                       "out": str(out)}, ensure_ascii=False))
     return 1 if terminal_failure else 0

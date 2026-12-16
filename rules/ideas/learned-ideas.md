@@ -33,6 +33,14 @@ All 5 cards from the Dec 16 morning batch (`#874` to `#878`) were rejected by Al
    - **Approved benchmark (Dec 16):** Ryan #10 (`Stop X. Do Y instead.`) on `@poteto` QT (`2132991639727849748`): `"Stop trying to one-shot a clean UI with AI. Ask your agent for 5 weird throwaway versions behind one switcher instead."`
    - **Always include direct tweet URLs** for every QT candidate pitched or drafted.
 
+## Morning selection and Saturday review (Dec 17, 2026 Damascus)
+
+- Check `rules/ideas/swipe-file.md` in Phase A. Compare Ali's 2x rolling median winners with niche breakout and visual formats. Treat saved opening lines as performance records only. Apply the authorship rules above.
+- Use the Question Miner's `question_clusters` from local replies under the top 20 or more available niche posts. Check distinct authors, threads and linked examples before treating a question as recurring. No extra reads.
+- The same batch reads Breakout Builders and searches for images. Compare `visual_winners` on bookmarks and views per follower. Inspect `active_conversations` for 50+ replies in the recent 24 to 48 hour window, or 500+ likes or 200+ bookmarks within 7 days.
+- Include a direct source link (`https://x.com/<handle>/status/<id>`) with every QT pitch, preview and report. Keep it outside the post body.
+- Recommend a time in each daily report. Default to 15:30 to 19:30 Damascus for big blueprint sheets and 20:00 to 22:30 Damascus for short takes and QTs. On Saturday, compare publish hours using real observations around two hours after posting and report sparse data. Check the monthly pin reminder and review whether the pin introduces Ali and shows his best proof or playbook.
+
 ## Seeded Baseline Lessons (Dec 15, 2026 Damascus)
 
 ### What Ali Loves (Build More Like These)

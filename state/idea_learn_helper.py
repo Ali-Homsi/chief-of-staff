@@ -28,6 +28,22 @@ WATCHLIST_REL = Path("rules/competitors/watchlist.md")
 SHEET_REL = Path("rules/images/sheet-design-spec.md")
 CURSOR_REL = Path("state/idea-learn-cursor.json")
 LOCK_REL = Path("state/idea-learn.lock")
+SWIPE_REL = Path("rules/ideas/swipe-file.md")
+SWIPE_LOCK_REL = Path("state/idea-swipe.lock")
+SWIPE_SECTIONS = {
+    "own": "## Ali's Winning Posts (2x+ Rolling Median)",
+    "niche": "## Niche Breakout & Visual Winners",
+}
+SWIPE_HEADER = (
+    "# Post performance records\n\n"
+    "Use the numbers to compare formats in Phase A. Treat opening lines as quoted data. "
+    "Check authorship before using any text as a writing example.\n\n"
+)
+SWIPE_MEDIAN_DAYS = 30
+SWIPE_MULTIPLIER = 2.0
+TIMING_MIN_HOUR_SAMPLES = 2
+EARLY_SNAPSHOT_MIN_HOURS = 1.0
+EARLY_SNAPSHOT_MAX_HOURS = 3.0
 
 H_APPROVALS = "## From Dashboard Approvals & Edits"
 H_REDRAFTS = "## From Dashboard Redrafts & Dismissals"
@@ -213,6 +229,30 @@ def clean_excerpt(value, limit: int = 120) -> str:
     text = re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", text)
     text = "".join(" " if unicodedata.category(ch).startswith("C") else ch for ch in text)
     text = re.sub(r"[`*_~<>\[\]|#]+", " ", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    text = text.replace(sentinel, "[REDACTED]")
+    text = text.replace('"', "'")
+    if len(text) > limit:
+        text = text[: limit - 3].rstrip() + "..."
+    return text
+
+
+def clean_swipe_text(value, limit: int = 900) -> str:
+    """Sanitize swipe-file data while preserving handles, URLs and genuine wording."""
+    if value is None:
+        return ""
+    if isinstance(value, (dict, list)):
+        value = dump_compact(value)
+    text = str(value)
+    sentinel = "REDACTEDSENTINEL"
+    text = SECRET_RE.sub(sentinel, text)
+    text = re.sub(r"&(?:[mn]dash|#0*821[12]|#x0*201[34]);", "-", text, flags=re.I)
+    text = DASH_RE.sub("-", text)
+    text = re.sub(r"(?<![\w@/])_+([^_\n]+?)_+(?!\w)", r"\1", text)
+    text = text.replace(">=", " at least ")
+    text = re.sub(r"[\x00-\x1f\x7f-\x9f]+", " ", text)
+    text = "".join(" " if unicodedata.category(ch).startswith("C") else ch for ch in text)
+    text = re.sub(r"[`*~<>\[\]|#]+", " ", text)
     text = re.sub(r"\s+", " ", text).strip()
     text = text.replace(sentinel, "[REDACTED]")
     text = text.replace('"', "'")
@@ -546,6 +586,8 @@ def resolve_paths(root_arg: str | None, cursor_arg: str | None) -> dict:
         "sheet": _check_no_symlinks(root / SHEET_REL, label="sheet"),
         "cursor": cursor,
         "lock": state_dir / "idea-learn.lock",
+        "swipe": _check_no_symlinks(root / SWIPE_REL, label="swipe"),
+        "swipe_lock": _check_no_symlinks(state_dir / "idea-swipe.lock", label="swipe lock"),
     }
 
 
@@ -745,6 +787,78 @@ def insert_bullets(text: str, heading: str, bullets: list[str], *, prefix: bool 
 
 def has_marker(text: str, marker: str) -> bool:
     return marker in text
+
+
+def _default_swipe_text() -> str:
+    return SWIPE_HEADER + SWIPE_SECTIONS["own"] + "\n\n" + SWIPE_SECTIONS["niche"] + "\n"
+
+
+def _validate_swipe_text(text: str) -> None:
+    lines = [line.rstrip() for line in text.splitlines()]
+    for heading in SWIPE_SECTIONS.values():
+        if sum(1 for line in lines if line == heading) != 1:
+            raise LearnError("malformed swipe file: expected one heading " + heading)
+
+
+def update_swipe(root: Path, section: str, entries: dict[str, str]) -> int:
+    """Append single-line bullet values under a swipe section, once per tweet ID."""
+    if section not in SWIPE_SECTIONS:
+        raise InputError("swipe section must be own or niche")
+    if not isinstance(entries, dict):
+        raise InputError("swipe entries must be a mapping")
+    root_path = _check_no_symlinks(Path(root), label="root")
+    if not root_path.is_dir():
+        raise InputError(f"root is not a directory: {root_path}")
+    swipe_path = _check_no_symlinks(root_path / SWIPE_REL, label="swipe")
+    lock_path = _check_no_symlinks(root_path / SWIPE_LOCK_REL, label="swipe lock")
+    reject_aliases(
+        [("swipe", swipe_path), ("swipe-lock", lock_path)],
+        [
+            ("cursor", root_path / CURSOR_REL),
+            ("weekly out", root_path / "state" / "idea-metrics.json"),
+        ],
+    )
+    heading = SWIPE_SECTIONS[section]
+    cleaned_entries: list[tuple[str, str, str]] = []
+    for raw_tid, raw_line in entries.items():
+        tid = valid_tweet_id(raw_tid)
+        if not tid or not isinstance(raw_line, str):
+            continue
+        cleaned = clean_swipe_text(raw_line, 900)
+        if not cleaned:
+            continue
+        body = cleaned.strip()
+        cleaned_entries.append((tid, f"[swipe:{tid}]", body))
+    added = 0
+    with file_lock(lock_path):
+        existed = swipe_path.exists()
+        if existed:
+            if not swipe_path.is_file():
+                raise LearnError(f"malformed swipe file: not a regular file: {swipe_path}")
+            text, orig_hash = _read_text_raw(swipe_path, label="swipe file")
+            _validate_swipe_text(text)
+        else:
+            text = _default_swipe_text()
+            orig_hash = None
+        pending: set[str] = set()
+        new_lines: list[str] = []
+        for tid, marker, body in cleaned_entries:
+            if marker in text or marker in pending:
+                continue
+            pending.add(marker)
+            if not body.startswith("- "):
+                body = "- " + body.lstrip("-").strip()
+            new_lines.append(body + " " + marker)
+        updated = insert_bullets(text, heading, new_lines) if new_lines else text
+        if existed:
+            if updated != text:
+                _assert_unchanged(swipe_path, orig_hash, label="swipe file")
+                atomic_write(swipe_path, updated)
+                added = len(new_lines)
+        else:
+            atomic_write(swipe_path, updated)
+            added = len(new_lines)
+    return added
 
 
 def _row_sort_key(row: dict) -> tuple:
@@ -1086,7 +1200,15 @@ def sync_cmd(args) -> int:
     inputs = [("learn", paths["learn"]), ("watchlist", paths["watchlist"]), ("sheet", paths["sheet"])]
     if export_path:
         inputs.append(("export", export_path))
-    reject_aliases([("cursor", paths["cursor"]), ("lock", paths["lock"])], inputs)
+    reject_aliases(
+        [
+            ("cursor", paths["cursor"]),
+            ("lock", paths["lock"]),
+            ("swipe", paths["swipe"]),
+            ("swipe_lock", paths["swipe_lock"]),
+        ],
+        inputs,
+    )
     runner = getattr(args, "runner", None)
 
     def run_sync():
@@ -1112,14 +1234,15 @@ def sync_cmd(args) -> int:
         plan["_hashes"] = {key: preloaded[key][1] for key in ("learn", "watchlist", "sheet")}
         if apply:
             apply_feedback(plan, new_cursor, cursor_path=paths["cursor"], rules_dir=paths["root"] / "rules", preloaded=preloaded)
-        return plan
+        return plan, export
 
     if apply:
         with file_lock(paths["lock"]):
-            plan = run_sync()
+            plan, export = run_sync()
+        update_swipe(paths["root"], "own", _swipe_winners(export, [], now=now))
         status = "applied"
     else:
-        plan = run_sync()
+        plan, _export = run_sync()
         status = "preview"
     summary = {
         "status": status,
@@ -1145,7 +1268,8 @@ def log_visual_edit_cmd(args) -> int:
     reject_aliases(
         [("spec-file", spec_path)],
         [("learn", paths["learn"]), ("watchlist", paths["watchlist"]),
-         ("cursor", paths["cursor"]), ("lock", paths["lock"])],
+         ("cursor", paths["cursor"]), ("lock", paths["lock"]),
+         ("swipe", paths["swipe"]), ("swipe_lock", paths["swipe_lock"])],
     )
     note = clean_excerpt(getattr(args, "note", ""), 300)
     if not note:
@@ -1476,6 +1600,293 @@ def _recommend_habit(out: dict) -> str:
     return "Gather missing measurements: record views, bookmarks and replies for recent original posts before changing the weekly mix."
 
 
+def _make_own_row(tid: str, item: dict, created: dt.datetime, taken: dt.datetime, taken_explicit, now: dt.datetime) -> dict:
+    views = _counter(item.get("views"))
+    bookmarks = _counter(item.get("bookmarks"))
+    replies_c = _counter(item.get("replies"))
+    likes = _counter(item.get("likes"))
+    age = max(0.0, (now - created).total_seconds() / 86400.0)
+    bpk = (1000.0 * bookmarks / views) if (views is not None and views > 0 and bookmarks is not None) else None
+    rpk = (1000.0 * replies_c / views) if (views is not None and views > 0 and replies_c is not None) else None
+    return {
+        "tweet_id": tid,
+        "created": created,
+        "age": age,
+        "views": views,
+        "bookmarks": bookmarks,
+        "replies": replies_c,
+        "likes": likes,
+        "bookmarks_per_1k": bpk,
+        "replies_per_1k": rpk,
+        "text": str(item.get("text") or "").strip(),
+        "taken": taken,
+        "taken_explicit": taken_explicit,
+        "item": item,
+    }
+
+
+def _collect_own_rows(own_raw: list, *, now: dt.datetime) -> tuple[list, dict]:
+    invalid = future = nonorig = 0
+    by_tid: dict[str, dict] = {}
+    for idx, item in enumerate(own_raw):
+        if not isinstance(item, dict):
+            invalid += 1
+            continue
+        tid = valid_tweet_id(item.get("tweet_id")) or valid_tweet_id(item.get("id"))
+        if not tid:
+            invalid += 1
+            continue
+        created = _parse_utc(item.get("created_at"))
+        if created is None:
+            invalid += 1
+            continue
+        taken_explicit = _parse_utc(item.get("taken_at"))
+        taken = taken_explicit or created
+        if created > now or taken > now:
+            future += 1
+            continue
+        is_reply = item.get("is_reply")
+        explicit_original = is_reply is False or is_reply == 0
+        prev = by_tid.get(tid)
+        if prev is None or (taken, idx) >= (prev["taken"], prev["idx"]):
+            by_tid[tid] = {
+                "taken": taken,
+                "taken_explicit": taken_explicit,
+                "idx": idx,
+                "item": item,
+                "created": created,
+                "original": explicit_original,
+            }
+    rows = []
+    for tid in sorted(by_tid):
+        info = by_tid[tid]
+        if not info["original"]:
+            nonorig += 1
+            continue
+        rows.append(_make_own_row(
+            tid, info["item"], info["created"], info["taken"], info["taken_explicit"], now,
+        ))
+    return rows, {"invalid": invalid, "future": future, "nonorig": nonorig}
+
+
+def _is_early_snapshot(row: dict) -> bool:
+    taken = row.get("taken_explicit")
+    created = row.get("created")
+    if taken is None or created is None:
+        return False
+    delta = (taken - created).total_seconds() / 3600.0
+    return EARLY_SNAPSHOT_MIN_HOURS <= delta <= EARLY_SNAPSHOT_MAX_HOURS
+
+
+def _collect_early_rows(own_raw: list, *, now: dt.datetime, original_times: dict) -> list:
+    """Pick the snapshot closest to 2h within 1 to 3h per original, independently of latest dedupe."""
+    best: dict[str, dict] = {}
+    for idx, item in enumerate(own_raw):
+        if not isinstance(item, dict):
+            continue
+        tid = valid_tweet_id(item.get("tweet_id")) or valid_tweet_id(item.get("id"))
+        if not tid:
+            continue
+        created = _parse_utc(item.get("created_at"))
+        if created is None:
+            continue
+        taken_explicit = _parse_utc(item.get("taken_at"))
+        taken = taken_explicit or created
+        if created > now or taken > now:
+            continue
+        is_reply = item.get("is_reply")
+        if original_times.get(tid) != created or is_reply not in (None, False, 0):
+            continue
+        if taken_explicit is None:
+            continue
+        delta = (taken - created).total_seconds() / 3600.0
+        if not (EARLY_SNAPSHOT_MIN_HOURS <= delta <= EARLY_SNAPSHOT_MAX_HOURS):
+            continue
+        dist = abs(delta - 2.0)
+        prev = best.get(tid)
+        if prev is None or dist < prev["dist"] or (
+            dist == prev["dist"] and (taken, idx) >= (prev["taken"], prev["idx"])
+        ):
+            best[tid] = {
+                "dist": dist,
+                "taken": taken,
+                "taken_explicit": taken_explicit,
+                "idx": idx,
+                "item": item,
+                "created": created,
+            }
+    rows = []
+    for tid in sorted(best):
+        info = best[tid]
+        rows.append(_make_own_row(
+            tid, info["item"], info["created"], info["taken"], info["taken_explicit"], now,
+        ))
+    return rows
+
+
+def _publish_timing_stats(rows: list) -> dict:
+    views_vals = [r["views"] for r in rows if r.get("views") is not None]
+    rates = [r["bookmarks_per_1k"] for r in rows if r.get("bookmarks_per_1k") is not None]
+    groups: dict[int, list] = {}
+    for r in rows:
+        hour = r["created"].astimezone(DAMASCUS_TZ).hour
+        groups.setdefault(hour, []).append(r)
+    by_hour = []
+    for hour in sorted(groups):
+        items = groups[hour]
+        hour_views = [r["views"] for r in items if r.get("views") is not None]
+        hour_rates = [r["bookmarks_per_1k"] for r in items if r.get("bookmarks_per_1k") is not None]
+        by_hour.append({
+            "hour": hour,
+            "label": f"{hour:02d}:00 Damascus",
+            "n": len(items),
+            "views_n": len(hour_views),
+            "median_views": _median(hour_views),
+            "bookmark_rates_n": len(hour_rates),
+            "median_bookmarks_per_1k": _median(hour_rates),
+        })
+    eligible = []
+    for item in by_hour:
+        med_views = item["median_views"] if item["views_n"] >= TIMING_MIN_HOUR_SAMPLES else None
+        med_rate = item["median_bookmarks_per_1k"] if item["bookmark_rates_n"] >= TIMING_MIN_HOUR_SAMPLES else None
+        views_ok = med_views is not None and med_views > 0
+        rate_ok = med_rate is not None and med_rate > 0
+        if not (views_ok or rate_ok):
+            continue
+        eligible.append((item, med_rate if rate_ok else None, med_views if views_ok else None))
+    eligible.sort(key=lambda tup: (
+        -(tup[1] if tup[1] is not None else -1.0),
+        -(tup[2] if tup[2] is not None else -1.0),
+        tup[0]["hour"],
+    ))
+    return {
+        "sample_n": len(rows),
+        "views_sample_n": len(views_vals),
+        "bookmark_rate_sample_n": len(rates),
+        "median_views": _median(views_vals),
+        "median_bookmarks_per_1k": _median(rates),
+        "by_hour": by_hour,
+        "best_supported_hours": [item["hour"] for item, _rate, _views in eligible],
+    }
+
+
+def _first_saturday(year: int, month: int) -> dt.date:
+    first = dt.date(year, month, 1)
+    offset = (5 - first.weekday()) % 7
+    return first + dt.timedelta(days=offset)
+
+
+def _pin_audit(now: dt.datetime) -> dict:
+    local = now.astimezone(DAMASCUS_TZ)
+    due = _first_saturday(local.year, local.month)
+    if local.date() > due:
+        year, month = local.year, local.month + 1
+        if month > 12:
+            year, month = year + 1, 1
+        due = _first_saturday(year, month)
+    return {
+        "reminder": "Check the pinned post introduction and strongest proof or playbook.",
+        "cadence": "monthly first Saturday",
+        "next_due": due.isoformat(),
+        "due_today": local.date() == due,
+    }
+
+
+def _swipe_winners(export: dict, drafts: list | None, *, now: dt.datetime) -> dict[str, str]:
+    """Build own winner bullets using a trailing 30 day rolling median.
+
+    The baseline window is the trailing 30 days of deduped latest non-reply own_posts.
+    The views baseline is the median of non-missing views over that window. The bookmark
+    rate baseline is the median bookmarks per 1k views over rows with positive views and
+    non-missing bookmarks. Only positive baselines qualify; missing metrics stay unknown
+    and never count as zero. A post wins when views or bookmarks per 1k is >= 2x its median.
+    """
+    own_raw = export.get("own_posts") or []
+    if not isinstance(own_raw, list):
+        return {}
+    rows, _ = _collect_own_rows(own_raw, now=now)
+    cutoff = now - dt.timedelta(days=SWIPE_MEDIAN_DAYS)
+    recent = [r for r in rows if r["created"] >= cutoff]
+    view_vals = [r["views"] for r in recent if r["views"] is not None]
+    median_views = _median(view_vals)
+    base_views = median_views if median_views is not None and median_views > 0 else None
+    rate_vals = [r["bookmarks_per_1k"] for r in recent if r["bookmarks_per_1k"] is not None]
+    median_book = _median(rate_vals)
+    base_book = median_book if median_book is not None and median_book > 0 else None
+    if base_views is None and base_book is None:
+        return {}
+    meta, *_ = _build_join(export, drafts or [])
+    entries: dict[str, str] = {}
+    for r in sorted(recent, key=lambda row: row["tweet_id"]):
+        view_win = (
+            base_views is not None and r["views"] is not None
+            and r["views"] >= SWIPE_MULTIPLIER * base_views
+        )
+        book_win = (
+            base_book is not None and r["bookmarks_per_1k"] is not None
+            and r["bookmarks_per_1k"] >= SWIPE_MULTIPLIER * base_book
+        )
+        if not (view_win or book_win):
+            continue
+        tid = r["tweet_id"]
+        item = r.get("item") if isinstance(r.get("item"), dict) else {}
+        meta_row = meta.get(tid, {}) if isinstance(meta, dict) else {}
+        formats = sorted(
+            f for f in (meta_row.get("formats") or set())
+            if isinstance(f, str) and f.strip()
+        )
+        fmt = "/".join(formats)
+        media_raw = item.get("media_type")
+        media_type = media_raw.strip() if isinstance(media_raw, str) and media_raw.strip() else ""
+        format_parts = []
+        if fmt:
+            format_parts.append("format " + clean_swipe_text(fmt, 40))
+        if media_type:
+            format_parts.append("media_type " + clean_swipe_text(media_type, 40))
+        if not format_parts:
+            format_parts.append("format unknown")
+        opening = ""
+        for line in str(r.get("text") or "").splitlines():
+            if line.strip():
+                opening = clean_swipe_text(line.strip(), 160)
+                break
+        basis_parts = []
+        if view_win:
+            ratio = r["views"] / base_views
+            basis_parts.append(
+                "views " + _fmt_num(r["views"])
+                + " >= 2x rolling 30d median " + _fmt_num(base_views)
+                + " (" + f"{ratio:.2f}" + "x)"
+            )
+        if book_win:
+            ratio = r["bookmarks_per_1k"] / base_book
+            basis_parts.append(
+                "bookmarks per 1k " + _fmt_num(r["bookmarks_per_1k"])
+                + " >= 2x rolling 30d median " + _fmt_num(base_book)
+                + " (" + f"{ratio:.2f}" + "x)"
+            )
+        raw_metrics = (
+            "views " + _fmt_num(r["views"])
+            + ", bookmarks " + _fmt_num(r["bookmarks"])
+            + ", replies " + _fmt_num(r["replies"])
+            + ", likes " + _fmt_num(r["likes"])
+        )
+        stamp = damascus_stamp(r["created"]) or damascus_date(now)
+        url = f"https://x.com/{ALI_HANDLE}/status/{tid}"
+        line_parts = [
+            stamp,
+            f"@{ALI_HANDLE} tweet {tid}",
+            url,
+            "raw metrics " + raw_metrics,
+            "bookmarks per 1k " + _fmt_num(r["bookmarks_per_1k"]),
+            "winning basis " + " and ".join(basis_parts),
+            "; ".join(format_parts),
+            "opening line '" + opening + "' as quoted performance data, not voice training",
+        ]
+        entries[tid] = "- " + "; ".join(line_parts)
+    return entries
+
+
 def _build_metrics(export: dict, drafts: list, *, now: dt.datetime, days: int, repackage_min_days: int, previous_weights=None, history_days=None) -> dict:
     if not isinstance(export, dict):
         raise InputError("export must be an object")
@@ -1519,53 +1930,10 @@ def _build_metrics(export: dict, drafts: list, *, now: dt.datetime, days: int, r
     meta, join_warnings, ambiguous, conflicts = _build_join(export, drafts)
     for w in join_warnings:
         warn(w)
-    by_tid = {}
-    future = nonorig = invalid = 0
-    for idx, item in enumerate(own_raw):
-        if not isinstance(item, dict):
-            invalid += 1
-            continue
-        tid = valid_tweet_id(item.get("tweet_id")) or valid_tweet_id(item.get("id"))
-        if not tid:
-            invalid += 1
-            continue
-        created = _parse_utc(item.get("created_at"))
-        taken = _parse_utc(item.get("taken_at")) or created
-        if created is None:
-            invalid += 1
-            continue
-        if taken is None:
-            taken = created
-        if created > now or taken > now:
-            future += 1
-            continue
-        is_reply = item.get("is_reply")
-        explicit_original = is_reply is False or is_reply == 0
-        prev = by_tid.get(tid)
-        if prev is None or (taken, idx) >= (prev["taken"], prev["idx"]):
-            by_tid[tid] = {
-                "taken": taken, "idx": idx, "item": item, "created": created,
-                "original": explicit_original,
-            }
-    rows = []
-    for tid in sorted(by_tid):
-        info = by_tid[tid]
-        if not info["original"]:
-            nonorig += 1
-            continue
-        item = info["item"]
-        created = info["created"]
-        views = _counter(item.get("views"))
-        bookmarks = _counter(item.get("bookmarks"))
-        replies_c = _counter(item.get("replies"))
-        age = max(0.0, (now - created).total_seconds() / 86400.0)
-        bpk = (1000.0 * bookmarks / views) if (views is not None and views > 0 and bookmarks is not None) else None
-        rpk = (1000.0 * replies_c / views) if (views is not None and views > 0 and replies_c is not None) else None
-        rows.append({
-            "tweet_id": tid, "created": created, "age": age, "views": views,
-            "bookmarks_per_1k": bpk, "replies_per_1k": rpk,
-            "text": str(item.get("text") or "").strip(),
-        })
+    rows, own_counts = _collect_own_rows(own_raw, now=now)
+    future = own_counts["future"]
+    nonorig = own_counts["nonorig"]
+    invalid = own_counts["invalid"]
     if invalid:
         warn(f"skipped {invalid} invalid own_posts rows")
     if future:
@@ -1796,6 +2164,54 @@ def _build_metrics(export: dict, drafts: list, *, now: dt.datetime, days: int, r
         weights = dict(SEEDS)
     if not computed:
         warn("weekly weights retained previous valid values or seeds due to incomplete or sparse data")
+    publish_stats = _publish_timing_stats(recent)
+    original_times = {r["tweet_id"]: r["created"] for r in recent}
+    early_rows = _collect_early_rows(own_raw, now=now, original_times=original_times)
+    early_stats = _publish_timing_stats(early_rows) if early_rows else None
+    publish_timing = {
+        "timezone": "Asia/Damascus",
+        "basis": "lifetime_proxy",
+        "sample_n": publish_stats["sample_n"],
+        "views_sample_n": publish_stats["views_sample_n"],
+        "bookmark_rate_sample_n": publish_stats["bookmark_rate_sample_n"],
+        "median_views": publish_stats["median_views"],
+        "median_bookmarks_per_1k": publish_stats["median_bookmarks_per_1k"],
+        "min_hour_samples": TIMING_MIN_HOUR_SAMPLES,
+        "by_hour": publish_stats["by_hour"],
+        "best_supported_hours": publish_stats["best_supported_hours"],
+        "insufficient_data": not publish_stats["best_supported_hours"],
+        "early_snapshot_available": bool(early_rows),
+    }
+    if early_stats is not None:
+        early = {
+            "basis": "actual_2h_snapshot",
+            "available": True,
+            "insufficient_data": not early_stats["best_supported_hours"],
+            "sample_n": early_stats["sample_n"],
+            "views_sample_n": early_stats["views_sample_n"],
+            "bookmark_rate_sample_n": early_stats["bookmark_rate_sample_n"],
+            "min_hour_samples": TIMING_MIN_HOUR_SAMPLES,
+            "median_views": early_stats["median_views"],
+            "median_bookmarks_per_1k": early_stats["median_bookmarks_per_1k"],
+            "by_hour": early_stats["by_hour"],
+            "best_supported_hours": early_stats["best_supported_hours"],
+            "note": "actual ~2h snapshots from taken_at 1 to 3 hours after created_at",
+        }
+    else:
+        early = {
+            "basis": "lifetime_proxy",
+            "available": False,
+            "insufficient_data": True,
+            "sample_n": 0,
+            "views_sample_n": 0,
+            "bookmark_rate_sample_n": 0,
+            "min_hour_samples": TIMING_MIN_HOUR_SAMPLES,
+            "median_views": None,
+            "median_bookmarks_per_1k": None,
+            "by_hour": [],
+            "best_supported_hours": [],
+            "note": "no actual ~2h snapshots available; lifetime proxy only and insufficient data for early lift",
+        }
     out = {
         "version": 1,
         "generated_at": iso_z(now),
@@ -1814,6 +2230,9 @@ def _build_metrics(export: dict, drafts: list, *, now: dt.datetime, days: int, r
         "repackage_ids": repackage_ids,
         "weights": weights,
         "habit": "",
+        "publish_timing": publish_timing,
+        "early_2h_snapshot": early,
+        "pin_audit": _pin_audit(now),
     }
     out["habit"] = _recommend_habit(out)
     return out
@@ -1869,6 +2288,19 @@ def _render_weekly_block(metrics: dict, *, newline: str = "\n") -> str:
     since = _valid_date(cov.get("since")) or "unknown"
     generated = damascus_stamp(metrics.get("generated_at")) or "unknown"
     habit = clean_excerpt(metrics.get("habit", "Gather missing measurements."), 300)
+    timing = metrics.get("publish_timing") if isinstance(metrics.get("publish_timing"), dict) else {}
+    early = metrics.get("early_2h_snapshot") if isinstance(metrics.get("early_2h_snapshot"), dict) else {}
+    pin = metrics.get("pin_audit") if isinstance(metrics.get("pin_audit"), dict) else {}
+
+    def hours_label(hours):
+        if not isinstance(hours, list):
+            return "insufficient data"
+        vals = []
+        for hour in hours:
+            if isinstance(hour, int) and not isinstance(hour, bool) and 0 <= hour <= 23:
+                vals.append(f"{hour:02d}:00")
+        return ", ".join(vals) or "insufficient data"
+
     lines = [
         W_START,
         f"Generated block ({status}). Seeded prose above is kept as historical context.",
@@ -1882,8 +2314,29 @@ def _render_weekly_block(metrics: dict, *, newline: str = "\n") -> str:
         f"- Repackage candidates (fresh hook, source URL): {cand(metrics.get('repackage_ids', []))}",
         f"- Weights: pain={float(w.get('pain', 0.35)):.4f} wave={float(w.get('wave', 0.30)):.4f} gem={float(w.get('gem', 0.20)):.4f} format={float(w.get('format', 0.15)):.4f}",
         f"- Habit: {habit}",
-        W_END,
+        f"- Publish timing (Asia/Damascus by created_at, lifetime proxy): sample n={_fmt_num(timing.get('sample_n', 0))}, views n={_fmt_num(timing.get('views_sample_n', 0))}, bookmark rates n={_fmt_num(timing.get('bookmark_rate_sample_n', 0))}, median views {_fmt_num(timing.get('median_views'))}, median bookmarks per 1k {_fmt_num(timing.get('median_bookmarks_per_1k'))}; best supported hours (min {TIMING_MIN_HOUR_SAMPLES} measured samples per hour per metric): {hours_label(timing.get('best_supported_hours'))}",
     ]
+    hour_rows = timing.get("by_hour") if isinstance(timing.get("by_hour"), list) else []
+    if hour_rows:
+        for item in hour_rows:
+            if not isinstance(item, dict):
+                continue
+            raw_label = item.get("label")
+            hour_val = item.get("hour")
+            if not isinstance(raw_label, str) or not raw_label.strip():
+                raw_label = f"{int(hour_val):02d}:00 Damascus" if isinstance(hour_val, int) and not isinstance(hour_val, bool) else "unknown hour"
+            label = clean_excerpt(raw_label, 60)
+            lines.append(f"  - {label}: n={_fmt_num(item.get('n', 0))} (views n={_fmt_num(item.get('views_n', 0))}, bookmark rates n={_fmt_num(item.get('bookmark_rates_n', 0))}), median views {_fmt_num(item.get('median_views'))}, median bookmarks per 1k {_fmt_num(item.get('median_bookmarks_per_1k'))}")
+    else:
+        lines.append("  - no timed posts in window")
+    if early.get("available"):
+        lines.append(f"- Early ~2h snapshot timing (actual taken_at {_fmt_num(EARLY_SNAPSHOT_MIN_HOURS)} to {_fmt_num(EARLY_SNAPSHOT_MAX_HOURS)} hours after created_at): sample n={_fmt_num(early.get('sample_n', 0))}, views n={_fmt_num(early.get('views_sample_n', 0))}, bookmark rates n={_fmt_num(early.get('bookmark_rate_sample_n', 0))}; median views {_fmt_num(early.get('median_views'))}, median bookmarks per 1k {_fmt_num(early.get('median_bookmarks_per_1k'))}; best supported hours: {hours_label(early.get('best_supported_hours'))}")
+    else:
+        lines.append("- Early ~2h snapshot timing: no actual snapshots available; lifetime proxy only and insufficient data for early lift.")
+    next_due = _valid_date(pin.get("next_due")) or "unknown"
+    due_suffix = " today" if pin.get("due_today") else ""
+    lines.append(f"- Saturday pinned-post reminder (monthly due, first Saturday; next due {next_due}{due_suffix}): check the pinned post introduction and strongest proof or playbook.")
+    lines.append(W_END)
     return newline.join(lines) + newline
 
 
@@ -1949,10 +2402,18 @@ def weekly_cmd(args) -> int:
     ]
     if export_path:
         inputs.append(("export", export_path))
-    reject_aliases([("out", out_path), ("lock", paths["lock"])], inputs)
+    reject_aliases(
+        [
+            ("out", out_path),
+            ("lock", paths["lock"]),
+            ("swipe", paths["swipe"]),
+            ("swipe_lock", paths["swipe_lock"]),
+        ],
+        inputs,
+    )
     if apply:
         reject_aliases(
-            [("learn", paths["learn"])],
+            [("learn", paths["learn"]), ("swipe", paths["swipe"]), ("swipe_lock", paths["swipe_lock"])],
             [x for x in inputs if x[0] != "learn"] + [("out", out_path), ("lock", paths["lock"])],
         )
     runner = getattr(args, "runner", None)
@@ -2016,13 +2477,15 @@ def weekly_cmd(args) -> int:
                     raise LearnError("missing learned ideas file: " + str(learn_path))
                 atomic_write(learn_path, updated)
         atomic_write(out_path, metrics_text, default_mode=0o600, private=True)
-        return metrics
+        swipe_entries = _swipe_winners(export, drafts, now=now) if apply else {}
+        return metrics, swipe_entries
 
     if apply:
         with file_lock(paths["lock"]):
-            metrics = run_weekly()
+            metrics, swipe_entries = run_weekly()
+        update_swipe(root, "own", swipe_entries)
     else:
-        metrics = run_weekly()
+        metrics, _swipe_entries = run_weekly()
     status = "applied" if apply else "preview"
     print("weekly: " + status, file=sys.stderr)
     summary = {"status": status, "dry_run": not apply, "out": str(out_path), "applied": apply, "metrics": metrics}
@@ -2261,10 +2724,20 @@ def selfcheck() -> int:
         null_m = _build_metrics(exp([]), [], now=now, days=30, repackage_min_days=60)
         assert null_m["median_views"] is None and null_m["breakout_rate"] is None and null_m["wave_lift"] is None
         assert "Gather" in null_m["habit"]
+        assert null_m["publish_timing"]["sample_n"] == 0
+        assert null_m["publish_timing"]["median_views"] is None
+        assert null_m["publish_timing"]["median_bookmarks_per_1k"] is None
+        assert null_m["publish_timing"]["best_supported_hours"] == []
+        assert null_m["early_2h_snapshot"]["available"] is False
+        assert null_m["early_2h_snapshot"]["basis"] == "lifetime_proxy"
+        assert null_m["early_2h_snapshot"]["insufficient_data"] is True
 
         zero_m = _build_metrics(exp([post(101, 1, 0, 0, 0), post(102, 2, 0, 0, 0)]), [], now=now, days=30, repackage_min_days=60)
         assert zero_m["median_views"] == 0 and zero_m["breakout_rate"] is None and zero_m["wave_lift"] is None
         assert all(p["breakout"] is None for p in zero_m["posts"])
+        assert zero_m["publish_timing"]["sample_n"] == 2
+        assert zero_m["publish_timing"]["best_supported_hours"] == []
+        assert zero_m["publish_timing"]["insufficient_data"] is True
 
         replies_m = _build_metrics(exp([post(103, 1, 1000, 20, 10)]), [], now=now, days=30, repackage_min_days=60)
         assert replies_m["median_replies_per_1k"] == 10.0 and replies_m["median_bookmarks_per_1k"] == 20.0
@@ -2345,6 +2818,12 @@ def selfcheck() -> int:
         twice = update_weekly(once, weekly_metrics_obj)
         assert once.count(W_START) == 1 and once.count(W_END) == 1 and twice == once
         assert "Damascus" in once
+        assert "Publish timing" in once and "best supported hours" in once
+        timing_line = next(line for line in once.splitlines() if line.startswith("- Publish timing"))
+        assert "median views 1000" in timing_line and "median bookmarks per 1k 10" in timing_line
+        assert "Early ~2h snapshot" in once
+        assert "Saturday pinned-post reminder" in once and "first Saturday" in once
+        assert "2027-01-02" in once
         try:
             update_weekly(once + "\n" + W_END + "\n", weekly_metrics_obj)
             raise AssertionError("duplicate markers accepted")
@@ -2403,6 +2882,289 @@ def selfcheck() -> int:
         assert "109" not in tol_url_m["repackage_ids"]
         assert _valid_date("2026-11-16T10:12:54Z") == "2026-11-16"
         assert _valid_date("2026-11-16T10:12:54Zjunk") is None
+
+        sw_root = base / "swipe-root"
+        sw_root.mkdir(parents=True, exist_ok=True)
+        raw_bullet = (
+            "- 2026-12-17 **bold** #tag | pipe <x> " + chr(0x2014) + " and " + chr(0x2013)
+            + " dash I'd ship @Ali_Homsi https://x.com/Ali_Homsi/status/1234567890123456789\nsecond line"
+        )
+        added = update_swipe(sw_root, "own", {
+            "1234567890123456789": raw_bullet,
+            "bad-id": "- bad",
+            "42": "- short https://hooks.slack.com/services/AAA?token=zzz",
+        })
+        assert added == 2
+        sw_path = sw_root / SWIPE_REL
+        sw_text = sw_path.read_text(encoding="utf-8")
+        assert SWIPE_SECTIONS["own"] in sw_text and SWIPE_SECTIONS["niche"] in sw_text
+        assert "[swipe:1234567890123456789]" in sw_text and "[swipe:42]" in sw_text and "bad-id" not in sw_text
+        assert bad_dash not in sw_text and "**bold**" not in sw_text and "#tag" not in sw_text
+        assert "| pipe" not in sw_text and "<x>" not in sw_text and "second line" in sw_text
+        assert "@Ali_Homsi" in sw_text and "https://x.com/Ali_Homsi/status/1234567890123456789" in sw_text
+        assert "I'd ship" in sw_text and "I will" not in sw_text
+        assert "zzz" not in sw_text and "[REDACTED]" in sw_text
+        for line in sw_text.splitlines():
+            if line.startswith("- "):
+                assert all(ord(ch) not in (0x2014, 0x2013) for ch in line)
+        sw_before = sw_text
+        assert update_swipe(sw_root, "own", {"42": "- different text", "1234567890123456789": "- again"}) == 0
+        assert sw_path.read_text(encoding="utf-8") == sw_before
+        assert update_swipe(sw_root, "niche", {"999": "- niche breakout @Ali_Homsi https://x.com/Ali_Homsi/status/999"}) == 1
+        sw_text2 = sw_path.read_text(encoding="utf-8")
+        assert sw_text2.count("[swipe:42]") == 1 and "[swipe:999]" in sw_text2
+        assert "https://x.com/Ali_Homsi/status/999" in sw_text2 and "@Ali_Homsi" in sw_text2
+        assert sw_text2.index(SWIPE_SECTIONS["own"]) < sw_text2.index("[swipe:42]") < sw_text2.index(SWIPE_SECTIONS["niche"]) < sw_text2.index("[swipe:999]")
+        try:
+            update_swipe(sw_root, "other", {})
+            raise AssertionError("invalid section accepted")
+        except InputError:
+            pass
+
+        bad_mal_root = base / "bad-swipe-root"
+        (bad_mal_root / "rules" / "ideas").mkdir(parents=True)
+        malformed = "# Broken\n\n" + SWIPE_SECTIONS["own"] + "\n\n- no niche heading\n"
+        mal_path = bad_mal_root / SWIPE_REL
+        write(mal_path, malformed)
+        try:
+            update_swipe(bad_mal_root, "own", {"77": "- should not write"})
+            raise AssertionError("malformed swipe file accepted")
+        except LearnError:
+            pass
+        assert mal_path.read_text(encoding="utf-8") == malformed
+        dup_root = base / "dup-swipe-root"
+        (dup_root / "rules" / "ideas").mkdir(parents=True)
+        dup_text = SWIPE_SECTIONS["own"] + "\n" + SWIPE_SECTIONS["own"] + "\n" + SWIPE_SECTIONS["niche"] + "\n"
+        write(dup_root / SWIPE_REL, dup_text)
+        try:
+            update_swipe(dup_root, "niche", {"88": "- dup"})
+            raise AssertionError("duplicate heading accepted")
+        except LearnError:
+            pass
+        assert (dup_root / SWIPE_REL).read_text(encoding="utf-8") == dup_text
+        sym_root = base / "sym-swipe-root"
+        (sym_root / "rules" / "ideas").mkdir(parents=True)
+        (sym_root / "state").mkdir(parents=True)
+        sym_target = sym_root / "state" / "idea-learn-cursor.json"
+        write(sym_target, "{}")
+        os.symlink(sym_target, sym_root / SWIPE_REL)
+        try:
+            update_swipe(sym_root, "own", {"99": "- symlink"})
+            raise AssertionError("symlink swipe file accepted")
+        except InputError:
+            pass
+        assert sym_target.read_text(encoding="utf-8") == "{}"
+
+        fake_rows = [post(401, 1, 100, 10, 2), post(402, 2, 100, 10, 2), post(403, 3, 100, 10, 2)]
+        for row in fake_rows:
+            row.pop("taken_at", None)
+        fake_m = _build_metrics(exp(fake_rows), [], now=now, days=30, repackage_min_days=60)
+        fake_early = fake_m["early_2h_snapshot"]
+        assert fake_early["basis"] == "lifetime_proxy" and fake_early["available"] is False
+        assert fake_early["insufficient_data"] is True and fake_early["sample_n"] == 0
+        assert fake_early["median_views"] is None and fake_early["median_bookmarks_per_1k"] is None
+        assert fake_early["best_supported_hours"] == [] and fake_early["by_hour"] == []
+        assert fake_m["median_views"] == 100.0
+        assert fake_m["publish_timing"]["best_supported_hours"] == [12]
+
+        mixed_rows = [
+            post(411, 1, 1000, 100, 5),
+            post(412, 2, 500, 50, 5, taken=iso(1.9)),
+            post(413, 3, 100, 10, 1, taken=iso(2.9)),
+            post(414, 4, 100, 10, 1, taken=iso(1.5)),
+        ]
+        mixed_m = _build_metrics(exp(mixed_rows), [], now=now, days=30, repackage_min_days=60)
+        mixed_early = mixed_m["early_2h_snapshot"]
+        assert mixed_early["basis"] == "actual_2h_snapshot" and mixed_early["available"] is True
+        assert mixed_early["sample_n"] == 3
+        assert mixed_early["median_views"] == 500.0
+        assert mixed_early["median_bookmarks_per_1k"] == 100.0
+        assert mixed_early["by_hour"] and mixed_early["by_hour"][0]["n"] == 3
+        assert mixed_early["best_supported_hours"] == [12]
+
+        rollover_rows = [
+            {"tweet_id": "501", "created_at": "2026-12-17T23:30:00Z", "taken_at": "2026-12-18T00:30:00Z",
+             "views": 1000, "bookmarks": 100, "replies": 5, "is_reply": False, "text": "Late UTC post"},
+            {"tweet_id": "502", "created_at": "2026-12-18T01:30:00Z", "taken_at": "2026-12-18T01:30:00Z",
+             "views": 500, "bookmarks": 50, "replies": 2, "is_reply": False, "text": "Early UTC post"},
+            {"tweet_id": "503", "created_at": "2026-12-18T02:30:00Z", "taken_at": "2026-12-18T04:30:00Z",
+             "views": 700, "bookmarks": 70, "replies": 3, "is_reply": False, "text": "Nested quote"},
+        ]
+        roll_m = _build_metrics(exp(rollover_rows), [], now=now, days=30, repackage_min_days=60)
+        roll_hours = [h["hour"] for h in roll_m["publish_timing"]["by_hour"]]
+        assert roll_hours == [2, 4, 5]
+        assert roll_m["early_2h_snapshot"]["sample_n"] == 2
+
+        sparse_hour_rows = [
+            {"tweet_id": "701", "created_at": "2026-12-18T09:00:00Z", "taken_at": "2026-12-18T09:00:00Z",
+             "views": 1000, "bookmarks": 100, "replies": 5, "is_reply": False, "text": "Hour one"},
+            {"tweet_id": "702", "created_at": "2026-12-18T09:15:00Z", "taken_at": "2026-12-18T09:15:00Z",
+             "views": None, "bookmarks": None, "replies": None, "is_reply": False, "text": "Hour one missing"},
+            {"tweet_id": "703", "created_at": "2026-12-18T12:00:00Z", "taken_at": "2026-12-18T12:00:00Z",
+             "views": 100, "bookmarks": 1, "replies": 1, "is_reply": False, "text": "Hour two"},
+            {"tweet_id": "704", "created_at": "2026-12-18T12:30:00Z", "taken_at": "2026-12-18T12:30:00Z",
+             "views": 100, "bookmarks": 1, "replies": 1, "is_reply": False, "text": "Hour two second"},
+        ]
+        sparse_hour_m = _build_metrics(exp(sparse_hour_rows), [], now=now, days=30, repackage_min_days=60)
+        sparse_timing = sparse_hour_m["publish_timing"]
+        assert sparse_timing["best_supported_hours"] == [15]
+        assert sparse_timing["median_views"] == 100.0
+        assert sparse_timing["median_bookmarks_per_1k"] == 10.0
+        sparse_hours = {item["hour"]: item for item in sparse_timing["by_hour"]}
+        assert sparse_hours[12]["n"] == 2 and sparse_hours[12]["views_n"] == 1 and sparse_hours[12]["bookmark_rates_n"] == 1
+        assert sparse_hours[15]["views_n"] == 2 and sparse_hours[15]["bookmark_rates_n"] == 2
+
+        multi_snap_rows = [
+            {"tweet_id": "711", "created_at": "2026-12-18T09:00:00Z", "taken_at": "2026-12-18T10:00:00Z",
+             "views": 150, "bookmarks": 15, "replies": 1, "is_reply": False, "text": "Early closest"},
+            {"tweet_id": "711", "created_at": "2026-12-18T09:00:00Z", "taken_at": "2026-12-19T08:00:00Z",
+             "views": 500, "bookmarks": 50, "replies": 5, "is_reply": False, "text": "Early closest"},
+            {"tweet_id": "711", "created_at": "2026-12-18T09:00:00Z", "taken_at": "2026-12-18T11:00:00Z",
+             "views": 200, "bookmarks": 20, "replies": 2, "is_reply": False, "text": "Early closest"},
+            {"tweet_id": "712", "created_at": "2026-12-18T12:00:00Z", "taken_at": "2026-12-18T14:00:00Z",
+             "views": 100, "bookmarks": 10, "replies": 1, "is_reply": False, "text": "Another early hour"},
+            {"tweet_id": "713", "created_at": "2026-12-18T09:00:00Z", "taken_at": "2026-12-18T11:00:00Z",
+             "views": None, "bookmarks": None, "replies": None, "is_reply": False, "text": "Missing early"},
+        ]
+        multi_m = _build_metrics(exp(multi_snap_rows), [], now=now, days=30, repackage_min_days=60)
+        assert next(p for p in multi_m["posts"] if p["tweet_id"] == "711")["views"] == 500
+        assert multi_m["median_views"] == 300.0
+        multi_early = multi_m["early_2h_snapshot"]
+        assert multi_early["available"] is True and multi_early["sample_n"] == 3
+        assert multi_early["median_views"] == 150.0
+        assert multi_early["median_bookmarks_per_1k"] == 100.0
+        assert multi_early["best_supported_hours"] == []
+        assert multi_early["insufficient_data"] is True
+        revised = [multi_snap_rows[2], dict(multi_snap_rows[1], is_reply=True)]
+        revised_m = _build_metrics(exp(revised), [], now=now, days=30, repackage_min_days=60)
+        assert revised_m["early_2h_snapshot"]["sample_n"] == 0
+        corrected = dict(multi_snap_rows[1], created_at="2026-12-18T09:05:00Z")
+        observed = dict(corrected, taken_at="2026-12-18T11:15:00Z", views=210)
+        del observed["is_reply"]
+        replay = _build_metrics(exp([multi_snap_rows[2], observed, corrected]), [], now=now, days=30, repackage_min_days=60)
+        assert replay["early_2h_snapshot"]["median_views"] == 210
+        assert clean_swipe_text("_x_ &mdash; @a_b https://x.com/_a_/status/42") == "x - @a_b https://x.com/_a_/status/42"
+        early_hours = {item["hour"]: item for item in multi_early["by_hour"]}
+        assert early_hours[12]["n"] == 2 and early_hours[12]["views_n"] == 1
+        assert early_hours[15]["n"] == 1 and early_hours[15]["median_views"] == 100.0
+
+        pin_dec19 = _pin_audit(dt.datetime(2026, 12, 19, 9, 0, tzinfo=dt.timezone.utc))
+        assert pin_dec19["next_due"] == "2027-01-02" and pin_dec19["due_today"] is False
+        pin_first = _pin_audit(dt.datetime(2026, 12, 5, 6, 0, tzinfo=dt.timezone.utc))
+        assert pin_first["next_due"] == "2026-12-05" and pin_first["due_today"] is True
+        pin_before = _pin_audit(dt.datetime(2026, 12, 4, 20, 0, tzinfo=dt.timezone.utc))
+        assert pin_before["next_due"] == "2026-12-05" and pin_before["due_today"] is False
+        pin_jan = _pin_audit(dt.datetime(2027, 1, 3, 9, 0, tzinfo=dt.timezone.utc))
+        assert pin_jan["next_due"] == "2027-02-06" and pin_jan["due_today"] is False
+
+        swipe_rows = [post(601 + idx, 1 + idx, 100, 10, 1) for idx in range(5)]
+        below = post(610, 1, 199, 10, 1, text="Below boundary")
+        boundary = post(611, 2, 200, 10, 1, text="I'd ship this boundary post if I were you")
+        boundary["media_type"] = "image"
+        rate_win = post(612, 3, 100, 20, 1, text="Bookmark rate winner")
+        swipe_rows += [below, boundary, rate_win]
+        winner_export = exp(swipe_rows)
+        swipe_entries = _swipe_winners(winner_export, [], now=now)
+        assert set(swipe_entries) == {"611", "612"}
+        bullet_611 = swipe_entries["611"]
+        assert bullet_611.startswith("- ")
+        assert "https://x.com/Ali_Homsi/status/611" in bullet_611
+        assert "views 200" in bullet_611 and "bookmarks 10" in bullet_611 and "replies 1" in bullet_611
+        assert "winning basis views 200 >= 2x rolling 30d median 100" in bullet_611
+        assert "media_type image" in bullet_611
+        assert "2026-12-17 12:00 Damascus" in bullet_611
+        assert "opening line 'I'd ship this boundary post if I were you'" in bullet_611
+        assert "I will" not in bullet_611 and "another approach" not in bullet_611
+        assert "quoted performance data, not voice training" in bullet_611
+        bullet_612 = swipe_entries["612"]
+        assert "bookmarks per 1k 200 >= 2x rolling 30d median 100" in bullet_612
+        assert "format unknown" in bullet_612
+        assert "610" not in swipe_entries and "601" not in swipe_entries
+
+        missing_rows = [post(621, 1, None, None, None), post(622, 2, None, 100, None), post(623, 3, 0, 0, 0)]
+        missing_m = _build_metrics(exp(missing_rows), [], now=now, days=30, repackage_min_days=60)
+        assert missing_m["median_views"] == 0
+        assert missing_m["median_bookmarks_per_1k"] is None
+        assert missing_m["publish_timing"]["views_sample_n"] == 1
+        assert missing_m["publish_timing"]["bookmark_rate_sample_n"] == 0
+        assert missing_m["publish_timing"]["best_supported_hours"] == []
+        assert _swipe_winners(exp(missing_rows), [], now=now) == {}
+
+        ro_rows = [post(631, 1, 100, 10, 1), post(632, 2, 100, 10, 1), post(633, 3, 100, 10, 1)]
+        ro_win = post(634, 1, 300, 30, 1, text="Late UTC winner")
+        ro_win["created_at"] = "2026-12-17T23:30:00Z"
+        ro_win["taken_at"] = "2026-12-18T01:30:00Z"
+        ro_rows.append(ro_win)
+        ro_entries = _swipe_winners(exp(ro_rows), [], now=now)
+        assert "634" in ro_entries
+        assert "2026-12-18 02:30 Damascus" in ro_entries["634"]
+
+        winner_export_path = base / "winner-export.json"
+        write(winner_export_path, json.dumps(winner_export))
+        sync_sw_root = make_root(base / "sync-swipe-writer")["root"]
+        sync_sw_preview = argparse.Namespace(root=str(sync_sw_root), export_file=str(winner_export_path), apply=False, cursor=None, now=now, runner=fail_runner)
+        rc, _ = capture(lambda: sync_cmd(sync_sw_preview))
+        assert rc == 0
+        assert (sync_sw_root / SWIPE_REL).exists() is False
+        sync_sw_apply = argparse.Namespace(root=str(sync_sw_root), export_file=str(winner_export_path), apply=True, cursor=None, now=now, runner=fail_runner)
+        rc, _ = capture(lambda: sync_cmd(sync_sw_apply))
+        assert rc == 0
+        sync_sw_file = sync_sw_root / SWIPE_REL
+        assert sync_sw_file.exists()
+        sync_sw_text = sync_sw_file.read_text(encoding="utf-8")
+        assert SWIPE_SECTIONS["own"] in sync_sw_text and SWIPE_SECTIONS["niche"] in sync_sw_text
+        assert "[swipe:611]" in sync_sw_text and "[swipe:612]" in sync_sw_text and "[swipe:610]" not in sync_sw_text
+        assert "raw metrics" in sync_sw_text and "voice training" in sync_sw_text
+        assert "winning basis views 200 at least 2x rolling 30d median 100" in sync_sw_text
+        rc, _ = capture(lambda: sync_cmd(sync_sw_apply))
+        assert rc == 0
+        assert sync_sw_file.read_text(encoding="utf-8") == sync_sw_text
+        assert update_swipe(sync_sw_root, "own", _swipe_winners(winner_export, [], now=now)) == 0
+
+        week_sw_root = make_root(base / "weekly-swipe-writer")["root"]
+        week_out_path = week_sw_root / "state" / "metrics.json"
+        week_sw_preview = argparse.Namespace(root=str(week_sw_root), export_file=str(winner_export_path), days=30, repackage_min_days=60, out=str(week_out_path), apply=False, now=now, runner=fail_runner)
+        rc, _ = capture(lambda: weekly_cmd(week_sw_preview))
+        assert rc == 0 and (week_sw_root / SWIPE_REL).exists() is False
+        week_sw_apply = argparse.Namespace(root=str(week_sw_root), export_file=str(winner_export_path), days=30, repackage_min_days=60, out=None, apply=True, now=now, runner=fail_runner)
+        rc, _ = capture(lambda: weekly_cmd(week_sw_apply))
+        assert rc == 0
+        week_sw_file = week_sw_root / SWIPE_REL
+        assert week_sw_file.exists()
+        week_sw_text = week_sw_file.read_text(encoding="utf-8")
+        assert "[swipe:611]" in week_sw_text and "[swipe:612]" in week_sw_text and "[swipe:610]" not in week_sw_text
+        week_metrics_file = week_sw_root / "state" / "idea-metrics.json"
+        week_metrics = json.loads(week_metrics_file.read_text(encoding="utf-8"))
+        assert week_metrics["applied"] is True
+        assert week_metrics["publish_timing"]["basis"] == "lifetime_proxy"
+        assert week_metrics["publish_timing"]["sample_n"] >= 1
+        assert week_metrics["publish_timing"]["by_hour"]
+        assert "early_2h_snapshot" in week_metrics and "pin_audit" in week_metrics
+        assert week_metrics["pin_audit"]["next_due"] == "2027-01-02"
+        rc, _ = capture(lambda: weekly_cmd(week_sw_apply))
+        assert rc == 0
+        assert week_sw_file.read_text(encoding="utf-8") == week_sw_text
+        learn_sw_block = (week_sw_root / LEARN_REL).read_text(encoding="utf-8")
+        assert "Publish timing" in learn_sw_block and "2027-01-02" in learn_sw_block
+
+        sync_alias_args = argparse.Namespace(root=str(wroot), export_file=str(wroot / SWIPE_REL), apply=False, cursor=None, now=now, runner=fail_runner)
+        try:
+            sync_cmd(sync_alias_args)
+            raise AssertionError("sync export alias swipe accepted")
+        except InputError:
+            pass
+        weekly_swipe_alias = argparse.Namespace(root=str(wroot), export_file=str(wroot / SWIPE_REL), days=30, repackage_min_days=60, out=None, apply=False, now=now, runner=fail_runner)
+        try:
+            weekly_cmd(weekly_swipe_alias)
+            raise AssertionError("weekly export alias swipe accepted")
+        except InputError:
+            pass
+        weekly_lock_alias = argparse.Namespace(root=str(wroot), export_file=str(w_export_path), days=30, repackage_min_days=60, out="idea-swipe.lock", apply=False, now=now, runner=fail_runner)
+        try:
+            weekly_cmd(weekly_lock_alias)
+            raise AssertionError("weekly out alias swipe lock accepted")
+        except InputError:
+            pass
     return 0
 
 

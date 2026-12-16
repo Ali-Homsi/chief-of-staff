@@ -25,6 +25,7 @@ Times are Asia/Damascus (UTC+3). Zero em dashes or en dashes anywhere. Never wri
 Grok Bot is strictly a **raw X API pipe** internally (zero Grok LLM analysis, drafting, or ranking; never mention this internal plumbing in public posts). All mining, clustering, wave detection, drafting, judging, and visual rendering run on the VPS via `state/idea_hunt_helper.py` and `state/sheet_renderer.py`.
 
 1. **Engine 1: Follower Pain & Unanswered Questions (0 extra Grok wakes)**
+   - The Question Miner ranks niche parent posts with cached replies in `inbox/grok/` and examines the top 20 or more when available. It filters promotions and empty or rhetorical questions, groups similar requests by topic and intent, then ranks `question_clusters` in `ideas-pool.json` by distinct people and threads. Check the linked replies before choosing a problem. Reposts and repeat questions from one person do not establish demand.
    - Mine direct replies and conversations already saved locally in `inbox/grok/` cold-hunt bundles plus questions under Ali's own posts (`grok_export.py export`).
    - Extract recurring questions, frustrations, and broken workflows Ali has demonstrated expertise to solve.
    - Package the fix as a concrete, directly copyable Grok Bot prompt, step-by-step setup, or 1-sheet blueprint.
@@ -45,6 +46,8 @@ Grok Bot is strictly a **raw X API pipe** internally (zero Grok LLM analysis, dr
    - Distill the core mechanism into a **directly copyable** 1-sheet graphic following `rules/images/sheet-design-spec.md`, paired with a crisp pointer post or high-value quote-post.
 
 4. **Engine 4: Small-Account Repeating Format Outliers & Popping QTs**
+   - In the same `x_fetch` batch, read Breakout Builders directly (`idea_list_01`) and search builder, agent, Grok and X growth posts with `has:images` (`idea_visual_01`). Compare `visual_winners` by bookmarks and views per follower. Inspect the actual image before recommending its format.
+   - Review `active_conversations` for posts with at least 50 replies in the recent 24 to 48 hour window, or at least 500 likes or 200 bookmarks within 7 days. Check the age and the original discussion before calling a topic timely.
    - Apply April Wangtong and Denche's format scanner (`<10k` followers, `bookmarks > likes`, strong `views / followers` ratio, and spotting the **same structural format repeating 3+ times** across recent 7-day winners).
    - Take the hook type and structural format; leave the source words and topic behind; swap in a clear, self-contained builder angle that needs zero insider context.
    - Keep a live lane for **Popping QTs** (Stanley rule: aim for at least 2 of 5 daily ideas to ride taking-off waves or popping QTs where genuine new value beats speed).
@@ -67,6 +70,8 @@ Grok Bot is strictly a **raw X API pipe** internally (zero Grok LLM analysis, dr
 Never mix writing and judging in the same pass (Dan Koe). Separate **Generative Mode** from **Evaluative Mode**. Before writing a single line, obey `rules/writer/ryan-greg-context.md` (Reader Context, Continuity, and Reusable Prompts).
 
 ### Phase A: Generative Drafting (Body First, Hook Last)
+Consult `rules/ideas/swipe-file.md` before picking an angle. Compare Ali's posts at or above twice his trailing 30-day median views or bookmarks per 1k views with recent niche and visual winners. Both `sync --apply` and `weekly --apply` add Ali's qualifying originals. The default `mine` run adds measured niche winners after writing the pool. Each source ID appears once. Use these records to choose a problem or format. Metrics alone never establish authorship or permission to copy wording.
+
 1. **Start from real input + Value-Add Kill Check:** Ground every idea in a specific follower pain, Trend Catcher wave, primary-source gem, or repeating small-account format. Name `point`, `audience`, and `topic_source`. Run the **Value-Add Kill Check**: does this draft give the reader something genuinely NEW that the source post did not already explain? If it is just a recap/re-explanation, kill it before drafting.
 2. **Public-Shareable & No-Forced-Facts Check:** Only mention Ali's personal setup if (a) he already shared it publicly in posts or replies, AND (b) it directly supports this exact post. Never leak private CoS plumbing/workarounds and never bolt an unrelated `numbers-bank.md` fact onto a draft.
 3. **Match the format to the job (Ryan Formatting 101):** Lists = quick clear value; Graphics = copyable prompt sheets / blueprints carrying the payload; Threads = "N" distinct items; Short posts = sharp direct takes; Long posts = deep dive without committing to an article; Quote posts = adding Ali's own clear angle to someone else's post (never summarizing it).
@@ -109,6 +114,8 @@ Never mix writing and judging in the same pass (Dan Koe). Separate **Generative 
 
 ## 5. Delivery, Schedule, and Standing Auto-Push Approval
 
+Include a recommended window per idea in the daily report. Start with **15:30 to 19:30 Damascus** for detailed blueprints and **20:00 to 22:30 Damascus** for short takes and quote posts. Label these as defaults until Ali's own early performance supports a change. Every QT pitch or preview must include the direct source URL `https://x.com/<handle>/status/<id>` beside the draft. Keep it outside the public copy.
+
 - **Daily Morning Run:** **08:30 Damascus** -> produces **5 ready-to-post idea cards** (target mix: 2 Follower-Pain / Primary-Source Sheet Blueprints, 2 Trend Catcher / Popping QTs, 1 Repeating Small-Account Format Outlier; aim for 3+ image-backed sheets where value fits). Keep **at least 50% (2 to 3 of 5 daily ideas) framed for wide top-of-funnel builder TAM** (Ryan Hack #2) so discovery reach compounds while deep setups build loyal saves.
 - **Manual On-Demand Trigger:** Anytime Ali asks for `"post ideas"`, `"more ideas"`, or `"run ideation"`, run the exact same pipeline (reusing fresh local data or spending at most 1 batched fetch if stale).
 - **Option B Standing Auto-Push (Ali, Dec 15, 2026 Damascus):** Every scheduled morning run and manual post-ideation request authorizes automatically pushing every card that passes `cosctl.py gate <D#>` (including `lint-ideas.py`, `lint-posts.py` / `lint-drafts.py`, `lint-images.py`, and Blind Judge `>= 17/20`) directly to the dashboard **Ideas** queue (`grok.ideas.v1`) via `cosctl.py push <D#>`, complete with uploaded media, without asking for a second confirmation (unless Ali explicitly asks to hold or preview locally). Strictly dashboard-only; zero X writes.
@@ -126,6 +133,8 @@ Run `python3 state/idea_learn_helper.py sync --apply` before mining new ideas:
 5. **Auto-expand reliable sources:** If Ali approved and posted an idea whose source handle is NOT yet in `rules/competitors/watchlist.md`, automatically appends the handle to `rules/competitors/watchlist.md` (with source URL and date) and logs it in `rules/ideas/learned-ideas.md` so Ali can add them to his Breakout Builders X list (`list_id: 2126784361575899343`).
 
 ### Weekly Analytics & Promotion Review (Saturday 09:00 Damascus)
+Inspect `publish_timing` by Damascus publish hour and check sample sizes in `state/idea-metrics.json`. Use `early_2h_snapshot` for observations taken 1 to 3 hours after publication. If those observations are missing, report insufficient early data. Never describe lifetime totals as early lift. Check `pin_audit` each Saturday. On the first Saturday of the month, verify that the pin tells a first-time visitor who Ali is and shows his strongest proof or most useful playbook. Flag any recommended change for Ali.
+
 Run `python3 state/idea_learn_helper.py weekly --apply` every Saturday morning:
 1. Analyzes Ali's `own_posts` from `grok_export.py export` over the last 30 to 90 days.
 2. Computes north-star metrics (April, Denche, Stanley):

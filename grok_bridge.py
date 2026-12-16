@@ -80,6 +80,9 @@ IDEA_FORMAT_GROUPS = (
 )
 IDEA_POP_PRODUCTS = '("Grok Bot" OR "Claude Code" OR Codex OR "X growth")'
 IDEA_POP_ACTIONS = '(launch OR audit OR update OR broken OR workflow)'
+IDEA_LIST_KEY = "idea_list_01"
+IDEA_VISUAL_KEY = "idea_visual_01"
+IDEA_VISUAL_QUERY = '(builder OR "Grok Bot" OR "AI agent" OR "X growth") has:images'
 
 
 def _read(name, conf=None):
@@ -1266,14 +1269,14 @@ def _idea_stamp(value):
 
 def build_idea_bundle(rid: str, watchlist: str, *, days: int = 7, max_results: int = 50,
                       now: datetime | None = None) -> dict:
-    """Pure: one x_fetch request collecting format, roster and popping raw searches. No I/O."""
+    """Pure: one x_fetch request collecting list, format, roster, popping and visual raw reads. No I/O."""
     if not isinstance(rid, str) or not REQ_ID_RE.fullmatch(rid):
         raise ValueError("the request id is not a valid bundle id")
     days = _idea_whole("days", days, 1, 7)
     max_results = _idea_whole("max_results", max_results, 10, 100)
     now_dt = _idea_utc_now(now)  # frozen once for every horizon in this request
     roster = idea_roster(watchlist)
-    fetches = []
+    fetches = [{"key": IDEA_LIST_KEY, "list_id": COLD_BREAKOUT_LIST_ID, "max_results": max_results}]
     format_since = _idea_z(now_dt - timedelta(days=days))
     roster_since = _idea_z(now_dt - timedelta(days=min(days, 2)))
     pop_since = _idea_z(now_dt - timedelta(days=min(days, 1)))
@@ -1295,6 +1298,19 @@ def build_idea_bundle(rid: str, watchlist: str, *, days: int = 7, max_results: i
         raise ValueError("the popping query cannot fit in 512 characters")
     fetches.append({"key": "idea_pop_01", "query": pop_query, "since": pop_since,
                     "max_results": max_results})
+    visual_query = IDEA_VISUAL_QUERY + COLD_SUFFIX
+    if len(visual_query) > COLD_LIMIT:
+        raise ValueError("the visual query cannot fit in 512 characters")
+    fetches.append({"key": IDEA_VISUAL_KEY, "query": visual_query, "since": format_since,
+                    "max_results": max_results})
+    for entry in fetches:
+        query = entry.get("query")
+        if query is None:
+            continue
+        if len(query) > COLD_LIMIT:
+            raise ValueError(f"the query {entry['key']} exceeds 512 characters")
+        if "min_faves:" in query or "min_replies:" in query:
+            raise ValueError(f"the query {entry['key']} uses an unsupported minimum filter")
     keys = [f["key"] for f in fetches]
     if len(keys) != len(set(keys)):
         raise ValueError("two idea fetch specs share one key")
@@ -2361,20 +2377,39 @@ def _idea_bundle_selfcheck():
     assert payload["id"] == fixed_rid and payload["kind"] == "x_fetch"
     assert set(payload["fetch"]) == {"fetches"}
     fetches = payload["fetch"]["fetches"]
-    for entry in fetches:
+    all_keys = [entry["key"] for entry in fetches]
+    assert len(all_keys) == len(set(all_keys)), all_keys
+    list_specs = [entry for entry in fetches if entry["key"] == "idea_list_01"]
+    visual_specs = [entry for entry in fetches if entry["key"] == "idea_visual_01"]
+    assert len(list_specs) == 1 and len(visual_specs) == 1, (list_specs, visual_specs)
+    list_spec = list_specs[0]
+    assert set(list_spec) == {"key", "list_id", "max_results"}, list_spec
+    assert list_spec["list_id"] == COLD_BREAKOUT_LIST_ID == "2126784361575899343", list_spec
+    assert list_spec["max_results"] == 50 and "query" not in list_spec and "since" not in list_spec
+    query_specs = [entry for entry in fetches if "query" in entry]
+    assert len(query_specs) == len(fetches) - 1, query_specs
+    for entry in query_specs:
         assert set(entry) == {"key", "query", "since", "max_results"}, entry
         assert entry["max_results"] == 50 and entry["since"].endswith("Z")
         assert len(entry["query"]) <= COLD_LIMIT, (entry["key"], len(entry["query"]))
         assert entry["query"].endswith(COLD_SUFFIX), entry["key"]
         assert "since:" not in entry["query"]
         assert "bookmark" not in entry["query"].lower() and "follower" not in entry["query"].lower()
+        assert "min_faves:" not in entry["query"] and "min_replies:" not in entry["query"], entry["key"]
     assert COLD_SUFFIX.count('-\"') == 6
     format_specs = [f for f in fetches if f["key"].startswith("idea_format_")]
     roster_specs = [f for f in fetches if f["key"].startswith("idea_roster_")]
     pop_specs = [f for f in fetches if f["key"].startswith("idea_pop_")]
+    visual_spec = visual_specs[0]
+    assert visual_spec["query"] == IDEA_VISUAL_QUERY + COLD_SUFFIX, visual_spec["query"]
+    assert "has:images" in visual_spec["query"]
+    for term in ("builder", '"Grok Bot"', '"AI agent"', '"X growth"'):
+        assert term in visual_spec["query"], (term, visual_spec["query"])
+    assert visual_spec["query"].count(COLD_SUFFIX) == 1, visual_spec["query"]
+    assert visual_spec["since"] == format_specs[0]["since"], (visual_spec, format_specs[0])
     assert [f["key"] for f in format_specs] == ["idea_format_01", "idea_format_02",
                                                 "idea_format_03", "idea_format_04"]
-    assert fetches[:4] == format_specs
+    assert fetches[:5] == [list_spec] + format_specs
     want_format = [
         '("Grok Bot" OR "Grok agents")' + COLD_SUFFIX,
         '("AI agent workflow" OR "agent setup")' + COLD_SUFFIX,
@@ -2401,15 +2436,20 @@ def _idea_bundle_selfcheck():
     assert pop_specs[0]["query"] == ('("Grok Bot" OR "Claude Code" OR Codex OR "X growth") '
                                      '(launch OR audit OR update OR broken OR workflow)' + COLD_SUFFIX)
     assert pop_specs[0]["since"] == "2026-12-14T12:00:00Z"
-    assert [f["key"] for f in fetches] == ([f["key"] for f in format_specs]
+    assert [f["key"] for f in fetches] == (["idea_list_01"]
+                                           + [f["key"] for f in format_specs]
                                            + [f["key"] for f in roster_specs]
-                                           + [f["key"] for f in pop_specs])
+                                           + [f["key"] for f in pop_specs]
+                                           + ["idea_visual_01"])
 
     for days_v, results_v in ((1, 10), (3, 25), (7, 100)):
         b = build_idea_bundle(fixed_rid, full_text, days=days_v, max_results=results_v, now=fixed_now)
         for entry in b["fetch"]["fetches"]:
             assert entry["max_results"] == results_v
-            if entry["key"].startswith("idea_format_"):
+            if entry["key"] == "idea_list_01":
+                assert "query" not in entry and "since" not in entry, entry
+                continue
+            if entry["key"].startswith("idea_format_") or entry["key"] == "idea_visual_01":
                 want = _idea_z(fixed_now - timedelta(days=days_v))
             elif entry["key"].startswith("idea_roster_"):
                 want = _idea_z(fixed_now - timedelta(days=min(days_v, 2)))
@@ -2438,8 +2478,11 @@ def _idea_bundle_selfcheck():
         over = build_idea_bundle(fixed_rid, full_text, days=2, max_results=25, now=fixed_now)
         over_fetches = over["fetch"]["fetches"]
         over_suffix = globals()["COLD_SUFFIX"]
-        assert all(len(f["query"]) <= COLD_LIMIT for f in over_fetches)
-        assert all(f["query"].endswith(over_suffix) for f in over_fetches)
+        over_queries = [f for f in over_fetches if "query" in f]
+        assert all(len(f["query"]) <= COLD_LIMIT for f in over_queries)
+        assert all(f["query"].endswith(over_suffix) for f in over_queries)
+        assert len([f for f in over_fetches if f["key"] == "idea_list_01"]) == 1
+        assert len([f for f in over_fetches if f["key"] == "idea_visual_01"]) == 1
         over_roster = [f for f in over_fetches if f["key"].startswith("idea_roster_")]
         assert len(over_roster) > 3, len(over_roster)
         flat2 = []
@@ -2553,6 +2596,7 @@ def _idea_bundle_selfcheck():
             keys = [f["key"] for f in build_idea_bundle(
                 "vps-20261215T120000-0000", full_text, days=7, max_results=50,
                 now=fixed_now)["fetch"]["fetches"]]
+            assert "idea_list_01" in keys and "idea_visual_01" in keys, keys
 
             def make_res(rid, **changes):
                 res = {"id": rid, "kind": "x_fetch", "ok": True,
@@ -2612,6 +2656,11 @@ def _idea_bundle_selfcheck():
             rc, out, err = wait_with(lambda rid: make_res(rid, data=partial, x_reads_used=4))
             assert rc == 1 and "missing coverage" in out and keys[-1] in out
             assert "x_reads_used=4" in out
+
+            missing_list = {k: [] for k in keys if k != "idea_list_01"}
+            rc, out, err = wait_with(lambda rid: make_res(rid, data=missing_list, x_reads_used=3))
+            assert rc == 1 and "missing coverage" in out and "idea_list_01" in out
+            assert "x_reads_used=3" in out
 
             rc, out, err = wait_with(
                 lambda rid: make_res(rid, errors={keys[1]: "RAW-ERROR-TEXT"}))
