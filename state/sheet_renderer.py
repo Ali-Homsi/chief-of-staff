@@ -122,6 +122,17 @@ WHITE_BLOCK_TYPES = (
     "three_arms",
 )
 BLOCK_TYPES = WHITE_BLOCK_TYPES + ("scorecard_dashed",)
+SUPPORTED_FORMATS = (
+    "blueprint",
+    "prompt_split",
+    "prompt_window",
+    "concept_hero",
+    "checklist_table",
+    "schedule_grid",
+    "reference_index",
+    "cover_slide",
+)
+SPLIT_TONES = ("rose", "green", "blue", "orange", "purple", "neutral")
 
 
 class SpecError(ValueError):
@@ -573,6 +584,499 @@ html, body {
   letter-spacing: -0.01em;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
 }
+.compact-hero {
+  padding: 22px 28px 20px 28px;
+  background:
+    radial-gradient(640px 220px at 22% 0%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, #ECEAE3 0%, #F4F3EF 100%);
+  border-bottom: 1px solid #E5E3DC;
+}
+.compact-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+}
+.compact-title-col {
+  min-width: 0;
+  flex: 1;
+}
+.compact-title {
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.06;
+  color: #111111;
+  overflow-wrap: break-word;
+}
+.compact-sub {
+  font-size: 18.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+  color: #7D7A72;
+  margin-top: 6px;
+  overflow-wrap: break-word;
+}
+.compact-credit {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 500;
+  color: #8E8B83;
+  margin-top: 8px;
+  overflow-wrap: break-word;
+}
+.prompt-window {
+  background: #121212;
+  border: 1px solid #1E1E22;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  color: #FFFFFF;
+}
+.prompt-bar {
+  background: #1A1A1E;
+  border-bottom: 1px solid #28282E;
+  padding: 11px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.prompt-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.win-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+}
+.win-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #3A3A40;
+}
+.prompt-bar .step-pill {
+  background: #FFFFFF;
+  color: #111111;
+}
+.prompt-bar .card-label {
+  color: #D2CFC7;
+}
+.prompt-bar .card-tag {
+  color: #8F8C84;
+}
+.prompt-body {
+  padding: 18px 22px 18px 22px;
+}
+.prompt-lead {
+  font-size: 15.5px;
+  line-height: 1.54;
+  color: #F4F2EC;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  overflow-wrap: break-word;
+}
+.prompt-steps {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.prompt-step {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.prompt-step-num {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  background: #232328;
+  border: 1px solid #32323A;
+  color: #E8E6DF;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.prompt-step-text {
+  font-size: 14.5px;
+  line-height: 1.52;
+  color: #DFDDD6;
+  font-weight: 430;
+  overflow-wrap: break-word;
+}
+.prompt-note {
+  padding: 12px 22px 13px 22px;
+  background: #161619;
+  border-top: 1px solid #26262C;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  color: #A5A29A;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+.split-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: stretch;
+}
+.split-card {
+  background: #FFFFFF;
+  border: 1px solid #E6E4DC;
+  border-radius: 18px;
+  padding: 17px 19px 16px 19px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.025);
+  display: flex;
+  flex-direction: column;
+}
+.split-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.split-pill-rose { background: #FEF2F2; color: #BE123C; border: 1px solid #FECDD3; }
+.split-pill-green { background: #F0FDF4; color: #15803D; border: 1px solid #BBF7D0; }
+.split-pill-blue { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+.split-pill-orange { background: #FFF7ED; color: #C2410C; border: 1px solid #FED7AA; }
+.split-pill-purple { background: #F5F3FF; color: #6D28D9; border: 1px solid #DDD6FE; }
+.split-pill-neutral { background: #F4F3EF; color: #2B2A26; border: 1px solid #DCD9D0; }
+.split-list {
+  display: flex;
+  flex-direction: column;
+}
+.split-row {
+  padding: 10px 0;
+  border-top: 1px solid #F0EFEA;
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+.split-row:first-child { padding-top: 3px; border-top: none; }
+.split-row:last-child { padding-bottom: 0; }
+.split-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.split-mark-rose { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
+.split-mark-green { background: #F0FDF4; color: #16A34A; border: 1px solid #BBF7D0; }
+.split-mark-blue { background: #EFF6FF; color: #2563EB; border: 1px solid #BFDBFE; }
+.split-mark-orange { background: #FFF7ED; color: #EA580C; border: 1px solid #FED7AA; }
+.split-mark-purple { background: #F5F3FF; color: #7C3AED; border: 1px solid #DDD6FE; }
+.split-mark-neutral { background: #F0EFEA; color: #36342F; border: 1px solid #E2DFD7; }
+.split-item-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #141414;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+}
+.split-item-body {
+  font-size: 12.6px;
+  line-height: 1.42;
+  color: #524F48;
+  margin-top: 2px;
+  overflow-wrap: break-word;
+}
+.run-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.run-strip-2 { grid-template-columns: repeat(2, 1fr); }
+.run-strip-4 { grid-template-columns: repeat(4, 1fr); }
+.run-box {
+  background: #FFFFFF;
+  border: 1px solid #E6E4DC;
+  border-radius: 15px;
+  padding: 13px 15px;
+}
+.run-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #7D7A72;
+  margin-bottom: 5px;
+}
+.run-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #141414;
+  margin-bottom: 3px;
+  overflow-wrap: break-word;
+}
+.run-body {
+  font-size: 12.5px;
+  line-height: 1.44;
+  color: #524F48;
+  overflow-wrap: break-word;
+}
+.hero-banner-body {
+  padding: 36px 34px 32px 34px;
+  background:
+    radial-gradient(760px 300px at 30% 12%, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, #ECEAE3 0%, #F4F3EF 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.banner-title {
+  font-size: 56px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1.03;
+  color: #111111;
+  overflow-wrap: break-word;
+}
+.banner-sub {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: #6B6860;
+  max-width: 820px;
+  overflow-wrap: break-word;
+}
+.banner-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.banner-callout {
+  background: #121212;
+  color: #F2F0EA;
+  border-radius: 16px;
+  padding: 15px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.12);
+}
+.banner-callout-text {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+.rule-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rule-row {
+  display: grid;
+  grid-template-columns: 230px 26px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 15px;
+  border-radius: 13px;
+  background: #FFFFFF;
+  border: 1px solid #E6E4DC;
+}
+.rule-left {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #141414;
+  overflow-wrap: break-word;
+}
+.rule-arrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #8E8B83;
+  text-align: center;
+}
+.rule-right {
+  font-size: 13.2px;
+  line-height: 1.44;
+  color: #4C4A43;
+  overflow-wrap: break-word;
+}
+.sched-grid {
+  display: grid;
+  gap: 10px;
+  align-items: stretch;
+}
+.sched-col {
+  background: #FFFFFF;
+  border: 1px solid #E6E4DC;
+  border-radius: 15px;
+  padding: 12px 12px 13px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sched-day {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #FFFFFF;
+  background: #141414;
+  padding: 4px 8px;
+  border-radius: 7px;
+  align-self: flex-start;
+}
+.sched-item {
+  font-size: 12.2px;
+  line-height: 1.4;
+  color: #3E3C36;
+  padding-top: 6px;
+  border-top: 1px solid #F0EFEA;
+  overflow-wrap: break-word;
+}
+.sched-item:first-of-type { border-top: none; padding-top: 2px; }
+.sched-summary {
+  background: #121212;
+  color: #EAE8E1;
+  border-radius: 14px;
+  padding: 13px 18px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+.index-grid {
+  display: grid;
+  gap: 12px;
+  align-items: start;
+}
+.index-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.index-anchor {
+  background: #121212;
+  color: #FFFFFF;
+  border-radius: 16px;
+  padding: 16px 18px;
+}
+.index-anchor-title {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  margin-top: 8px;
+  overflow-wrap: break-word;
+}
+.index-anchor-body {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #C7C4BC;
+  margin-top: 6px;
+  overflow-wrap: break-word;
+}
+.index-group {
+  background: #FFFFFF;
+  border: 1px solid #E6E4DC;
+  border-radius: 16px;
+  padding: 14px 16px;
+}
+.index-group-title {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.8px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: #6B6860;
+  margin-bottom: 8px;
+  overflow-wrap: break-word;
+}
+.index-entry {
+  padding: 6px 0;
+  border-top: 1px solid #F1F0EB;
+}
+.index-entry:first-of-type { border-top: none; padding-top: 0; }
+.index-cmd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.8px;
+  font-weight: 700;
+  color: #141414;
+  overflow-wrap: break-word;
+}
+.index-desc {
+  font-size: 12px;
+  line-height: 1.38;
+  color: #5A574F;
+  margin-top: 1px;
+  overflow-wrap: break-word;
+}
+.cover-body {
+  padding: 56px 46px 46px 46px;
+  min-height: 820px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    radial-gradient(760px 380px at 30% 10%, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0) 70%),
+    linear-gradient(180deg, #ECEAE3 0%, #F4F3EF 100%);
+}
+.cover-main {
+  margin: 48px 0 36px 0;
+}
+.cover-title {
+  font-size: 74px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.98;
+  color: #111111;
+  overflow-wrap: break-word;
+}
+.cover-sub {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.32;
+  color: #7D7A72;
+  margin-top: 20px;
+  max-width: 780px;
+  overflow-wrap: break-word;
+}
+.cover-index {
+  border-top: 1px solid #DCD9D0;
+  padding-top: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 24px;
+}
+.cover-index-item {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #3E3C36;
+  overflow-wrap: break-word;
+}
 """
 
 MEASURE_SCRIPT = """<script>
@@ -848,7 +1352,84 @@ def _validate_block(value, field):
     }
 
 
-def validate_spec(spec):
+def _validate_prompt_box(value, field):
+    obj = _require_obj(
+        value,
+        field,
+        {"pill", "label", "tag"},
+        {"text", "lead", "steps", "note"},
+    )
+    out = {
+        "pill": _s(obj["pill"], f"{field}.pill", 24),
+        "label": _s(obj["label"], f"{field}.label", 64),
+        "tag": _s(obj["tag"], f"{field}.tag", 64),
+    }
+    has_text = "text" in obj
+    has_lead = "lead" in obj
+    has_steps = "steps" in obj
+    if not has_text and not has_lead and not has_steps:
+        raise SpecError(f"{field} must include text, lead, or steps")
+    if has_text:
+        out["text"] = _s(obj["text"], f"{field}.text", 640)
+    if has_lead:
+        out["lead"] = _s(obj["lead"], f"{field}.lead", 260)
+    if has_steps:
+        steps = _require_list(obj["steps"], f"{field}.steps", 1, 6)
+        out["steps"] = [_s(item, f"{field}.steps[{i}]", 220) for i, item in enumerate(steps)]
+    if "note" in obj:
+        out["note"] = _s(obj["note"], f"{field}.note", 260)
+    return out
+
+
+def _validate_split_col(value, field):
+    obj = _require_obj(
+        value,
+        field,
+        {"pill", "label", "tag", "tone", "items"},
+        {"mark"},
+    )
+    tone = _s(obj["tone"], f"{field}.tone", 16).lower()
+    if tone not in SPLIT_TONES:
+        raise SpecError(f"{field}.tone must be one of: {', '.join(SPLIT_TONES)}")
+    default_mark = "x" if tone == "rose" else ("+" if tone == "green" else "•")
+    mark = _s(obj["mark"], f"{field}.mark", 2) if "mark" in obj else default_mark
+    items = _require_list(obj["items"], f"{field}.items", 2, 6)
+    return {
+        "pill": _s(obj["pill"], f"{field}.pill", 24),
+        "label": _s(obj["label"], f"{field}.label", 64),
+        "tag": _s(obj["tag"], f"{field}.tag", 64),
+        "tone": tone,
+        "mark": mark,
+        "items": [_validate_pair(item, f"{field}.items[{i}]") for i, item in enumerate(items)],
+    }
+
+
+def _validate_compact_chrome(obj, out):
+    out["eyebrow"] = _s(obj["eyebrow"], "eyebrow", 80)
+    chips = _require_list(obj["chips"], "chips", 1, 2)
+    out["chips"] = [_s(c, f"chips[{i}]", 36) for i, c in enumerate(chips)]
+    title = _s(obj["title"], "title", 72)
+    words = title.split()
+    if not (2 <= len(words) <= 8):
+        raise SpecError(f"title must be 2 to 8 words (got {len(words)})")
+    out["title"] = title
+    out["subtitle"] = _s(obj["subtitle"], "subtitle", 160)
+    if "credit" in obj:
+        out["credit"] = _s(obj["credit"], "credit", 120)
+    if "action_pill" in obj:
+        out["action_pill"] = _s(obj["action_pill"], "action_pill", 40)
+    if "source_footer" in obj and obj["source_footer"] is not None:
+        out["source_footer"] = _validate_source_footer(obj["source_footer"])
+    else:
+        out["source_footer"] = ""
+    out["sheet_type"] = _s(obj["sheet_type"], "sheet_type", 32)
+    if "alt" in obj:
+        out["alt"] = _s(obj["alt"], "alt", 320)
+    else:
+        out["alt"] = f"{out['title']}. {out['subtitle']}"
+
+
+def _validate_blueprint_spec(spec):
     obj = _require_obj(
         spec,
         "sheet",
@@ -862,9 +1443,9 @@ def validate_spec(spec):
             "sections",
             "sheet_type",
         },
-        {"credit", "diagram", "bot_subject", "alt", "source_footer"},
+        {"format", "credit", "diagram", "bot_subject", "alt", "source_footer"},
     )
-    out = {}
+    out = {"format": "blueprint"}
     out["eyebrow"] = _s(obj["eyebrow"], "eyebrow", 80)
     chips = _require_list(obj["chips"], "chips", 1, 2)
     out["chips"] = [_s(c, f"chips[{i}]", 32) for i, c in enumerate(chips)]
@@ -931,6 +1512,169 @@ def validate_spec(spec):
     return out
 
 
+def validate_spec(spec):
+    if not isinstance(spec, dict):
+        raise SpecError("sheet must be an object")
+    fmt_raw = spec.get("format", "blueprint")
+    if not isinstance(fmt_raw, str):
+        raise SpecError("format must be a string")
+    fmt = fmt_raw.strip().lower()
+    if fmt not in SUPPORTED_FORMATS:
+        raise SpecError(f"format must be one of: {', '.join(SUPPORTED_FORMATS)}")
+    if fmt == "blueprint":
+        return _validate_blueprint_spec(spec)
+    common_req = {"format", "eyebrow", "chips", "title", "subtitle", "sheet_type"}
+    common_opt = {"credit", "action_pill", "source_footer", "alt"}
+    out = {"format": fmt}
+    if fmt == "prompt_split":
+        obj = _require_obj(
+            spec,
+            "sheet",
+            common_req | {"prompt", "left_col", "right_col"},
+            common_opt,
+        )
+        _validate_compact_chrome(obj, out)
+        out["prompt"] = _validate_prompt_box(obj["prompt"], "prompt")
+        out["left_col"] = _validate_split_col(obj["left_col"], "left_col")
+        out["right_col"] = _validate_split_col(obj["right_col"], "right_col")
+        return out
+    if fmt == "prompt_window":
+        obj = _require_obj(
+            spec,
+            "sheet",
+            common_req | {"prompt", "steps"},
+            common_opt,
+        )
+        _validate_compact_chrome(obj, out)
+        out["prompt"] = _validate_prompt_box(obj["prompt"], "prompt")
+        steps = _require_list(obj["steps"], "steps", 2, 4)
+        out["steps"] = [_validate_pair(item, f"steps[{i}]") for i, item in enumerate(steps)]
+        return out
+    if fmt == "concept_hero":
+        obj = _require_obj(
+            spec,
+            "sheet",
+            common_req | {"pills"},
+            common_opt | {"diagram", "bot_subject", "callout"},
+        )
+        _validate_compact_chrome(obj, out)
+        pills = _require_list(obj["pills"], "pills", 1, 4)
+        out["pills"] = [_s(p, f"pills[{i}]", 40) for i, p in enumerate(pills)]
+        bot_subject = obj.get("bot_subject", False)
+        if not isinstance(bot_subject, bool):
+            raise SpecError("bot_subject must be a boolean")
+        if bot_subject:
+            out["bot_subject"] = True
+        if "diagram" in obj:
+            out["diagram"] = _validate_diagram(obj["diagram"], bot_subject)
+        if "callout" in obj:
+            co = _require_obj(obj["callout"], "callout", {"pill", "text"}, set())
+            out["callout"] = {
+                "pill": _s(co["pill"], "callout.pill", 24),
+                "text": _s(co["text"], "callout.text", 200),
+            }
+        return out
+    if fmt == "checklist_table":
+        obj = _require_obj(
+            spec,
+            "sheet",
+            common_req,
+            common_opt | {"rows", "left_col", "right_col"},
+        )
+        _validate_compact_chrome(obj, out)
+        has_rows = "rows" in obj
+        has_split = "left_col" in obj or "right_col" in obj
+        if has_rows == has_split:
+            raise SpecError("checklist_table requires either rows or left_col + right_col")
+        if has_rows:
+            rows = _require_list(obj["rows"], "rows", 3, 8)
+            out["rows"] = [
+                {
+                    "left": _s(_require_obj(r, f"rows[{i}]", {"left", "right"}, set())["left"], f"rows[{i}].left", 80),
+                    "right": _s(r["right"], f"rows[{i}].right", 220),
+                }
+                for i, r in enumerate(rows)
+            ]
+        else:
+            if "left_col" not in obj or "right_col" not in obj:
+                raise SpecError("checklist_table split mode requires both left_col and right_col")
+            out["left_col"] = _validate_split_col(obj["left_col"], "left_col")
+            out["right_col"] = _validate_split_col(obj["right_col"], "right_col")
+        return out
+    if fmt == "schedule_grid":
+        obj = _require_obj(
+            spec,
+            "sheet",
+            common_req | {"columns"},
+            common_opt | {"summary"},
+        )
+        _validate_compact_chrome(obj, out)
+        cols = _require_list(obj["columns"], "columns", 3, 7)
+        out_cols = []
+        for i, col_val in enumerate(cols):
+            cobj = _require_obj(col_val, f"columns[{i}]", {"day", "items"}, set())
+            citems = _require_list(cobj["items"], f"columns[{i}].items", 1, 5)
+            out_cols.append({
+                "day": _s(cobj["day"], f"columns[{i}].day", 24),
+                "items": [_s(it, f"columns[{i}].items[{j}]", 120) for j, it in enumerate(citems)],
+            })
+        out["columns"] = out_cols
+        if "summary" in obj:
+            out["summary"] = _s(obj["summary"], "summary", 220)
+        return out
+    if fmt == "reference_index":
+        obj = _require_obj(
+            spec,
+            "sheet",
+            common_req | {"columns"},
+            common_opt | {"anchor"},
+        )
+        _validate_compact_chrome(obj, out)
+        cols = _require_list(obj["columns"], "columns", 2, 3)
+        out_cols = []
+        for i, col_val in enumerate(cols):
+            groups = _require_list(col_val, f"columns[{i}]", 1, 4)
+            out_groups = []
+            for j, gval in enumerate(groups):
+                gobj = _require_obj(gval, f"columns[{i}][{j}]", {"title", "entries"}, set())
+                entries = _require_list(gobj["entries"], f"columns[{i}][{j}].entries", 1, 8)
+                out_entries = []
+                for k, ev in enumerate(entries):
+                    eobj = _require_obj(ev, f"columns[{i}][{j}].entries[{k}]", {"cmd", "desc"}, set())
+                    out_entries.append({
+                        "cmd": _s(eobj["cmd"], f"columns[{i}][{j}].entries[{k}].cmd", 48),
+                        "desc": _s(eobj["desc"], f"columns[{i}][{j}].entries[{k}].desc", 120),
+                    })
+                out_groups.append({
+                    "title": _s(gobj["title"], f"columns[{i}][{j}].title", 48),
+                    "entries": out_entries,
+                })
+            out_cols.append(out_groups)
+        out["columns"] = out_cols
+        if "anchor" in obj:
+            aobj = _require_obj(obj["anchor"], "anchor", {"pill", "title", "text"}, set())
+            out["anchor"] = {
+                "pill": _s(aobj["pill"], "anchor.pill", 24),
+                "title": _s(aobj["title"], "anchor.title", 64),
+                "text": _s(aobj["text"], "anchor.text", 200),
+            }
+        return out
+    # cover_slide
+    obj = _require_obj(
+        spec,
+        "sheet",
+        common_req | {"index_items"},
+        common_opt | {"pills"},
+    )
+    _validate_compact_chrome(obj, out)
+    items = _require_list(obj["index_items"], "index_items", 2, 6)
+    out["index_items"] = [_s(it, f"index_items[{i}]", 80) for i, it in enumerate(items)]
+    if "pills" in obj:
+        pills = _require_list(obj["pills"], "pills", 1, 3)
+        out["pills"] = [_s(p, f"pills[{i}]", 40) for i, p in enumerate(pills)]
+    return out
+
+
 def _node_centers(count):
     if count < 2:
         return [460.0]
@@ -977,6 +1721,92 @@ def _build_html(s):
         text = value.upper() if upper else value
         texts.append(text)
         return html.escape(text, quote=True)
+
+    def render_top_meta():
+        out = [
+            '<div class="top-meta">',
+            f'<div class="eyebrow">{emit(s["eyebrow"], upper=True)}</div>',
+            '<div class="top-badges">',
+        ]
+        for chip in s["chips"]:
+            out.append(f'<div class="mini-chip">{emit(chip, upper=True)}</div>')
+        out.append("</div></div>")
+        return "".join(out)
+
+    def render_compact_header():
+        out = [
+            '<div class="compact-hero">',
+            render_top_meta(),
+            '<div class="compact-title-row">',
+            '<div class="compact-title-col">',
+            f'<div class="compact-title">{emit(s["title"])}</div>',
+            f'<div class="compact-sub">{emit(s["subtitle"])}</div>',
+        ]
+        if "credit" in s:
+            out.append(f'<div class="compact-credit">{emit(s["credit"])}</div>')
+        out.append("</div>")
+        if "action_pill" in s:
+            out.append(f'<div class="pill-dark">{emit(s["action_pill"])}</div>')
+        out.append("</div></div>")
+        return "".join(out)
+
+    def render_prompt_window(prompt):
+        out = [
+            '<div class="prompt-window">',
+            '<div class="prompt-bar">',
+            '<div class="prompt-bar-left">',
+            '<span class="win-dots"><span class="win-dot"></span><span class="win-dot"></span><span class="win-dot"></span></span>',
+            f'<span class="step-pill">{emit(prompt["pill"], upper=True)}</span>',
+            f'<span class="card-label">{emit(prompt["label"], upper=True)}</span>',
+            "</div>",
+            f'<span class="card-tag">{emit(prompt["tag"], upper=True)}</span>',
+            "</div>",
+            '<div class="prompt-body">',
+        ]
+        if "lead" in prompt:
+            out.append(f'<div class="prompt-lead">{emit(prompt["lead"])}</div>')
+        if "text" in prompt:
+            out.append(f'<div class="prompt-lead">{emit(prompt["text"])}</div>')
+        if "steps" in prompt:
+            out.append('<div class="prompt-steps">')
+            for idx, step in enumerate(prompt["steps"], 1):
+                out.append(
+                    '<div class="prompt-step">'
+                    f'<div class="prompt-step-num">{emit(str(idx))}</div>'
+                    f'<div class="prompt-step-text">{emit(step)}</div>'
+                    "</div>"
+                )
+            out.append("</div>")
+        out.append("</div>")
+        if "note" in prompt:
+            out.append(f'<div class="prompt-note">{emit(prompt["note"])}</div>')
+        out.append("</div>")
+        return "".join(out)
+
+    def render_split_card(col):
+        tone = col["tone"]
+        out = [
+            '<div class="split-card">',
+            '<div class="card-head"><div class="card-head-left">',
+            f'<span class="split-pill split-pill-{tone}">{emit(col["pill"], upper=True)}</span>',
+            f'<span class="card-label">{emit(col["label"], upper=True)}</span>',
+            "</div>",
+            f'<span class="card-tag">{emit(col["tag"], upper=True)}</span>',
+            "</div>",
+            '<div class="split-list">',
+        ]
+        mark_html = esc(col["mark"])
+        for item in col["items"]:
+            out.append(
+                '<div class="split-row">'
+                f'<div class="split-mark split-mark-{tone}">{mark_html}</div>'
+                '<div>'
+                f'<div class="split-item-title">{emit(item["title"])}</div>'
+                f'<div class="split-item-body">{emit(item["text"])}</div>'
+                "</div></div>"
+            )
+        out.append("</div></div>")
+        return "".join(out)
 
     def render_head(head, dot_class):
         return (
@@ -1130,6 +1960,7 @@ def _build_html(s):
         parts.append("</div></div>")
         return "".join(parts)
 
+    fmt = s.get("format", "blueprint")
     parts = [
         "<!DOCTYPE html>",
         '<html lang="en">',
@@ -1143,54 +1974,179 @@ def _build_html(s):
         "<body>",
         '<div class="frame">',
         '<div class="sheet">',
-        '<div class="hero-band">',
-        '<div class="top-meta">',
-        f'<div class="eyebrow">{emit(s["eyebrow"], upper=True)}</div>',
-        '<div class="top-badges">',
     ]
-    for chip in s["chips"]:
-        parts.append(f'<div class="mini-chip">{emit(chip, upper=True)}</div>')
-    parts.append("</div></div>")
-    if "diagram" in s:
-        parts.append(render_diagram(s["diagram"]))
+    if fmt == "blueprint":
+        parts.append('<div class="hero-band">')
+        parts.append(render_top_meta())
+        if "diagram" in s:
+            parts.append(render_diagram(s["diagram"]))
+        parts.extend(
+            [
+                '<div class="hero-copy">',
+                f'<div class="hero-title">{emit(s["title"])}</div>',
+                f'<div class="hero-sub">{emit(s["subtitle"])}</div>',
+            ]
+        )
+        if "credit" in s:
+            parts.append(f'<div class="hero-credit">{emit(s["credit"])}</div>')
+        parts.extend(
+            [
+                '<div class="hero-pills">',
+                f'<div class="pill-dark">{emit(s["pills"]["dark"])}</div>',
+                f'<div class="pill-light">{emit(s["pills"]["light"])}</div>',
+                "</div>",
+                "</div>",
+                "</div>",
+                '<div class="body-section">',
+            ]
+        )
+        anchor = s["anchor_card"]
+        parts.append(
+            '<div class="card dark"><div class="card-head"><div class="card-head-left">'
+            f'<span class="step-pill">{emit(anchor["pill"], upper=True)}</span>'
+            f'<span class="card-label">{emit(anchor["label"], upper=True)}</span>'
+            "</div>"
+            f'<span class="card-tag">{emit(anchor["tag"], upper=True)}</span>'
+            "</div>"
+            f'<div class="mission-text">{emit(anchor["text"])}</div>'
+        )
+        if "note" in anchor:
+            parts.append(f'<div class="mission-note">{emit(anchor["note"])}</div>')
+        parts.append("</div>")
+        for index, block in enumerate(s["sections"]):
+            parts.append(render_block(block, index))
+        parts.append("</div>")
+    elif fmt == "prompt_split":
+        parts.append(render_compact_header())
+        parts.append('<div class="body-section">')
+        parts.append(render_prompt_window(s["prompt"]))
+        parts.append('<div class="split-grid">')
+        parts.append(render_split_card(s["left_col"]))
+        parts.append(render_split_card(s["right_col"]))
+        parts.append("</div></div>")
+    elif fmt == "prompt_window":
+        parts.append(render_compact_header())
+        parts.append('<div class="body-section">')
+        parts.append(render_prompt_window(s["prompt"]))
+        strip_cls = f"run-strip run-strip-{len(s['steps'])}" if len(s["steps"]) in (2, 4) else "run-strip"
+        parts.append(f'<div class="{strip_cls}">')
+        for idx, step in enumerate(s["steps"], 1):
+            parts.append(
+                '<div class="run-box">'
+                f'<div class="run-num">{emit(f"0{idx} · RUN CHECK", upper=True)}</div>'
+                f'<div class="run-title">{emit(step["title"])}</div>'
+                f'<div class="run-body">{emit(step["text"])}</div>'
+                "</div>"
+            )
+        parts.append("</div></div>")
+    elif fmt == "concept_hero":
+        parts.append('<div class="hero-banner-body">')
+        parts.append(render_top_meta())
+        parts.append(f'<div class="banner-title">{emit(s["title"])}</div>')
+        parts.append(f'<div class="banner-sub">{emit(s["subtitle"])}</div>')
+        if "diagram" in s:
+            parts.append(render_diagram(s["diagram"]))
+        parts.append('<div class="banner-pills">')
+        for idx, pill in enumerate(s["pills"]):
+            cls = "pill-dark" if idx == 0 else "pill-light"
+            parts.append(f'<div class="{cls}">{emit(pill)}</div>')
+        parts.append("</div>")
+        if "callout" in s:
+            parts.append(
+                '<div class="banner-callout">'
+                f'<span class="step-pill" style="background:#FFFFFF;color:#111111">{emit(s["callout"]["pill"], upper=True)}</span>'
+                f'<div class="banner-callout-text">{emit(s["callout"]["text"])}</div>'
+                "</div>"
+            )
+        parts.append("</div>")
+    elif fmt == "checklist_table":
+        parts.append(render_compact_header())
+        parts.append('<div class="body-section">')
+        if "rows" in s:
+            parts.append('<div class="rule-table">')
+            for row in s["rows"]:
+                parts.append(
+                    '<div class="rule-row">'
+                    f'<div class="rule-left">{emit(row["left"])}</div>'
+                    '<div class="rule-arrow">-&gt;</div>'
+                    f'<div class="rule-right">{emit(row["right"])}</div>'
+                    "</div>"
+                )
+            parts.append("</div>")
+        else:
+            parts.append('<div class="split-grid">')
+            parts.append(render_split_card(s["left_col"]))
+            parts.append(render_split_card(s["right_col"]))
+            parts.append("</div>")
+        parts.append("</div>")
+    elif fmt == "schedule_grid":
+        parts.append(render_compact_header())
+        parts.append('<div class="body-section">')
+        col_count = len(s["columns"])
+        parts.append(f'<div class="sched-grid" style="grid-template-columns: repeat({col_count}, 1fr);">')
+        for col in s["columns"]:
+            parts.append(
+                '<div class="sched-col">'
+                f'<div class="sched-day">{emit(col["day"], upper=True)}</div>'
+            )
+            for item in col["items"]:
+                parts.append(f'<div class="sched-item">{emit(item)}</div>')
+            parts.append("</div>")
+        parts.append("</div>")
+        if "summary" in s:
+            parts.append(f'<div class="sched-summary">{emit(s["summary"])}</div>')
+        parts.append("</div>")
+    elif fmt == "reference_index":
+        parts.append(render_compact_header())
+        parts.append('<div class="body-section">')
+        col_count = len(s["columns"])
+        parts.append(f'<div class="index-grid" style="grid-template-columns: repeat({col_count}, 1fr);">')
+        for col_idx, col in enumerate(s["columns"]):
+            parts.append('<div class="index-col">')
+            if col_idx == 0 and "anchor" in s:
+                anc = s["anchor"]
+                parts.append(
+                    '<div class="index-anchor">'
+                    f'<span class="step-pill" style="background:#FFFFFF;color:#111111">{emit(anc["pill"], upper=True)}</span>'
+                    f'<div class="index-anchor-title">{emit(anc["title"])}</div>'
+                    f'<div class="index-anchor-body">{emit(anc["text"])}</div>'
+                    "</div>"
+                )
+            for grp in col:
+                parts.append(
+                    '<div class="index-group">'
+                    f'<div class="index-group-title">{emit(grp["title"], upper=True)}</div>'
+                )
+                for entry in grp["entries"]:
+                    parts.append(
+                        '<div class="index-entry">'
+                        f'<div class="index-cmd">{emit(entry["cmd"])}</div>'
+                        f'<div class="index-desc">{emit(entry["desc"])}</div>'
+                        "</div>"
+                    )
+                parts.append("</div>")
+            parts.append("</div>")
+        parts.append("</div></div>")
+    elif fmt == "cover_slide":
+        parts.append('<div class="cover-body">')
+        parts.append(render_top_meta())
+        parts.append('<div class="cover-main">')
+        parts.append(f'<div class="cover-title">{emit(s["title"])}</div>')
+        parts.append(f'<div class="cover-sub">{emit(s["subtitle"])}</div>')
+        if "pills" in s:
+            parts.append('<div class="banner-pills" style="margin-top:24px;">')
+            for idx, pill in enumerate(s["pills"]):
+                cls = "pill-dark" if idx == 0 else "pill-light"
+                parts.append(f'<div class="{cls}">{emit(pill)}</div>')
+            parts.append("</div>")
+        parts.append("</div>")
+        parts.append('<div class="cover-index">')
+        for item in s["index_items"]:
+            parts.append(f'<div class="cover-index-item">{emit(item)}</div>')
+        parts.append("</div></div>")
+
     parts.extend(
         [
-            '<div class="hero-copy">',
-            f'<div class="hero-title">{emit(s["title"])}</div>',
-            f'<div class="hero-sub">{emit(s["subtitle"])}</div>',
-        ]
-    )
-    if "credit" in s:
-        parts.append(f'<div class="hero-credit">{emit(s["credit"])}</div>')
-    parts.extend(
-        [
-            '<div class="hero-pills">',
-            f'<div class="pill-dark">{emit(s["pills"]["dark"])}</div>',
-            f'<div class="pill-light">{emit(s["pills"]["light"])}</div>',
-            "</div>",
-            "</div>",
-            "</div>",
-            '<div class="body-section">',
-        ]
-    )
-    anchor = s["anchor_card"]
-    parts.append(
-        '<div class="card dark"><div class="card-head"><div class="card-head-left">'
-        f'<span class="step-pill">{emit(anchor["pill"], upper=True)}</span>'
-        f'<span class="card-label">{emit(anchor["label"], upper=True)}</span>'
-        "</div>"
-        f'<span class="card-tag">{emit(anchor["tag"], upper=True)}</span>'
-        "</div>"
-        f'<div class="mission-text">{emit(anchor["text"])}</div>'
-    )
-    if "note" in anchor:
-        parts.append(f'<div class="mission-note">{emit(anchor["note"])}</div>')
-    parts.append("</div>")
-    for index, block in enumerate(s["sections"]):
-        parts.append(render_block(block, index))
-    parts.extend(
-        [
-            "</div>",
             '<div class="sheet-footer">',
             f'<span class="footer-left">{emit(s["source_footer"]) if s["source_footer"] else ""}</span>',
             f'<span class="footer-right">{emit(s["sheet_type"].upper() + " · @ALI_HOMSI")}</span>',
@@ -3181,6 +4137,140 @@ def selfcheck():
             bool(SOURCE_LINT_RE.search(meta["image_text"] + "\n" + meta["source_line"])),
         )
         check("dims ints", isinstance(meta["width"], int) and isinstance(meta["height"], int))
+
+        compact_samples = [
+            {
+                "format": "prompt_split",
+                "eyebrow": "Prompt Card · Coding Agents",
+                "chips": ["GPT-6.3", "Read Only"],
+                "title": "Clean Your AGENTS.md",
+                "subtitle": "1 paste · cut bloat · measurable done",
+                "action_pill": "Copy Prompt",
+                "prompt": {
+                    "pill": "Copy Prompt",
+                    "label": "Paste Into Agent",
+                    "tag": "Safe Diff",
+                    "lead": "Audit AGENTS.md without editing live files.",
+                    "steps": ["Flag stale rules.", "Add pass/fail checks."],
+                    "note": "Keep original untouched until tested.",
+                },
+                "left_col": {
+                    "pill": "Cut",
+                    "label": "Trim Out",
+                    "tag": "Noise",
+                    "tone": "rose",
+                    "mark": "×",
+                    "items": [
+                        {"title": "Babysitting", "text": "Old step-by-step reminders."},
+                        {"title": "Slogans", "text": "Vague quality advice."},
+                    ],
+                },
+                "right_col": {
+                    "pill": "Keep",
+                    "label": "High Signal",
+                    "tag": "Checks",
+                    "tone": "green",
+                    "mark": "✓",
+                    "items": [
+                        {"title": "Commands", "text": "Exact build and test runs."},
+                        {"title": "Done Gate", "text": "Pass/fail completion check."},
+                    ],
+                },
+                "sheet_type": "Prompt Split Card",
+            },
+            {
+                "format": "prompt_window",
+                "eyebrow": "Prompt Window · Workflow",
+                "chips": ["1 Paste"],
+                "title": "Daily Swipe Miner",
+                "subtitle": "Extract recurring questions from replies",
+                "prompt": {
+                    "pill": "Copy Prompt",
+                    "label": "Run On Replies",
+                    "tag": "General",
+                    "text": "Group all reply questions by topic and frequency.",
+                },
+                "steps": [
+                    {"title": "Export Replies", "text": "Grab 20 recent threads."},
+                    {"title": "Rank Themes", "text": "Sort by repeat count."},
+                    {"title": "Draft 1 Post", "text": "Answer the top question."},
+                ],
+                "sheet_type": "Prompt Window",
+            },
+            {
+                "format": "concept_hero",
+                "eyebrow": "Concept Card · X Growth",
+                "chips": ["Zero Fluff"],
+                "title": "Mine Replies For Ideas",
+                "subtitle": "Group repeated niche questions into posts that people already asked for",
+                "pills": ["Step-by-step in post", "No guesswork"],
+                "callout": {"pill": "Rule", "text": "If 3 people ask it in replies, turn it into a post."},
+                "sheet_type": "Concept Card",
+            },
+            {
+                "format": "checklist_table",
+                "eyebrow": "Checklist · Copy Editing",
+                "chips": ["Quick Gate"],
+                "title": "CTA Trigger Table",
+                "subtitle": "Tell readers the exact action you want",
+                "rows": [
+                    {"left": "Want replies", "right": "Ask a concrete question at the end."},
+                    {"left": "Want bookmarks", "right": "Ship a copyable prompt or table."},
+                    {"left": "Want profile clicks", "right": "Point to one clear pinned resource."},
+                ],
+                "sheet_type": "Checklist Table",
+            },
+            {
+                "format": "schedule_grid",
+                "eyebrow": "Schedule · Weekly Loop",
+                "chips": ["5 Days"],
+                "title": "Weekly Post Rhythm",
+                "subtitle": "Plan once, ship cleanly all week",
+                "columns": [
+                    {"day": "Mon", "items": ["Research niche waves", "Draft 2 ideas"]},
+                    {"day": "Wed", "items": ["Ship 1 prompt card", "Audit replies"]},
+                    {"day": "Fri", "items": ["Review top bookmarks", "Prune weak hooks"]},
+                ],
+                "summary": "TOTAL: 3 FOCUSED SESSIONS · ZERO DAILY SCRAMBLE",
+                "sheet_type": "Schedule Grid",
+            },
+            {
+                "format": "reference_index",
+                "eyebrow": "Reference Index · Commands",
+                "chips": ["2 Columns"],
+                "title": "Agent Command Map",
+                "subtitle": "Core commands grouped by task",
+                "anchor": {
+                    "pill": "Index",
+                    "title": "Quick Map",
+                    "text": "Keep the commands you run every day in one view.",
+                },
+                "columns": [
+                    [{"title": "Inspect", "entries": [{"cmd": "/status", "desc": "Check active session"}]}],
+                    [{"title": "Verify", "entries": [{"cmd": "/diff", "desc": "Review file changes"}]}],
+                ],
+                "sheet_type": "Reference Index",
+            },
+            {
+                "format": "cover_slide",
+                "eyebrow": "Field Notes · Multi-Slide Pack",
+                "chips": ["5 Slides"],
+                "title": "Prompt Pack Vol 1",
+                "subtitle": "Tested coding-agent prompts for daily repo work",
+                "pills": ["Swipe to copy", "General templates"],
+                "index_items": ["01 · AGENTS.md audit", "02 · Safe diff checklist"],
+                "sheet_type": "Cover Slide",
+            },
+        ]
+        for sample in compact_samples:
+            html_s, text_s = build_html(sample)
+            _validate_clean_markup(html_s)
+            check(f"format {sample['format']} builds cleanly", bool(text_s.strip()))
+        try:
+            validate_spec({"format": "unknown_format_xyz"})
+            check("unknown format rejected", False)
+        except SpecError:
+            check("unknown format rejected", True)
     finally:
         import shutil
 
