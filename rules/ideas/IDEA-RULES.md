@@ -1,0 +1,65 @@
+# Idea-Card Rules (v2, Dec 15, 2026)
+
+This file sits next to `../writer/ideation-playbook.md` and specifies the exact gate checks enforced by `rules/ideas/lint-ideas.py` before any idea card is pushed to the dashboard Ideas queue (`grok.ideas.v1`).
+
+Zero em dashes or en dashes. Never write `"I'd <verb>"`, `"i would"`, or `"if I were you"`. Bots never write on X.
+
+## 1. Hard Content & Anti-Slop Bans (Always Enforced)
+
+1. **Zero em/en dashes (`—`, `–`) and `--`:** Fail any draft or `why` line containing them.
+2. **Banned frames & slop (`../reply-bot/lint-drafts.py`):** No `"I'd <verb>"`, `"i would"`, `"if I were you"`, or slop banlist phrases.
+3. **No hashtags & no private goals:** Never expose private follower/revenue targets (`20k followers`, `$3k/mo`, `$10k/mo`, `$100K MRR`, Pura revenue/installs).
+4. **No vague benefit claims (`../writer/vague-claims.py`):** Never write "saves hours", "half the morning", "way faster", "in minutes", "10x your", "doubles", "massively", "tons of" without a real sourced number in the same sentence.
+5. **Real backed numbers only:** Numbers `> 10` (or small numbers attached to time/result units) must be backed by `facts`, `sources`, or a verified source post ID.
+6. **No `http(s)://` URLs in public post text:** Links stay in `sources`, `why`, sheet footer, or self-reply suggestion only.
+7. **Stanley 12 AI tells & stock openers (`../writer/copybible.py` `text_tells` + `batch_fails`):** Fail any of the 12 tells (`not X, it's Y`, adjective triads, 4+ same-length sentences, `here's the thing`, `that's the game`, favorite AI words, stacked filler, choppy fragments, 3+ questions in a row, tacked-on summary lesson, uncheckable big claims) and stock openers (`Most X...`, `Nobody remembers...`). No two cards in one batch may open with the same first 3 words.
+8. **Anti-engagement-solicitation check (Tobia / X Creator Rewards rule):** Fail spammy payout-throttling CTAs such as `"bookmark this"`, `"repost to save"`, `"retweet if"`, `"like if you agree"`, `"drop a comment below"`, `"comment X below"`, or `"follow for more"`. Use clean natural closers, real experience questions, or `"none"`. (A concrete usage cue on an attached drop-in sheet, such as `"save the image and tag your Grok @Bot"`, is allowed.)
+9. **Anti-gaming format lock (`../writer/anti-gaming.py`):** A card's format is locked from the idea or source (`text`, `thread`, `video`, `graphic`, `article`). Never downgrade a `graphic` card to `text` just to skip making the image. Promise-delivery check still holds (if the hook promises N steps or a prompt, the body or sheet must deliver them).
+
+## 2. Visual-First & Consistent Sheet Rules
+
+- X rewards image posts. Use `format: "graphic"` (or attach an image) whenever a visual genuinely adds value (copyable prompt sheet, workflow blueprint, decision matrix, or verified receipt).
+- Custom sheets MUST follow `../images/sheet-design-spec.md` (rendered via `state/sheet_renderer.py`, consistent `#F4F3EF` warm-paper sheet, `#121212` dark anchor card, clean white step cards, dashed scorecard card, source credit footer, and dark `@Ali_Homsi` handle pill).
+- Image-first push: an image-needed card is held until the file exists, `../images/lint-images.py` exits 0, and `image_text` has no unbacked numbers or banned phrases. Post text and image must not repeat each other.
+
+## 3. Blind Judge Gate (Redraft, Never Drop)
+
+Every ready idea card MUST include a `blind_judge` object produced by a fresh, read-only Blind Judge pass on the raw draft text (with rationales stripped):
+
+```json
+"blind_judge": {
+  "score": 18,
+  "weakest_line": "exact quoted line from draft",
+  "rounds": 1
+}
+```
+
+- **Passing bar:** `blind_judge.score >= 17` (out of 20) and non-empty `weakest_line`.
+- **If `< 17`:** `lint-ideas.py` fails the card. Do NOT drop a good idea on a Blind Judge fail; redraft it using the `weakest_line` critique and re-judge (up to 3 rounds).
+
+## 4. Streamlined Honest Card Fields (No Stub Theater)
+
+Replace bloated compliance-stub nesting on idea cards with concise, high-signal fields that actually improve writing quality:
+
+- `text`: ready-to-post draft (1 to 2000 chars; threads separated by `---`)
+- `format`: `text` | `thread` | `video` | `graphic` | `article`
+- `why`: `<= 300` chars starting with `Repurpose of @handle <id>`, `Experiment from @handle <id>`, `Quote of @handle <id>`, `Repackage of @handle <id>`, `Wave from @handle <id>`, or `No source post`
+- `topic_source`: named source (local bundle ID, Trend Catcher wave, follower pain thread, or URL)
+- `point`: the one concrete thing the reader walks away with
+- `audience`: exact reader (e.g., `<5k` builder using Grok Bot)
+- `forward_test`: exact friend-kind a reader would DM this to (mandatory)
+- `hook`: Ryan hook `#` (1 to 50, never #31) for original posts
+- `angles_tested`: list of 3 to 5 distinct short angles considered (at least 2 unusual)
+- `hooks_tested`: list of 5 to 10 candidate first lines tested (10 for pillar/article)
+- `cta`: clean closer or `"none"`
+- `blind_judge`: `{score >= 17, weakest_line, rounds}`
+- `wave_caught`: boolean (optional, `true` when sourced from Trend Catcher; include `source_age_h`)
+- `image_path` / `image_text` / `alt` / `source_line`: required when `format == "graphic"` or image attached
+- `facts` / `sources`: required whenever digits or quotes appear
+
+(Legacy `copy_bible` blocks remain accepted if present, so older drafts or `lint-posts.py` callers do not break, while v2 idea cards no longer require fake 5-version text stubs inside `lint-ideas.py`.)
+
+## 5. Standing Auto-Push Approval (Option B, Ali Dec 15, 2026 Damascus)
+
+- Scheduled daily morning runs (**08:30 Damascus**, 5 ready cards) and manual `"post ideas"` / `"more ideas"` requests automatically push every passing card (`lint-ideas.py` + `lint-drafts.py` + `lint-images.py` + Blind Judge `>= 17/20`) directly to the dashboard **Ideas** queue (`grok.ideas.v1`) via `cosctl.py push <D#>` (or batch push helper) without asking for a second confirmation.
+- Respect any explicit `"hold"` or `"preview only"` instruction from Ali. Never post, reply, like, follow, or edit lists on X.

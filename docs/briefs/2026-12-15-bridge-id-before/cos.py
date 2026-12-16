@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""VPS Chief of Staff on Gemini 4 Neon (Antigravity, through x-creation's scripts/antigravity.py harness).
+
+  python3 cos.py serve            tailnet-only web chat on 100.64.0.3:3095 (what ensure.sh keeps running)
+  python3 cos.py ask "message"    one turn from the shell (same memory and history as the web chat)
+  python3 cos.py chat             interactive shell chat
+Reads ~/grokbot-mirror live and read-only. X reads only through cosctl.py x (burners via xread.py, one shared
+budget). No X writes exist here.
+"""
+import contextlib, fcntl, html, json, os, re, subprocess, sys, tempfile, time, uuid
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HOME = Path.home()
+DIR = Path(__file__).resolve().parent
+MIRROR = HOME / "grokbot-mirror"
+REPO = HOME / "Repos/x-creation"
+sys.path.insert(0, str(REPO / "scripts"))
+import antigravity  # noqa: E402  read-only import of x-creation's Antigravity runner
+
+MODEL = os.environ.get("COS_MODEL", "antigravity/gemini-4-neon")
+HOST, PORT = "100.64.0.3", int(os.environ.get("COS_PORT", "3095"))
+HIST, MEM, TASKS, DRAFTS, LOG = (DIR / "state/history.jsonl", DIR / "state/memory.md", DIR / "state/tasks.json",
+                                 DIR / "state/drafts.json", DIR / "logs/turns.log")
+CONTEXT_FILES = ["MAP.md", "OPERATOR.md", "README.md", "bots/roster.json", "bots/chief-of-staff/profile.json",
+                 "routines-known/chief-of-staff.md", "x-growth/brand-brief.md", "x-growth/content-pillars.md",
+                 "x-growth/voice-doc.md", "x-growth/post-queue.md", "x-growth/strategy-notes.md"]
+PER_FILE, MAX_ROUNDS, MAX_X_READS, HIST_TURNS = 16000, 4, 3, 24
+SECRETISH = re.compile(r"(api[_-]?key|secret|token|password|cookie|auth_token|ct0)\s*[:=]", re.I)
+ACTION = re.compile(r"^\s*@@(\w+)\s*(.*)$")
+DAMASCUS = timezone(timedelta(hours=3))
+
+def now_s():
+    return datetime.now(DAMASCUS).strftime("%a %b %-d %Y, %H:%M Damascus")
+
+def jload(p, d):
+    try:
+        return json.loads(p.read_text())
+    except Exception:
+        return d
+
+def jsave(p, v):
+    # cos84 (Dec 7, 2026): unique temp name + atomic replace, so parallel threads never share a temp path
+    p.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=p.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(v, indent=1, ensure_ascii=False))
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, p)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+# --- cos84: parallel Redraft threads share state/, so every read-modify-write goes through these locks ---------
+RDIR = DIR / "state" / "redraft"          # claims/ locks/ results/ jobs/ (the dashboard Redraft pump writes claims)
+DRAFTS_LOCK = DIR / "state" / ".drafts.lock"
+
+@contextlib.contextmanager
+def flock(path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+def add_draft(item):
+    """Append one draft under the drafts lock and give it the next free D<n> id (never reused, never shared)."""
+    with flock(DRAFTS_LOCK):
+        ds = jload(DRAFTS, [])
+        nums = [int(m.group(1)) for x in ds if (m := re.fullmatch(r"D(\d+)", str(x.get("id", ""))))]
+        item = dict(item)
+        item["id"] = f"D{(max(nums) if nums else 0) + 1}"
+        item.setdefault("saved", now_s()); item.setdefault("pushed", False)
+        ds.append(item); jsave(DRAFTS, ds)
+        return item["id"]
+
+def update_draft(did, fields):
+    """Replace fields of one unpushed draft under the drafts lock. (ok, message)."""
+    with flock(DRAFTS_LOCK):
+        ds = jload(DRAFTS, [])
+        d = next((x for x in ds if str(x.get("id", "")).lower() == did.lower()), None)
+        if d is None:
+            return False, f"No draft {did}."
+        if d.get("pushed"):
+            return False, f"{d['id']} is already pushed; make a new draft instead."
+        for k, v in fields.items():
+            if k not in ("id", "pushed", "saved"):
+                d[k] = v
+        jsave(DRAFTS, ds)
+        return True, d["id"]
+
+def _mark_pushed(did, media=None):
+    with flock(DRAFTS_LOCK):
+        ds = jload(DRAFTS, [])
+        for x in ds:
+            if str(x.get("id", "")).lower() == did.lower():
+                x["pushed"] = True
+                if media:
+                    x["media"] = media
+        jsave(DRAFTS, ds)
+
+def idea_claim(idea_id):
+    return jload(RDIR / "claims" / f"idea-{int(idea_id)}.json", None)
+
+def claim_problem(idea_id, token):
+    """None when this draft may replace the card, else the refusal line. Newest dashboard Redraft wins; a card
+    is replaced once per claim. A draft with no claim file in play (manual push) is always allowed."""
+    c = idea_claim(idea_id)
+    if not c:
+        return None
+    state, owner = c.get("state"), c.get("token")
+    if token:
+        if token != owner:
+            return (f"Refused: card #{idea_id} was claimed by a newer Redraft ({owner}); this draft ({token}) is "
+                    "superseded. Stop, do not push, and report it.")
+        if state != "open":
+            return (f"Refused: card #{idea_id} is already {state} for {owner}. Do not push twice; report it.")
+        return None
+    return None
+
+def _claim_close(idea_id, token, did):
+    path = RDIR / "claims" / f"idea-{int(idea_id)}.json"
+    c = jload(path, None)
+    if not c or c.get("state") != "open":
+        return
+    c["state"] = "replaced" if token == c.get("token") else "replaced_manually"
+    c["by_draft"] = did; c["closed_at"] = now_s()
+    jsave(path, c)
+
+def safe_mirror(rel):
+    p = (MIRROR / rel.strip().lstrip("/")).resolve()
+    base = MIRROR.resolve()
+    if base not in p.parents and p != base:
+        # x-creation/ in the mirror is relative symlinks into x-growth/; allow those resolved targets only
+        if (base / "x-growth").resolve() not in p.parents:
+            return None
+    return p
+
+def read_text(p, limit):
+    try:
+        t = p.read_text(errors="replace")
+    except Exception as e:
+        return f"(unreadable: {type(e).__name__})"
+    if SECRETISH.search(t):
+        t = SECRETISH.sub(lambda m: m.group(1) + "=[redacted]", t)
+    return t[:limit] + ("\n...(truncated)" if len(t) > limit else "")
+
+def build_system():
+    parts = [(DIR / "SYSTEM.md").read_text(), f"\n## Now\n{now_s()}"]
+    parts.append("\n## Durable memory (state/memory.md)\n" + (MEM.read_text() if MEM.exists() else "(empty)"))
+    parts.append("\n## Open tasks\n" + json.dumps([t for t in jload(TASKS, []) if not t.get("done")], ensure_ascii=False))
+    parts.append("\n## Saved drafts (not pushed unless marked)\n" + json.dumps(jload(DRAFTS, [])[-15:], ensure_ascii=False))
+    for rel in CONTEXT_FILES:
+        p = MIRROR / rel
+        if p.exists():
+            parts.append(f"\n## Mirror file: {rel}\n" + read_text(p, PER_FILE))
+    return "\n".join(parts)
+
+def run_action(name, arg, budget):
+    arg = arg.strip()
+    if name == "mirror_ls":
+        p = safe_mirror(arg or ".")
+        if not p or not p.is_dir():
+            return "no such dir in the mirror"
+        return "\n".join(sorted((c.name + ("/" if c.is_dir() else "")) for c in p.iterdir())[:200])
+    if name == "mirror_read":
+        p = safe_mirror(arg)
+        if not p or not p.is_file():
+            return "no such file in the mirror"
+        return read_text(p, 30000)
+    if name in ("x_search", "x_profile", "x_posts", "x_tweet", "burner_status"):
+        kind = {"x_search": "search", "x_profile": "profile", "x_posts": "posts", "x_tweet": "tweet",
+                "burner_status": "status"}[name]
+        # Route every X read through cosctl.py, the single read path: it enforces the rolling 12-per-10-minute
+        # cap, the 15s gap, and the reserve precheck. Calling xread.py directly here would have bypassed all
+        # three and quietly reset the budget for anyone using this older shell entry.
+        if kind != "status":
+            if budget["x"] >= MAX_X_READS:
+                return "refused: 3 X reads per turn already used"
+            budget["x"] += 1
+        try:
+            # 600 clears the real worst case: precheck (up to 60s) + gap sleep (up to 120s) + xread.py (300s).
+            out = subprocess.run([sys.executable, str(DIR / "cosctl.py"), "x", kind, arg], capture_output=True,
+                                 text=True, timeout=600, cwd=str(DIR))
+            return (out.stdout.strip() or "(no output)")[:12000]
+        except subprocess.TimeoutExpired:
+            return ("burner read timed out after 600s. The read slot is already spent and xread.py may still "
+                    "be finishing in the background; check `cosctl.py x status` before trying again.")
+    if name == "remember":
+        with MEM.open("a") as f:
+            f.write(f"- {datetime.now(DAMASCUS):%Y-%m-%d}: {arg}\n")
+        return "saved to memory"
+    if name == "task":
+        ts = jload(TASKS, []); tid = f"T{len(ts) + 1}"
+        ts.append({"id": tid, "text": arg, "added": now_s(), "done": False}); jsave(TASKS, ts)
+        return f"task {tid} added"
+    if name == "done":
+        ts = jload(TASKS, [])
+        for t in ts:
+            if t["id"].lower() == arg.lower():
+                t["done"] = True
+        jsave(TASKS, ts); return f"{arg} marked done"
+    if name == "draft":
+        fmt, _, text = arg.partition("|")
+        did = add_draft({"format": fmt.strip()[:30], "text": text.strip()[:2000]})
+        return f"draft {did} saved (Ali can /push {did})"
+    return f"unknown action {name}"
+
+def _push_draft_locked(did):
+    """Only Ali's own /push command reaches here. Sends one idea to the dashboard queue through x-creation's own
+    drop path (grok_drop.py --forced -> grok_import.py). Nothing is posted to X."""
+    ds = jload(DRAFTS, [])
+    d = next((x for x in ds if x["id"].lower() == did.lower()), None)
+    if not d:
+        return f"No draft {did}."
+    if d.get("pushed"):
+        return f"{d['id']} was already pushed to the dashboard."
+    # COS-83 (Dec 7, 2026): post gate. rules/writer/lint-posts.py --gate-dir state/gate writes <id>.ok = sha256(text).
+    import hashlib
+    ok = DIR / "state" / "gate" / f"{d['id']}.ok"
+    want = hashlib.sha256(d["text"].encode()).hexdigest()
+    if not ok.exists() or ok.read_text().strip() != want:
+        return (f"Refused: {d['id']} has no passing post gate for its current text. Run "
+                f"rules/writer/lint-posts.py <draft.json> --gate-dir state/gate first (WRITER-RULES.md section G).")
+
+    # cos84: a dashboard Redraft claim (state/redraft/claims/idea-<n>.json) lets only the newest Redraft replace a card
+    if d.get("replaces_idea_id") is not None:
+        why = claim_problem(int(d["replaces_idea_id"]), d.get("redraft_token"))
+        if why:
+            return why
+
+    # COS-83 images (Dec 7, 2026): image-needed drafts must pass rules/images/lint-images.py before push.
+    import re as _re
+    _fmt = str(d.get("format") or "")
+    _needed = bool(_re.search(r"image|graphic|carousel|chart|visual|how-cooked", _fmt, _re.I) or d.get("image_path") or d.get("media"))
+    media_names = []
+    if _needed:
+        tmp = DIR / "state" / "gate" / f"{d['id']}.image.json"
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps({"items": [d]}))
+        r = subprocess.run([sys.executable, str(DIR / "rules" / "images" / "lint-images.py"), str(tmp)],
+                           capture_output=True, text=True, timeout=60)
+        if r.returncode != 0:
+            out = (r.stdout or r.stderr or "").strip()[:400]
+            return (f"Refused: {d['id']} failed the image gate. Fix the image or hold the card (IMAGE-RULES.md). {out}")
+        ip = d.get("image_path")
+        if ip and Path(str(ip)).expanduser().is_file():
+            em = dict(os.environ, SSH_ORIGINAL_COMMAND="media")
+            mr = subprocess.run([sys.executable, str(REPO / "scripts/grok_drop.py"), "--forced"],
+                                input=Path(str(ip)).expanduser().read_bytes(),
+                                capture_output=True, timeout=120, env=em, cwd=str(REPO))
+            if mr.returncode != 0:
+                err = (mr.stdout or mr.stderr or b"").decode("utf-8", "replace").strip()[:300]
+                return f"Media upload failed (exit {mr.returncode}): {err}"
+            mname = mr.stdout.decode("utf-8", "replace").strip().splitlines()[-1].strip()
+            if not _re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpe?g|webp)", mname):
+                return f"Media upload returned unexpected name: {mname!r}"
+            d["media"] = mname
+            media_names.append(mname)
+        elif d.get("media") and _re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpe?g|webp)", str(d["media"])):
+            media_names.append(str(d["media"]))
+    item = {
+        "id": f"vpscos-{uuid.uuid4().hex[:12]}",
+        "text": d["text"],
+        "format": (d.get("dashboard_format") or d["format"] or "post")[:30],
+        "why": (d.get("why") or "VPS Chief of Staff draft, pushed by Ali")[:300],
+    }
+    if d.get("pillar"):
+        item["pillar"] = str(d["pillar"])[:40]
+    if media_names:
+        item["images"] = media_names
+    if d.get("replaces_idea_id") is not None:
+        item["replaces_idea_id"] = int(d["replaces_idea_id"])
+    env = {"schema": "grok.ideas.v1", "bot": "vps-cos", "batch_id": f"vpscos-{int(time.time())}", "items": [item]}
+    e = dict(os.environ, SSH_ORIGINAL_COMMAND="drop")
+    with flock(RDIR / "locks" / "push-global.lock"):  # one dashboard drop at a time (the importer writes one sqlite db)
+        out = subprocess.run([sys.executable, str(REPO / "scripts/grok_drop.py"), "--forced"], input=json.dumps(env),
+                             capture_output=True, text=True, timeout=120, env=e, cwd=str(REPO))
+    if out.returncode == 0:
+        _mark_pushed(d["id"], d.get("media"))
+        if d.get("replaces_idea_id") is not None:
+            _claim_close(int(d["replaces_idea_id"]), d.get("redraft_token"), d["id"])
+        return f"{d['id']} pushed to the dashboard (Ideas). {out.stdout.strip()[:300]}"
+    return f"Push failed (exit {out.returncode}): {(out.stdout or out.stderr).strip()[:300]}"
+
+def push_draft(did):
+    """cos84: one push at a time per draft and per card (file locks), so parallel Redraft threads never double-replace."""
+    ds = jload(DRAFTS, [])
+    d = next((x for x in ds if str(x.get("id", "")).lower() == str(did).lower()), None)
+    if not d:
+        return f"No draft {did}."
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(flock(RDIR / "locks" / f"draft-{d['id']}.lock"))
+        if d.get("replaces_idea_id") is not None:
+            stack.enter_context(flock(RDIR / "locks" / f"idea-{int(d['replaces_idea_id'])}.lock"))
+        return _push_draft_locked(d["id"])
+
+def history(n=HIST_TURNS):
+    if not HIST.exists():
+        return []
+    lines = HIST.read_text().splitlines()[-n * 2:]
+    return [json.loads(l) for l in lines if l.strip()]
+
+def turn(user_msg):
+    user_msg = user_msg.strip()
+    with open(DIR / "state/.turn.lock", "w") as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        if user_msg.lower().startswith("/push "):
+            reply = push_draft(user_msg.split(None, 1)[1].strip())
+            _append(user_msg, reply); return reply
+        convo = "\n\n".join(f"{'Ali' if h['role'] == 'user' else 'You'}: {h['text']}" for h in history())
+        prompt = (f"Conversation so far:\n{convo}\n\n" if convo else "") + f"Ali: {user_msg}\n\nYou:"
+        system, budget, tools_log, reply = build_system(), {"x": 0}, [], ""
+        t0 = time.time()
+        for rnd in range(MAX_ROUNDS):
+            text, served, tok = antigravity.call_text(MODEL, system, prompt, timeout=300)
+            acts = [ACTION.match(l) for l in text.splitlines()]
+            acts = [a for a in acts if a]
+            if not acts or rnd == MAX_ROUNDS - 1:
+                reply = "\n".join(l for l in text.splitlines() if not ACTION.match(l)).strip()
+                break
+            results = []
+            for a in acts[:8]:
+                r = run_action(a.group(1), a.group(2), budget)
+                tools_log.append(f"@@{a.group(1)} {a.group(2)[:80]}")
+                results.append(f"### @@{a.group(1)} {a.group(2)}\n{r}")
+            prompt += f"\n{text}\n\nAction results:\n" + "\n\n".join(results) + "\n\nNow answer Ali (no action lines unless you need more data).\n\nYou:"
+        _append(user_msg, reply)
+        with LOG.open("a") as f:
+            f.write(json.dumps({"at": now_s(), "secs": round(time.time() - t0, 1), "model": MODEL,
+                                "actions": tools_log, "x_reads": budget["x"]}) + "\n")
+        return reply
+
+def _append(u, r):
+    with HIST.open("a") as f:
+        f.write(json.dumps({"role": "user", "text": u, "at": now_s()}, ensure_ascii=False) + "\n")
+        f.write(json.dumps({"role": "cos", "text": r, "at": now_s()}, ensure_ascii=False) + "\n")
+
+PAGE = """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Chief of Staff (VPS, Neon)</title><style>body{font:15px system-ui;max-width:820px;margin:auto;padding:12px;background:#111;color:#eee}
+.m{white-space:pre-wrap;padding:10px;border-radius:8px;margin:8px 0}.u{background:#24324a}.c{background:#222}
+textarea{width:100%;height:90px;background:#1b1b1b;color:#eee;font:15px system-ui}button{padding:8px 16px}small{color:#888}</style>
+<h3>Chief of Staff <small>VPS · Gemini 4 Neon · drafts only, no X writes</small></h3><div id=log>%LOG%</div>
+<form id=f><textarea name=m placeholder="Talk to me. /push D3 sends a saved draft to the dashboard."></textarea><button>Send</button> <small id=s></small></form>
+<script>const f=document.getElementById('f');f.onsubmit=async e=>{e.preventDefault();const m=f.m.value.trim();if(!m)return;
+document.getElementById('s').textContent='thinking (can take a minute)...';f.querySelector('button').disabled=true;
+const r=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:m})});
+location.reload();};window.scrollTo(0,document.body.scrollHeight);</script>"""
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+    def _send(self, code, body, ctype):
+        b = body.encode(); self.send_response(code); self.send_header("content-type", ctype)
+        self.send_header("content-length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        if self.path == "/health":
+            return self._send(200, json.dumps({"ok": True, "model": MODEL}), "application/json")
+        log = "".join(f"<div class='m {'u' if h['role']=='user' else 'c'}'><small>{html.escape(h.get('at',''))}</small>\n"
+                      f"{html.escape(h['text'])}</div>" for h in history(40))
+        self._send(200, PAGE.replace("%LOG%", log), "text/html; charset=utf-8")
+    def do_POST(self):
+        if self.path != "/api/chat":
+            return self._send(404, "{}", "application/json")
+        n = min(int(self.headers.get("content-length", "0")), 20000)
+        try:
+            msg = json.loads(self.rfile.read(n) or b"{}").get("message", "")
+            reply = turn(msg) if msg.strip() else ""
+            self._send(200, json.dumps({"reply": reply}), "application/json")
+        except Exception as e:
+            self._send(500, json.dumps({"error": f"{type(e).__name__}: {str(e)[:200]}"}), "application/json")
+
+def main():
+    for d in ("state", "logs"):
+        (DIR / d).mkdir(exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "chat"
+    if cmd == "serve":
+        ThreadingHTTPServer((HOST, PORT), H).serve_forever()
+    elif cmd == "ask":
+        print(turn(" ".join(sys.argv[2:])))
+    elif cmd == "chat":
+        while True:
+            try:
+                m = input("\nAli> ")
+            except EOFError:
+                break
+            if m.strip():
+                print("\nCoS> " + turn(m))
+    else:
+        print(__doc__)
+
+if __name__ == "__main__":
+    main()

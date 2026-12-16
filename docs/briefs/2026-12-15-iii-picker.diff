@@ -1,0 +1,466 @@
+--- docs/briefs/2026-12-15-iii-picker-launcher-before.txt	2026-12-15 17:04:42.294101371 +0100
++++ tools/iii-chatgpt/iii-acp-launcher.sh	2026-12-15 17:11:03.564172640 +0100
+@@ -32,4 +32,4 @@
+   args+=(--model "${III_CHATGPT_DEFAULT_MODEL}")
+ fi
+ 
+-exec "${ACP_BIN}" "${args[@]}" "$@"
++exec "${HOME}/.nvm/versions/node/v22.23.2/bin/node" "$SCRIPT_DIR/iii-picker.mjs" "${args[@]}" "$@"
+diff --git a/tools/iii-chatgpt/iii-picker-state.mjs b/tools/iii-chatgpt/iii-picker-state.mjs
+new file mode 100644
+index 0000000..0b274e4
+--- /dev/null
++++ b/tools/iii-chatgpt/iii-picker-state.mjs
+@@ -0,0 +1,222 @@
++#!/usr/bin/env node
++// Pure, synchronous per-process session state for the iii ACP model picker.
++// Catalog + per-session model selections; no I/O, no timers, no promises.
++import { pathToFileURL } from "node:url";
++
++const PROVIDER = "openai-siwc";
++const SETUP_METHODS = new Set(["session/new", "session/load", "session/resume"]);
++const CLOSE_METHOD = "session/close";
++const SET_MODEL_METHOD = "session/set_model";
++const INVALID_PARAMS = -32602;
++const PLACEHOLDER_IDS = new Set(["default", "acp-default"]);
++
++const isObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
++const asId = (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : "");
++const requestKey = (id) => `${typeof id}:${String(id)}`;
++const isEditorId = (id) => typeof id === "string" || typeof id === "number";
++
++function listedModels(response) {
++  if (Array.isArray(response)) return response;
++  if (isObject(response)) {
++    for (const key of ["models", "data", "items"]) {
++      if (Array.isArray(response[key])) return response[key];
++    }
++  }
++  return [];
++}
++
++function catalogFrom(response) {
++  const out = [];
++  const seen = new Set();
++  for (const model of listedModels(response)) {
++    if (!isObject(model)) continue;
++    if (typeof model.provider !== "string" || model.provider.trim() !== PROVIDER) continue;
++    const id =
++      typeof model.id === "string" && model.id.trim() !== ""
++        ? model.id.trim()
++        : typeof model.slug === "string" && model.slug.trim() !== ""
++          ? model.slug.trim()
++          : "";
++    if (id === "" || PLACEHOLDER_IDS.has(id) || seen.has(id)) continue;
++    seen.add(id);
++    const name = typeof model.display_name === "string" && model.display_name.trim() !== "" ? model.display_name.trim() : id;
++    out.push({ modelId: id, name });
++  }
++  return out;
++}
++
++export function createPicker() {
++  let catalog = [];
++  let catalogIds = new Set();
++  const selections = new Map(); // sessionId -> explicit choice or setup default
++  const pending = new Map(); // editor request key -> { method, sessionId }
++
++  function request(frame) {
++    if (!isObject(frame) || typeof frame.method !== "string" || !isEditorId(frame.id)) return null;
++    const params = isObject(frame.params) ? frame.params : {};
++
++    if (SETUP_METHODS.has(frame.method) || frame.method === CLOSE_METHOD) {
++      pending.set(requestKey(frame.id), { method: frame.method, sessionId: asId(params.sessionId) });
++      return null;
++    }
++
++    if (frame.method !== SET_MODEL_METHOD) return null;
++    const sessionId = asId(params.sessionId);
++    const modelId = asId(params.modelId);
++    if (sessionId === "" || modelId === "" || !selections.has(sessionId) || !catalogIds.has(modelId)) {
++      return {
++        jsonrpc: "2.0",
++        id: frame.id,
++        error: { code: INVALID_PARAMS, message: "Unknown session or model" },
++      };
++    }
++    selections.set(sessionId, modelId);
++    return { jsonrpc: "2.0", id: frame.id, result: {} };
++  }
++
++  function response(frame) {
++    if (!isObject(frame) || !isEditorId(frame.id) || typeof frame.method === "string") return frame;
++    const key = requestKey(frame.id);
++    const tracked = pending.get(key);
++    if (!tracked) return frame;
++    pending.delete(key);
++    if (frame.error !== undefined) return frame;
++
++    if (tracked.method === CLOSE_METHOD) {
++      if (tracked.sessionId !== "") selections.delete(tracked.sessionId);
++      return frame;
++    }
++
++    const result = isObject(frame.result) ? frame.result : null;
++    if (!result) return frame;
++    const sessionId = asId(result.sessionId) || tracked.sessionId;
++    if (sessionId === "") return frame;
++    if (tracked.sessionId !== "" && tracked.sessionId !== sessionId && selections.has(tracked.sessionId)) {
++      selections.set(sessionId, selections.get(tracked.sessionId));
++      selections.delete(tracked.sessionId);
++    }
++
++    // Empty discovery keeps stock default behavior: no models block at all.
++    if (catalog.length === 0) return frame;
++    // Remember the advertised setup default so T3 can skip set_model for it.
++    if (!selections.has(sessionId)) selections.set(sessionId, catalog[0].modelId);
++    const chosen = selections.get(sessionId);
++    return {
++      ...frame,
++      result: {
++        ...result,
++        models: {
++          currentModelId: chosen !== undefined ? chosen : catalog[0].modelId,
++          availableModels: catalog.map((entry) => ({ modelId: entry.modelId, name: entry.name })),
++        },
++      },
++    };
++  }
++
++  function setCatalog(frameOrList) {
++    catalog = catalogFrom(frameOrList);
++    catalogIds = new Set(catalog.map((entry) => entry.modelId));
++    return catalog.length;
++  }
++
++  function modelFor(sessionId) {
++    const id = asId(sessionId);
++    return id === "" ? undefined : selections.get(id);
++  }
++
++  return { setCatalog, request, response, modelFor };
++}
++
++// Offline selfcheck: node iii-picker-state.mjs --selfcheck
++function selfcheck() {
++  const fail = (msg) => {
++    console.error(`SELFCHECK FAIL: ${msg}`);
++    process.exit(1);
++  };
++  const ok = (cond, msg) => {
++    if (!cond) fail(msg);
++  };
++  const catalog = {
++    models: [
++      { provider: "openai-siwc", id: "default", display_name: "Default" },
++      { provider: "openai-siwc", id: "a-slug", display_name: "A" },
++      { provider: "other", id: "nope" },
++      { provider: "openai-siwc", id: "b-slug" },
++      { provider: "openai-siwc", id: "acp-default", display_name: "ACP default" },
++      { provider: "openai-siwc", id: "a-slug", display_name: "dup" },
++    ],
++  };
++
++  // Array and {models} both accepted; filtering, dedupe, router order.
++  let p = createPicker();
++  ok(p.setCatalog(catalog) === 2, "catalog filter");
++  ok(p.setCatalog([{ provider: "openai-siwc", id: "default" }, { provider: "openai-siwc", id: "z" }]) === 1, "array catalog");
++  p = createPicker();
++  p.setCatalog(catalog);
++
++  // Mixed request IDs, reordered responses.
++  ok(p.request({ jsonrpc: "2.0", id: 1, method: "session/new", params: {} }) === null, "new passthrough");
++  ok(p.request({ jsonrpc: "2.0", id: "x", method: "session/new", params: {} }) === null, "string id passthrough");
++  const r2 = p.response({ jsonrpc: "2.0", id: "x", result: { sessionId: "s2" } });
++  const r1 = p.response({ jsonrpc: "2.0", id: 1, result: { sessionId: "s1" } });
++  ok(r2.result.models.currentModelId === "a-slug", "default is first slug");
++  ok(r1.result.models.availableModels.length === 2, "available models listed");
++  ok(r2.result.models.availableModels[0].modelId === "a-slug", "router order kept");
++  ok(p.modelFor("s1") === "a-slug", "setup default recorded");
++
++  // Valid choice, isolation, invalid choice keeps state.
++  const good = p.request({ jsonrpc: "2.0", id: 7, method: "session/set_model", params: { sessionId: "s1", modelId: "b-slug" } });
++  ok(good.result && good.id === 7, "valid set_model replies locally");
++  ok(p.modelFor("s1") === "b-slug" && p.modelFor("s2") === "a-slug", "sessions isolated");
++  const bad = p.request({ jsonrpc: "2.0", id: 8, method: "session/set_model", params: { sessionId: "s1", modelId: "nope" } });
++  ok(bad.error && bad.error.code === -32602, "invalid model rejected");
++  ok(p.modelFor("s1") === "b-slug", "rejected choice keeps selection");
++  const badSession = p.request({ jsonrpc: "2.0", id: 9, method: "session/set_model", params: { modelId: "a-slug" } });
++  ok(badSession.error && badSession.error.code === -32602, "missing session rejected");
++  const unknownSession = p.request({ jsonrpc: "2.0", id: 10, method: "session/set_model", params: { sessionId: "ghost", modelId: "a-slug" } });
++  ok(unknownSession.error && unknownSession.error.code === -32602, "unknown session rejected");
++
++  // Load keeps the saved selection; a new child sessionId adopts it.
++  p.request({ jsonrpc: "2.0", id: "L", method: "session/load", params: { sessionId: "s1" } });
++  const load = p.response({ jsonrpc: "2.0", id: "L", result: { sessionId: "s1" } });
++  ok(load.result.models.currentModelId === "b-slug", "existing selection preserved");
++
++  // Errors and non-tracked frames pass through untouched.
++  const err = { jsonrpc: "2.0", id: 1, error: { code: -1, message: "boom" } };
++  ok(p.response(err) === err, "error passthrough");
++  const note = { jsonrpc: "2.0", method: "session/update" };
++  ok(p.response(note) === note && p.request(note) === null, "notification passthrough");
++  const reverse = { jsonrpc: "2.0", id: 42, method: "fs/read_text_file", params: {} };
++  ok(p.response(reverse) === reverse, "reverse call passthrough");
++
++  // Optional sessionId on setup, then close clears only that session.
++  p.request({ jsonrpc: "2.0", id: 11, method: "session/resume", params: { sessionId: "s2" } });
++  ok(p.response({ jsonrpc: "2.0", id: 11, result: {} }).result.models.currentModelId === "a-slug", "params sessionId used");
++  p.request({ jsonrpc: "2.0", id: 12, method: "session/close", params: { sessionId: "s1" } });
++  p.response({ jsonrpc: "2.0", id: 12, result: {} });
++  ok(p.modelFor("s1") === undefined, "closed session cleared");
++  const closedSession = p.request({ jsonrpc: "2.0", id: 13, method: "session/set_model", params: { sessionId: "s1", modelId: "a-slug" } });
++  ok(closedSession.error && closedSession.error.code === -32602, "closed session rejected");
++
++  // Failed close keeps a known session and its selection.
++  p.request({ jsonrpc: "2.0", id: 14, method: "session/new", params: {} });
++  p.response({ jsonrpc: "2.0", id: 14, result: { sessionId: "s3" } });
++  ok(p.modelFor("s3") === "a-slug", "new session default recorded");
++  p.request({ jsonrpc: "2.0", id: 15, method: "session/set_model", params: { sessionId: "s3", modelId: "b-slug" } });
++  p.request({ jsonrpc: "2.0", id: 16, method: "session/close", params: { sessionId: "s3" } });
++  p.response({ jsonrpc: "2.0", id: 16, error: { code: -1, message: "no" } });
++  ok(p.modelFor("s3") === "b-slug", "failed close keeps selection");
++
++  // Empty discovery leaves stock behavior alone.
++  const empty = createPicker();
++  empty.setCatalog({ models: [] });
++  empty.request({ jsonrpc: "2.0", id: 1, method: "session/new", params: {} });
++  ok(empty.response({ jsonrpc: "2.0", id: 1, result: { sessionId: "s" } }).result.models === undefined, "empty catalog passthrough");
++  ok(empty.modelFor("s") === undefined, "empty catalog records nothing");
++
++  console.log("selfcheck ok");
++}
++
++if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
++  if (process.argv.includes("--selfcheck")) selfcheck();
++}
+diff --git a/tools/iii-chatgpt/iii-picker.mjs b/tools/iii-chatgpt/iii-picker.mjs
+new file mode 100644
+index 0000000..9f5bd9e
+--- /dev/null
++++ b/tools/iii-chatgpt/iii-picker.mjs
+@@ -0,0 +1,224 @@
++#!/usr/bin/env node
++// Per-session model picker between T3 Code and iii-acp.
++// Interposes ACP JSON-RPC frames so each session's chosen ChatGPT model reaches harness_acp::run.
++import { spawn } from "node:child_process";
++import { randomUUID } from "node:crypto";
++import { createRequire } from "node:module";
++import { homedir } from "node:os";
++import { join } from "node:path";
++import { createInterface } from "node:readline";
++import { createPicker } from "./iii-picker-state.mjs";
++
++const ENGINE_URL = "ws://127.0.0.1:49134";
++const PROVIDER = "openai-siwc";
++const BRAIN_FN = "harness_acp::run";
++const ACP_BIN = join(homedir(), ".local", "bin", "iii-acp");
++const SDK_PACKAGE = join(homedir(), ".local", "share", "iii-chatgpt", "package.json");
++const SETUP_METHODS = new Set(["session/new", "session/load", "session/resume"]);
++const BRAIN_TIMEOUT_MS = 600000;
++const BRAIN_TIMEOUT_MARGIN_MS = 15000;
++const REFRESH_TIMEOUT_MS = 4000;
++const LIST_TIMEOUT_MS = 2000;
++const DISCOVERY_DEADLINE_MS = 6000;
++const EOF_GRACE_MS = 5000;
++
++// ACP owns stdout: frames only. Everything else goes to stderr.
++console.log = (...args) => console.error(...args);
++console.info = (...args) => console.error(...args);
++console.debug = (...args) => console.error(...args);
++
++const argv = process.argv.slice(2);
++const brainFlag = argv.indexOf("--brain-fn");
++if (brainFlag === -1 || brainFlag + 1 >= argv.length) {
++  console.error("iii-picker: missing --brain-fn");
++  process.exit(2);
++}
++
++const { registerWorker } = createRequire(SDK_PACKAGE)("iii-sdk");
++const worker = registerWorker(ENGINE_URL, {
++  workerName: `iii-picker-${process.pid}`,
++  workerDescription: "Per-session ChatGPT model picker for iii-acp",
++  invocationTimeoutMs: BRAIN_TIMEOUT_MS + BRAIN_TIMEOUT_MARGIN_MS,
++});
++const picker = createPicker();
++const forwardFn = `iii_picker_${randomUUID().replace(/-/g, "")}::run`;
++
++function brainTimeout(payload) {
++  const requested = Number(payload && payload.timeout_ms);
++  const base = Number.isFinite(requested) && requested > 0 ? requested : BRAIN_TIMEOUT_MS;
++  return base + BRAIN_TIMEOUT_MARGIN_MS;
++}
++
++// Registered before the child is spawned so the first prompt already has a target.
++worker.registerFunction(
++  forwardFn,
++  async (input) => {
++    const payload = input && typeof input === "object" ? input : {};
++    const chosen = picker.modelFor(payload.session_id);
++    if (chosen === undefined) {
++      return worker.call({ function_id: BRAIN_FN, payload, timeoutMs: brainTimeout(payload) });
++    }
++    return worker.call({
++      function_id: BRAIN_FN,
++      payload: { ...payload, model: chosen },
++      timeoutMs: brainTimeout(payload),
++    });
++  },
++  { description: "Routes one ACP turn to harness_acp::run with the session's chosen model" },
++);
++
++let catalogReady = false;
++let catalogInFlight = null;
++
++function discoverCatalog() {
++  if (catalogReady) return Promise.resolve();
++  if (!catalogInFlight) {
++    catalogInFlight = (async () => {
++      try {
++        await worker.call({
++          function_id: `provider::${PROVIDER}::refresh_models`,
++          payload: {},
++          timeoutMs: REFRESH_TIMEOUT_MS,
++        });
++      } catch {
++        // Fall back to the models the router already holds.
++      }
++      try {
++        const listed = await worker.call({
++          function_id: "router::models::list",
++          payload: { provider: PROVIDER },
++          timeoutMs: LIST_TIMEOUT_MS,
++        });
++        picker.setCatalog(listed);
++        catalogReady = true;
++      } catch {
++        // No catalog: keep stock default model behavior.
++      }
++    })().finally(() => {
++      catalogInFlight = null;
++    });
++  }
++  return catalogInFlight;
++}
++
++function awaitCatalog() {
++  if (catalogReady) return Promise.resolve();
++  let timer;
++  return Promise.race([
++    discoverCatalog(),
++    new Promise((resolve) => {
++      timer = setTimeout(resolve, DISCOVERY_DEADLINE_MS);
++    }),
++  ]).finally(() => clearTimeout(timer));
++}
++
++const childArgs = argv.slice();
++childArgs[brainFlag + 1] = forwardFn;
++const child = spawn(ACP_BIN, childArgs, { stdio: ["pipe", "pipe", "pipe"] });
++
++let closing = false;
++let emitChain = Promise.resolve();
++const pendingSetup = new Set();
++
++const frameKey = (id) => `${typeof id}:${id}`;
++const isRequest = (frame) =>
++  Boolean(frame) && typeof frame === "object" && typeof frame.method === "string" && frame.id !== undefined;
++const isResponse = (frame) =>
++  Boolean(frame) && typeof frame === "object" && frame.id !== undefined && typeof frame.method !== "string";
++const writeFrame = (value) => {
++  process.stdout.write(`${typeof value === "string" ? value : JSON.stringify(value)}\n`);
++};
++const writeChild = (line) => {
++  if (closing || child.stdin.destroyed) return;
++  child.stdin.write(`${line}\n`);
++};
++
++async function finish(code) {
++  if (closing) return;
++  closing = true;
++  await emitChain.catch(() => {});
++  try {
++    await worker.shutdown();
++  } catch {
++    // Shutting down anyway.
++  }
++  await new Promise((resolve) => process.stdout.write("", resolve));
++  process.exit(code);
++}
++
++function handleChildLine(line) {
++  if (line.trim() === "") return Promise.resolve();
++  let frame;
++  try {
++    frame = JSON.parse(line);
++  } catch {
++    writeFrame(line);
++    return Promise.resolve();
++  }
++  const flushed = isResponse(frame) && pendingSetup.delete(frameKey(frame.id));
++  const ready = flushed && frame.error === undefined ? awaitCatalog() : Promise.resolve();
++  return ready.then(() => {
++    try {
++      frame = picker.response(frame) ?? frame;
++    } catch {
++      // Fall through with the child's frame unchanged.
++    }
++    writeFrame(frame);
++  });
++}
++
++const parentLines = createInterface({ input: process.stdin, crlfDelay: Infinity });
++parentLines.on("line", (line) => {
++  if (line.trim() === "") return;
++  let frame;
++  try {
++    frame = JSON.parse(line);
++  } catch {
++    writeChild(line);
++    return;
++  }
++  if (isRequest(frame) && SETUP_METHODS.has(frame.method)) {
++    pendingSetup.add(frameKey(frame.id));
++    void discoverCatalog();
++  }
++  let local = null;
++  try {
++    local = picker.request(frame);
++  } catch {
++    local = null;
++  }
++  if (local) {
++    writeFrame(local);
++    return;
++  }
++  writeChild(line);
++});
++parentLines.on("close", () => {
++  if (!child.stdin.destroyed) child.stdin.end();
++  setTimeout(() => {
++    if (!closing) child.kill("SIGTERM");
++  }, EOF_GRACE_MS);
++});
++
++createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", (line) => {
++  emitChain = emitChain.then(() => handleChildLine(line)).catch(() => {});
++});
++
++child.stderr.on("data", (chunk) => {
++  if (!closing) process.stderr.write(chunk);
++});
++child.stdin.on("error", () => {});
++child.on("error", (err) => {
++  console.error(`iii-picker: iii-acp failed to start (${(err && err.code) || "error"})`);
++  void finish(1);
++});
++child.on("close", (code) => {
++  void finish(typeof code === "number" ? code : 1);
++});
++
++for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
++  process.on(signal, () => {
++    if (!closing) child.kill(signal);
++    void finish(0);
++  });
++}

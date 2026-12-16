@@ -1,0 +1,7 @@
+# VPS request handling, Dec 15
+
+Follow the original bridge-id brief, its mandatory reading, constraints and slice 2 scope. Only change grok_bridge.py and the fix1 pi report. Use edit tools only. No tests or live actions.
+
+1. Resolve the private directory once per operation through a no-follow directory descriptor (O_DIRECTORY, O_NOFOLLOW, O_NONBLOCK). Verify ownership and private permissions by fstat for reading too. Today a resolver accepts a 0755 directory with a private file. Resolve relative to the verified descriptor for both staging and reading. Never create anything on read. Safely report refusal for unreadable files. Remove a temporary file only after successfully creating that temporary file, never after O_EXCL failed. Preserve no-clobber publication and existing permissions. Include synthetic coverage.
+2. Before assigning tiers in plan_followup deduplicate across all threads, including thread_ids. Today the same parent with replies 1 and 20 can be queried twice. Keep first order and largest known count. Keep stale and exclusion checks. Include synthetic coverage.
+3. Public send() still accepts a full x_fetch or cold_hunt_bundle and posts inline, allowing a caller to repeat today's failure. Route these kinds to send_staged with original injected transport/config/log/clock and optional req_dir. Avoid recursion with the ID-only body, preserve message path and accurate kind logging. Update the old send selfcheck fixture to use temp paths and a real dummy fetch and verify wire bytes. No external actions.

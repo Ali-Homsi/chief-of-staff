@@ -1,0 +1,16 @@
+# Agent ids (Asia/Damascus team for @Ali_Homsi)
+- Chief of Staff: b082702c-3ab1-493b-8790-e2749bb79a86
+- COO: 0396fce7-0d2e-450a-8230-5ba5541ea4e7
+- X CMO: 79aca142-e703-45da-9c51-e2ca838140d7
+- X Idea Bank: 1c3c1ad8-7eb2-4549-a370-bd3c74756bff
+- X Hook Lab: e19f8b70-55e7-4e62-a8f4-086fe26a52ed
+- X Creative Director: ca4c2253-9962-4ce6-ae32-8a496423673c
+- X Competitor Watch: 88ed656a-0825-40f6-9ed0-d3c10d65958b
+- X Morning Briefer: 90a21ba7-9cee-462a-a572-179ae9e79cc9
+- X Visual Studio: 559c9737-0971-44b1-a69b-690bf96ef91c
+- X Funnel Architect: f03f42fe-4a68-47f0-b93e-68042bc6d1cb
+- X Sponsor Scout: 49d73ee9-30f3-4e9e-b58f-3c96f7d33c42
+- X Researcher: b2824105-9956-48e0-b68b-60bf7e7df431
+- X Writer: 6c30ed37-24fc-4fc6-a09e-d973033b6e50
+- X Poster: ac5c48d7-b3df-4939-8023-19a86bb10b9a
+- Copy Humanizer: 719ecff6-3d38-45a7-9405-84ad29c557ce

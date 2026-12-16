@@ -1,0 +1,15 @@
+# User-local iii engine configuration.
+# The engine WebSocket binds strictly to loopback. iii-worker-manager defaults
+# to an external bind, so host must always be set to 127.0.0.1 here.
+workers:
+  - name: iii-worker-manager
+    config:
+      host: 127.0.0.1
+      port: 49134
+
+  - name: configuration
+    config:
+      adapter:
+        name: fs
+        config:
+          directory: ./config

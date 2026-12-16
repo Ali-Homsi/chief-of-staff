@@ -1,0 +1,115 @@
+--- 2026-12-14-iii-chatgpt.review-b8c4e801.diff	2026-12-15 01:34:11.168585343 +0100
++++ 2026-12-14-iii-chatgpt.review.diff	2026-12-15 01:35:28.615851856 +0100
+@@ -5398,10 +5398,10 @@
+ +}
+ diff --git a/tools/iii-chatgpt/lib/siwc-responses.mjs b/tools/iii-chatgpt/lib/siwc-responses.mjs
+ new file mode 100644
+-index 0000000..33cd562
++index 0000000..054a2a0
+ --- /dev/null
+ +++ b/tools/iii-chatgpt/lib/siwc-responses.mjs
+-@@ -0,0 +1,2360 @@
++@@ -0,0 +1,2379 @@
+ +// Strict official OpenAI SIWC Responses wire mapper and SSE frame translator.
+ +// Pure ESM, Node.js v22 built-ins only. Zero network I/O, zero secret reads.
+ +//
+@@ -6440,11 +6440,11 @@
+ +
+ +function emptyUsage() {
+ +  return {
+-+    input_tokens: 0,
+-+    output_tokens: 0,
+-+    total_tokens: 0,
+-+    cache_read_tokens: 0,
+-+    reasoning_tokens: 0,
+++    input: 0,
+++    output: 0,
+++    cache_read: 0,
+++    cache_write: 0,
+++    reasoning: 0,
+ +  };
+ +}
+ +
+@@ -6471,32 +6471,37 @@
+ +    raw.completion_tokens,
+ +    raw.output,
+ +  );
+-+  let total = null;
+-+  for (const value of [raw.total_tokens, raw.totalTokens, raw.total]) {
+-+    if (typeof value === "number" && Number.isFinite(value)) {
+-+      total = Math.max(0, Math.trunc(value));
+-+      break;
+-+    }
+-+  }
+-+  if (total === null) total = input + output;
+ +  const cached = pickNonNegativeInt(
+ +    raw.input_tokens_details?.cached_tokens,
+ +    raw.cache_read_tokens,
+ +    raw.cache_read,
+ +    raw.cacheRead,
+ +  );
+++  const cacheWrite = pickNonNegativeInt(
+++    raw.cache_write_tokens,
+++    raw.cache_write,
+++    raw.cacheWrite,
+++  );
+ +  const reasoning = pickNonNegativeInt(
+ +    raw.output_tokens_details?.reasoning_tokens,
+ +    raw.reasoning_tokens,
+ +    raw.reasoning,
+ +  );
+-+  return {
+-+    input_tokens: input,
+-+    output_tokens: output,
+-+    total_tokens: total,
+-+    cache_read_tokens: cached,
+-+    reasoning_tokens: reasoning,
+++  const usage = {
+++    input,
+++    output,
+++    cache_read: cached,
+++    cache_write: cacheWrite,
+++    reasoning,
+ +  };
+++  const cost =
+++    typeof raw.cost_usd === "number" && Number.isFinite(raw.cost_usd) && raw.cost_usd >= 0
+++      ? raw.cost_usd
+++      : typeof raw.costUsd === "number" && Number.isFinite(raw.costUsd) && raw.costUsd >= 0
+++        ? raw.costUsd
+++        : null;
+++  if (cost !== null) usage.cost_usd = cost;
+++  return usage;
+ +}
+ +
+ +function parseFunctionArguments(raw) {
+@@ -7619,13 +7624,27 @@
+ +  );
+ +  const usageFrame = frames.find((frame) => frame.type === "usage");
+ +  selfcheckAssert(
+-+    usageFrame?.usage?.input_tokens === 10 &&
+-+      usageFrame?.usage?.output_tokens === 5 &&
+-+      usageFrame?.usage?.total_tokens === 15,
+++    usageFrame?.usage?.input === 10 &&
+++      usageFrame?.usage?.output === 5 &&
+++      usageFrame?.usage?.cache_read === 0 &&
+++      usageFrame?.usage?.cache_write === 0 &&
+++      usageFrame?.usage?.reasoning === 0 &&
+++      !("cost_usd" in (usageFrame?.usage || {})) &&
+++      !("total_tokens" in (usageFrame?.usage || {})),
+ +    "sse usage frame",
+ +  );
+ +  const doneFrame = frames.find((frame) => frame.type === "done");
+ +  selfcheckAssert(
+++    doneFrame?.message?.usage?.input === 10 &&
+++      doneFrame?.message?.usage?.output === 5 &&
+++      doneFrame?.message?.usage?.cache_read === 0 &&
+++      doneFrame?.message?.usage?.cache_write === 0 &&
+++      doneFrame?.message?.usage?.reasoning === 0 &&
+++      !("cost_usd" in (doneFrame?.message?.usage || {})) &&
+++      !("total_tokens" in (doneFrame?.message?.usage || {})),
+++    "sse done usage",
+++  );
+++  selfcheckAssert(
+ +    doneFrame?.message?.stop_reason === "function_call",
+ +    "sse done stop_reason function_call",
+ +  );

@@ -1,0 +1,29 @@
+# Runtime caches, logs, media, and private state dumps
+__pycache__/
+*.py[cod]
+*.bak-*
+.pi/
+data/
+inbox/
+logs/
+notes/
+
+# Ignore runtime state artifacts, keep canonical helper scripts and memory log
+state/*
+!state/cold_hunt_helper.py
+!state/idea_hunt_helper.py
+!state/idea_learn_helper.py
+!state/sheet_renderer.py
+!state/memory.md
+
+# Secrets and local environment files
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*secret*
+*token*
+*credentials*
+*.lock
+*.tmp

@@ -1,0 +1,935 @@
+--- a/grok_bundle_adapter.py
++++ b/grok_bundle_adapter.py
+@@ -0,0 +1,462 @@
++#!/usr/bin/env python3
++"""Common VPS adapter for the Dec 15 raw cold-hunt bundle shape (stdlib only).
++
++Pure helpers that normalize the Dec 15 raw Grok Bot bundle into the canonical v1 shape
++without mutating caller input or weakening validation:
++  adapt_cold_bundle(doc) -> dict
++  adapt_post_row(row, *, is_parent=False)
++  adapt_includes(inc)
++  adapt_thread_value(value)
++  source_from_spec(spec)
++  adapt_utc_iso(value, *, strict=False)
++Usage: python3 grok_bundle_adapter.py --selfcheck
++"""
++import copy
++import re
++import sys
++from datetime import datetime
++
++_UTC_ISO_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d{1,6})?(\+00:00|Z)$")
++_WATCH_SPEC_RE = re.compile(r"^watch:[1-9][0-9]*$")
++_LANE_SPEC_RE = re.compile(r"^lane:([A-Za-z0-9_-]+):[1-9][0-9]*$")
++_FOLLOWUP_SPEC_RE = re.compile(r"^followup:posts:[1-9][0-9]*$")
++_MISSING = object()
++
++
++def adapt_utc_iso(value, *, strict=False):
++    """Canonical Z timestamp from an explicit UTC ISO 8601 value. Never guesses a timezone.
++
++    Strict mode raises ValueError on a naive timestamp, a non-UTC offset or a malformed value.
++    Non-strict mode returns the original value unchanged on those cases, so Gate 1 records the drop.
++    """
++    if isinstance(value, str):
++        s = value.strip()
++        m = _UTC_ISO_RE.fullmatch(s)
++        if m:
++            base, frac, _tz = m.groups()
++            try:
++                datetime.fromisoformat(base + (frac or "") + "+00:00")
++            except ValueError:
++                m = None
++        if m:
++            return m.group(1) + (m.group(2) or "") + "Z"
++    if strict:
++        shown = value[:40] if isinstance(value, str) else repr(value)[:40]
++        raise ValueError(f"timestamp {shown!r} is not an explicit UTC ISO 8601 timestamp")
++    return value
++
++
++def source_from_spec(spec):
++    """Discovery source for an exact known _spec key, else None. Unknown specs never guess a lane."""
++    if not isinstance(spec, str):
++        return None
++    if spec == "breakout":
++        return "breakout list"
++    if _WATCH_SPEC_RE.fullmatch(spec):
++        return "watchlist.md"
++    m = _LANE_SPEC_RE.fullmatch(spec)
++    if m:
++        return "lane:" + m.group(1)
++    if _FOLLOWUP_SPEC_RE.fullmatch(spec):
++        return "followup"
++    return None
++
++
++def _adapt_ref(ref):
++    if not isinstance(ref, dict):
++        raise ValueError("a referenced post is not an object")
++    out = dict(ref)
++    if out.get("type") == "reposted":
++        out["type"] = "retweeted"
++    return out
++
++
++def _merge_refs(*groups):
++    out, seen = [], set()
++    for group in groups:
++        for ref in group:
++            key = (str(ref.get("type") or ""), str(ref.get("id") or ""))
++            if key in seen:
++                continue
++            seen.add(key)
++            out.append(ref)
++    return out
++
++
++def adapt_post_row(row, *, is_parent=False):
++    """Canonical copy of one post/reply/user-less row from the Dec 15 raw shape. Pure: never mutates row."""
++    if not isinstance(row, dict):
++        return row
++    out = dict(row)
++    if "created_at" in out:
++        out["created_at"] = adapt_utc_iso(out["created_at"])
++
++    if "referenced_tweets" in out and out["referenced_tweets"] is not None:
++        raw = out["referenced_tweets"]
++        if not isinstance(raw, list):
++            raise ValueError("referenced_tweets is not a list")
++        out["referenced_tweets"] = _merge_refs([_adapt_ref(r) for r in raw])
++    if "referenced_posts" in out:
++        raw = out.pop("referenced_posts")
++        if not isinstance(raw, list):
++            raise ValueError("referenced_posts is not a list")
++        post_refs = [_adapt_ref(r) for r in raw]
++        if post_refs:
++            out["referenced_tweets"] = _merge_refs(out.get("referenced_tweets") or [], post_refs)
++
++    if isinstance(out.get("public_metrics"), dict):
++        pm = dict(out["public_metrics"])
++        if "repost_count" in pm:
++            reposts = pm.get("repost_count")
++            retweets = pm.get("retweet_count")
++            if reposts is not None and retweets is not None and reposts != retweets:
++                raise ValueError("public_metrics.repost_count and retweet_count disagree")
++            if reposts is not None and retweets is None:
++                pm["retweet_count"] = reposts
++        out["public_metrics"] = pm
++
++    if is_parent:
++        spec = out.get("_spec")
++        if isinstance(spec, str) and spec:
++            mapped = source_from_spec(spec)
++            if mapped is not None:
++                source = out.get("source")
++                absent = source is None or (isinstance(source, str) and not source.strip())
++                if absent:
++                    out["source"] = mapped
++                elif mapped != "followup" and (not isinstance(source, str) or source.strip() != mapped):
++                    raise ValueError(f"_spec {spec[:40]!r} disagrees with source")
++    return out
++
++
++def adapt_includes(inc):
++    """Adapt includes: merge posts into tweets (canonical tweets override on duplicate id)."""
++    if not isinstance(inc, dict):
++        return inc
++    out = dict(inc)
++    posts = out.get("posts", _MISSING)
++    tweets = out.get("tweets", _MISSING)
++    if posts is not _MISSING and not isinstance(posts, list):
++        raise ValueError("includes.posts is not a list")
++    if tweets is not _MISSING and not isinstance(tweets, list):
++        raise ValueError("includes.tweets is not a list")
++    if posts is _MISSING and tweets is _MISSING:
++        return out
++    merged, at = [], {}
++
++    def add(row, override):
++        adapted = adapt_post_row(row)
++        key = None
++        if isinstance(adapted, dict):
++            rid = adapted.get("id")
++            if isinstance(rid, (str, int)) and not isinstance(rid, bool) and str(rid).strip():
++                key = str(rid).strip()
++        if key is not None and key in at:
++            if override:
++                merged[at[key]] = adapted
++            return
++        if key is not None:
++            at[key] = len(merged)
++        merged.append(adapted)
++
++    for row in (posts if posts is not _MISSING else []):
++        add(row, False)
++    for row in (tweets if tweets is not _MISSING else []):
++        add(row, True)
++    out["tweets"] = merged
++    if posts is not _MISSING:
++        out.pop("posts", None)
++    return out
++
++
++def _adapt_page(page, *, is_parent=False):
++    out = dict(page)
++    if "includes" in out:
++        out["includes"] = adapt_includes(out["includes"])
++    if "data" in out:
++        data = out["data"]
++        if isinstance(data, list):
++            out["data"] = [adapt_post_row(r, is_parent=is_parent) for r in data]
++        elif isinstance(data, dict):
++            out["data"] = adapt_post_row(data, is_parent=is_parent)
++    return out
++
++
++def adapt_thread_value(value):
++    """Adapt one threads[parent_id] value. Bare reply lists become {"replies": [...]}.
++
++    Non-dict/non-list shapes pass through so normalize_bundle_thread keeps that thread unread.
++    """
++    if isinstance(value, list):
++        return {"replies": [adapt_post_row(r) for r in value]}
++    if isinstance(value, dict):
++        if "replies" in value:
++            out = dict(value)
++            if "includes" in out:
++                out["includes"] = adapt_includes(out["includes"])
++            replies = out["replies"]
++            if isinstance(replies, list):
++                out["replies"] = [adapt_post_row(r) for r in replies]
++            elif isinstance(replies, dict):
++                if "data" in replies or "includes" in replies or "id" not in replies:
++                    out["replies"] = _adapt_page(replies)
++                else:
++                    out["replies"] = adapt_post_row(replies)
++            return out
++        if "data" in value or "includes" in value:
++            return _adapt_page(value)
++        return dict(value)
++    return value
++
++
++def _adapt_collection(value, *, is_parent=False):
++    if isinstance(value, list):
++        return [adapt_post_row(r, is_parent=is_parent) for r in value]
++    if isinstance(value, dict):
++        if "data" in value:
++            return _adapt_page(value, is_parent=is_parent)
++        if "id" in value or "tweet_id" in value:
++            return adapt_post_row(value, is_parent=is_parent)
++        if "includes" in value:
++            return _adapt_page(value, is_parent=is_parent)
++    return value
++
++
++def adapt_cold_bundle(doc):
++    """Adapt one raw Dec 15 cold_hunt_bundle document to canonical v1. Pure and idempotent.
++
++    Never fabricates missing keys, never flips ok, never merges conflicting parents and data.
++    """
++    if not isinstance(doc, dict):
++        raise ValueError("the bundle is not a JSON object")
++    out = dict(doc)
++    if "fetched_at" in out:
++        out["fetched_at"] = adapt_utc_iso(out["fetched_at"], strict=True)
++    if "includes" in out:
++        out["includes"] = adapt_includes(out["includes"])
++    if "manual_replies" in out:
++        out["manual_replies"] = _adapt_collection(out["manual_replies"])
++    if "parents" in out:
++        out["parents"] = _adapt_collection(out["parents"], is_parent=True)
++    if "data" in out:
++        data = out["data"]
++        if isinstance(data, list):
++            out["data"] = [adapt_post_row(r, is_parent=True) for r in data]
++        elif isinstance(data, dict):
++            out["data"] = adapt_post_row(data, is_parent=True)
++    if "threads" in out:
++        threads = out["threads"]
++        if not isinstance(threads, dict):
++            raise ValueError("threads is not an object keyed by parent tweet id")
++        out["threads"] = {k: adapt_thread_value(v) for k, v in threads.items()}
++    return out
++
++
++def selfcheck():
++    """Offline synthetic checks for all 6 Dec 15 deltas. No I/O."""
++    # Delta 1: explicit +00:00 normalizes to Z, invalid/non-UTC handled by mode.
++    assert adapt_utc_iso("2026-12-15T11:38:59+00:00") == "2026-12-15T11:38:59Z"
++    assert adapt_utc_iso("2026-12-15T11:38:59Z") == "2026-12-15T11:38:59Z"
++    assert adapt_utc_iso("2026-12-15T11:38:59.250+00:00") == "2026-12-15T11:38:59.250Z"
++    for bad in ("2026-12-15T11:38:59", "2026-12-15T11:38:59+03:00",
++                "2026-12-15T11:38:59-05:00", "not-a-time", 123, None):
++        try:
++            adapt_utc_iso(bad, strict=True)
++            raise AssertionError(f"strict accepted {bad!r}")
++        except ValueError:
++            pass
++        assert adapt_utc_iso(bad) == bad
++    assert adapt_post_row({"id": "1", "created_at": "not-iso"})["created_at"] == "not-iso"
++
++    # Delta 2: includes.posts merged into tweets, canonical tweets override.
++    inc = {"users": [], "posts": [
++        {"id": "50001", "text": "post", "created_at": "2026-12-15T00:00:00+00:00"},
++        {"id": "50002", "text": "post2", "created_at": "2026-12-15T00:00:01+00:00"}],
++        "tweets": [{"id": "50001", "text": "canonical"}]}
++    inc_snap = copy.deepcopy(inc)
++    inc_out = adapt_includes(inc)
++    assert inc == inc_snap
++    assert "posts" not in inc_out
++    assert [r["id"] for r in inc_out["tweets"]] == ["50001", "50002"]
++    assert inc_out["tweets"][0]["text"] == "canonical"
++    assert inc_out["tweets"][1]["created_at"] == "2026-12-15T00:00:01Z"
++    assert adapt_includes(inc_out) == inc_out
++    for bad in ({"posts": {}}, {"posts": "x"}, {"posts": None}, {"tweets": {}}, {"tweets": None}):
++        try:
++            adapt_includes(bad)
++            raise AssertionError(f"accepted {bad!r}")
++        except ValueError:
++            pass
++
++    # Delta 3: exact _spec allowlist, disagreement rejection, unknown refused to guess.
++    assert source_from_spec("breakout") == "breakout list"
++    assert source_from_spec("watch:1") == "watchlist.md"
++    assert source_from_spec("watch:12") == "watchlist.md"
++    assert source_from_spec("lane:coding-agents:1") == "lane:coding-agents"
++    assert source_from_spec("lane:A_b-c:42") == "lane:A_b-c"
++    assert source_from_spec("followup:posts:1") == "followup"
++    for unknown in ("watch:0", "watch:01", "lane::1", "lane:coding-agents:0",
++                    "followup:threads:1", "breakout list", "", None, 5):
++        assert source_from_spec(unknown) is None
++    assert adapt_post_row({"_spec": "breakout"}, is_parent=True)["source"] == "breakout list"
++    assert adapt_post_row({"_spec": "watch:1"}, is_parent=True)["source"] == "watchlist.md"
++    assert adapt_post_row({"_spec": "lane:coding-agents:1"}, is_parent=True)["source"] == "lane:coding-agents"
++    assert adapt_post_row({"_spec": "followup:posts:1"}, is_parent=True)["source"] == "followup"
++    assert adapt_post_row({"_spec": "followup:posts:1", "source": "watchlist.md"},
++                          is_parent=True)["source"] == "watchlist.md"
++    assert "source" not in adapt_post_row({"_spec": "unknown:spec"}, is_parent=True)
++    assert adapt_post_row({"_spec": "unknown:spec", "source": "lane:x"},
++                          is_parent=True)["source"] == "lane:x"
++    assert "source" not in adapt_post_row({"_spec": "breakout"}, is_parent=False)
++    try:
++        adapt_post_row({"_spec": "breakout", "source": "watchlist.md"}, is_parent=True)
++        raise AssertionError("disagreeing _spec accepted")
++    except ValueError:
++        pass
++
++    # Delta 4: referenced_posts -> referenced_tweets with reposted mapping and unique merge.
++    src = {"id": "70001", "_spec": "lane:coding-agents:1",
++           "created_at": "2026-12-15T09:30:01+00:00",
++           "public_metrics": {"repost_count": 0, "impression_count": 50},
++           "referenced_posts": [{"type": "reposted", "id": "80001"}, {"type": "quoted", "id": "80002"}],
++           "referenced_tweets": [{"type": "replied_to", "id": "80003"}, {"type": "quoted", "id": "80002"}]}
++    src_snap = copy.deepcopy(src)
++    row = adapt_post_row(src, is_parent=True)
++    assert src == src_snap
++    assert row["created_at"] == "2026-12-15T09:30:01Z"
++    assert row["source"] == "lane:coding-agents"
++    assert "referenced_posts" not in row
++    assert row["referenced_tweets"] == [
++        {"type": "replied_to", "id": "80003"},
++        {"type": "quoted", "id": "80002"},
++        {"type": "retweeted", "id": "80001"}]
++    for bad in ({"id": "1", "referenced_posts": "nope"}, {"id": "1", "referenced_posts": None},
++                {"id": "1", "referenced_posts": ["not-dict"]},
++                {"id": "1", "referenced_tweets": "nope"},
++                {"id": "1", "referenced_tweets": [1]}):
++        try:
++            adapt_post_row(bad)
++            raise AssertionError(f"accepted {bad!r}")
++        except ValueError:
++            pass
++
++    # Delta 5: repost_count -> retweet_count, preserving 0; both absent stays absent; conflict rejected.
++    assert "retweet_count" not in adapt_post_row({"id": "1", "public_metrics": {}})["public_metrics"]
++    assert adapt_post_row({"id": "1", "public_metrics": {"repost_count": 0}})[
++        "public_metrics"]["retweet_count"] == 0
++    assert adapt_post_row({"id": "1", "public_metrics": {"retweet_count": 0, "repost_count": 0}})[
++        "public_metrics"]["retweet_count"] == 0
++    assert adapt_post_row({"id": "1", "public_metrics": {"retweet_count": 4}})[
++        "public_metrics"]["retweet_count"] == 4
++    try:
++        adapt_post_row({"id": "1", "public_metrics": {"repost_count": 3, "retweet_count": 2}})
++        raise AssertionError("conflicting repost/retweet counts accepted")
++    except ValueError:
++        pass
++
++    # Delta 6: bare list threads[pid] -> {"replies": [...]}; malformed siblings pass through.
++    assert adapt_thread_value([]) == {"replies": []}
++    tl = [{"id": "60001", "created_at": "2026-12-15T01:00:00+00:00",
++           "referenced_posts": [{"type": "replied_to", "id": "70001"}]}]
++    tl_snap = copy.deepcopy(tl)
++    tv = adapt_thread_value(tl)
++    assert tl == tl_snap
++    assert tv["replies"][0]["created_at"] == "2026-12-15T01:00:00Z"
++    assert tv["replies"][0]["referenced_tweets"] == [{"type": "replied_to", "id": "70001"}]
++    assert adapt_thread_value("bad") == "bad"
++    assert adapt_thread_value({"replies": "bad"})["replies"] == "bad"
++    tp = {"data": [{"id": "2", "created_at": "2026-12-15T01:00:00+00:00"}],
++          "includes": {"posts": [{"id": "3"}], "tweets": [{"id": "3", "text": "t"}]}}
++    tpv = adapt_thread_value(tp)
++    assert "posts" not in tpv["includes"] and tpv["includes"]["tweets"][0]["text"] == "t"
++    assert tpv["data"][0]["created_at"] == "2026-12-15T01:00:00Z"
++
++    # All 6 deltas together, non-mutation, idempotence, failed/empty clean paths.
++    raw = {
++        "id": "vps-20261215T113859-56c9", "kind": "cold_hunt_bundle", "ok": True,
++        "fetched_at": "2026-12-15T11:38:59+00:00", "source": "grokbot-x-api",
++        "x_reads_used": 9, "stats": {"discovered": 2},
++        "manual_replies": [{"id": "90001", "in_reply_to_tweet_id": "80001",
++                            "created_at": "2026-12-15T10:00:00+00:00",
++                            "referenced_posts": [{"type": "replied_to", "id": "80001"}]}],
++        "parents": {
++            "data": [
++                {"id": "70001", "_spec": "lane:coding-agents:1", "text": "p",
++                 "created_at": "2026-12-15T09:30:01+00:00",
++                 "public_metrics": {"repost_count": 0, "impression_count": 100,
++                                    "like_count": 1, "reply_count": 1},
++                 "referenced_posts": [{"type": "reposted", "id": "80002"}]},
++                {"id": "70002", "source": "watchlist.md", "_spec": "watch:1", "text": "p2",
++                 "created_at": "2026-12-15T09:30:01Z",
++                 "referenced_posts": [{"type": "quoted", "id": "80003"}]}],
++            "includes": {
++                "posts": [{"id": "50001", "text": "post"}],
++                "tweets": [{"id": "50001", "text": "canonical"}],
++                "users": [{"id": "1", "username": "u"}]}},
++        "threads": {
++            "70001": [{"id": "60001", "author": "r", "text": "reply",
++                       "created_at": "2026-12-15T10:00:00+00:00",
++                       "referenced_posts": [{"type": "replied_to", "id": "70001"}]}],
++            "70002": []},
++        "source_by_id": {"70002": "watchlist.md"}}
++    raw_snap = copy.deepcopy(raw)
++    ad = adapt_cold_bundle(raw)
++    assert raw == raw_snap
++    assert ad["fetched_at"] == "2026-12-15T11:38:59Z"
++    assert ad["ok"] is True and ad["x_reads_used"] == 9 and ad["stats"] == {"discovered": 2}
++    assert ad["source_by_id"] == {"70002": "watchlist.md"}
++    p0, p1 = ad["parents"]["data"]
++    assert p0["source"] == "lane:coding-agents" and p1["source"] == "watchlist.md"
++    assert p0["created_at"] == "2026-12-15T09:30:01Z"
++    assert p0["public_metrics"]["retweet_count"] == 0
++    assert p0["referenced_tweets"] == [{"type": "retweeted", "id": "80002"}]
++    assert p1["referenced_tweets"] == [{"type": "quoted", "id": "80003"}]
++    assert ad["parents"]["includes"]["tweets"] == [{"id": "50001", "text": "canonical"}]
++    mr0 = ad["manual_replies"][0]
++    assert "referenced_posts" not in mr0
++    assert mr0["referenced_tweets"] == [{"type": "replied_to", "id": "80001"}]
++    assert ad["threads"]["70001"]["replies"][0]["referenced_tweets"] == [
++        {"type": "replied_to", "id": "70001"}]
++    assert ad["threads"]["70002"] == {"replies": []}
++    assert adapt_cold_bundle(ad) == ad
++
++    failed = {"id": "vps-x", "kind": "cold_hunt_bundle", "ok": False,
++              "fetched_at": "2026-12-15T11:38:59+00:00", "error": "boom"}
++    failed_out = adapt_cold_bundle(failed)
++    assert failed_out["ok"] is False
++    for key in ("manual_replies", "parents", "data", "threads"):
++        assert key not in failed_out
++    empty = {"id": "vps-y", "kind": "cold_hunt_bundle", "ok": True,
++             "fetched_at": "2026-12-15T11:38:59Z", "source": "grokbot-x-api",
++             "x_reads_used": 0, "stats": {}, "manual_replies": [], "parents": [], "threads": {}}
++    assert adapt_cold_bundle(empty)["parents"] == []
++    for bad_doc in ({"fetched_at": "2026-12-15T11:38:59"},
++                    {"fetched_at": "2026-12-15T11:38:59+03:00"},
++                    {"threads": []}):
++        try:
++            adapt_cold_bundle(bad_doc)
++            raise AssertionError(f"accepted {bad_doc!r}")
++        except ValueError:
++            pass
++    try:
++        adapt_cold_bundle([])
++        raise AssertionError("non-dict bundle accepted")
++    except ValueError:
++        pass
++    both = {"parents": [], "data": []}
++    both_out = adapt_cold_bundle(both)
++    assert "parents" in both_out and "data" in both_out
++
++    print("grok_bundle_adapter selfcheck: ok")
++    return 0
++
++
++def main(argv):
++    if argv == ["--selfcheck"]:
++        return selfcheck()
++    sys.stderr.write("usage: grok_bundle_adapter.py --selfcheck\n")
++    return 2
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+--- a/state/cold_hunt_helper.py
++++ b/state/cold_hunt_helper.py
+@@ -16,7 +16,7 @@
+     python3 cold_hunt_helper.py replies <candidates.json> [--ids a,b,c] [--batch 8] [--out FILE]
+     python3 cold_hunt_helper.py tone-read <tweet_id> "<direction>" [--replies N] [--out FILE]
+     python3 cold_hunt_helper.py push-cold <candidates.json> <drafts.json> [--dry-run] [--allow-no-tone] [--skip-fact-check] [--tone-file FILE]
+-    python3 cold_hunt_helper.py unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE [--max-age-h 12] [--extra-exclude FILE]
++    python3 cold_hunt_helper.py unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE [--out-followup FILE] [--target 30] [--max-age-h 12] [--extra-exclude FILE]
+     python3 cold_hunt_helper.py --selfcheck
+ 
+ replies (audit 2026-12-06): the existing-replies check. For every candidate with replies it spends ONE burner read per
+@@ -50,6 +50,11 @@
+ import urllib.parse
+ from pathlib import Path
+ 
++_ROOT_DIR = Path(__file__).resolve().parent.parent
++if str(_ROOT_DIR) not in sys.path:
++    sys.path.insert(0, str(_ROOT_DIR))
++from grok_bundle_adapter import adapt_cold_bundle
++
+ STATE_DIR = Path("/home/xcreation/cos-agent/state")
+ PUSHED_EXCL_PATH = STATE_DIR / "cold-pushed-exclusions.json"
+ EXCL_PATH = Path("/home/xcreation/cos-agent/rules/reply-bot/cold-reply-exclusions-2026-12-06.json")
+@@ -1984,6 +1989,7 @@
+     """
+     if not isinstance(doc, dict):
+         raise ValueError("the bundle is not a JSON object")
++    doc = adapt_cold_bundle(doc)
+     if str(doc.get("kind") or "") != BUNDLE_KIND:
+         raise ValueError(f"kind is {doc.get('kind')!r}, not {BUNDLE_KIND!r}")
+     if doc.get("ok") is not True:
+@@ -2075,7 +2081,7 @@
+         by_tid[tid] = entry
+         order.append(tid)
+ 
+-    kept, held = [], 0
++    kept, held, held_ids = [], 0, []
+     for tid in order:
+         e = by_tid[tid]
+         al = str(e.get("author") or "").lower()
+@@ -2141,6 +2147,7 @@
+         holds = [str(h) for h in (e.get("holds") or []) if str(h).strip()]
+         if holds:
+             held += 1
++            held_ids.append(tid)
+         author = e.get("author") or ""
+         url = e.get("url") or (f"https://x.com/{author}/status/{tid}" if author else None)
+         kept.append({
+@@ -2160,10 +2167,12 @@
+     tone = {"_meta": {"bundle_id": bid, "fetched_at": doc.get("fetched_at"), "source": source.strip(),
+                       "x_reads_used": x_reads}}
+     unread = 0
++    unread_ids = []
+     for cand in kept:
+         entry = normalize_bundle_thread(cand, threads.get(cand["tweet_id"]), idx["users"])
+         if entry.get("unread"):
+             unread += 1
++            unread_ids.append(cand["tweet_id"])
+         tone[cand["tweet_id"]] = entry
+         cand["reply_samples"] = entry.get("replies") or []
+ 
+@@ -2171,7 +2180,18 @@
+                 "x_reads_used": x_reads, "stats": dict(stats), "candidates": kept}
+     report = {"bundle_id": bid, "discovered": len(rows), "retained": len(kept), "held": held,
+               "drops": drops, "tone": {"entries": len(kept), "unread": unread},
+-              "exclude_ids": len(exclude), "manual_excluded": len(answered)}
++              "exclude_ids": len(exclude), "manual_excluded": len(answered),
++              "x_reads_used": x_reads, "bundle_stats": dict(stats),
++              "held_ids": held_ids, "unread_thread_ids": unread_ids}
++    threads_unassigned = doc.get("threads_unassigned")
++    if threads_unassigned is not None:
++        if isinstance(threads_unassigned, dict):
++            report["threads_unassigned"] = len(threads_unassigned)
++            report["threads_unassigned_replies"] = sum(
++                len(v) for v in threads_unassigned.values() if isinstance(v, list))
++        elif isinstance(threads_unassigned, list):
++            report["threads_unassigned"] = len(threads_unassigned)
++            report["threads_unassigned_replies"] = len(threads_unassigned)
+     return cand_doc, tone, report
+ 
+ 
+@@ -2226,16 +2246,67 @@
+     return ids, None
+ 
+ 
++def build_followup_plan(cand_doc, tone_doc, max_age_h):
++    """Contract B `vps.cold_followup.v1` from one unpacked bundle. Pure aside from the UTC stamp.
++
++    Only retained candidates are considered: a nonempty `holds` list becomes a parent lookup hint, and a
++    positive-reply parent whose thread stayed unread becomes a thread lookup hint. Candidate priority order is
++    preserved and duplicate ids appear once. The plan is a local hint file; it never wakes Grok or grants a read.
++    """
++    if not isinstance(cand_doc, dict):
++        raise ValueError("the candidates document is not an object")
++    candidates = cand_doc.get("candidates")
++    if not isinstance(candidates, list):
++        raise ValueError("the candidates document holds no candidates list")
++    try:
++        age = float(max_age_h)
++    except (TypeError, ValueError):
++        raise ValueError("max_age_h is not a number")
++    if not math.isfinite(age) or age <= 0:
++        raise ValueError("max_age_h must be a positive number of hours")
++    tones = tone_doc if isinstance(tone_doc, dict) else {}
++    post_ids, threads = [], []
++    seen_posts, seen_threads = set(), set()
++    for cand in candidates:
++        if not isinstance(cand, dict):
++            continue
++        cid = str(cand.get("tweet_id") or "").strip()
++        if not TWEET_ID_RE.fullmatch(cid):
++            continue
++        created = cand.get("created_at")
++        raw_holds = cand.get("holds")
++        holds = [str(h) for h in raw_holds if str(h).strip()] if isinstance(raw_holds, list) else []
++        if holds and cid not in seen_posts:
++            seen_posts.add(cid)
++            post_ids.append({"id": cid, "source": cand.get("source"),
++                             "created_at": created, "reasons": holds})
++        entry = tones.get(cid)
++        if (_int(cand.get("replies")) >= 1 and isinstance(entry, dict)
++                and entry.get("unread") is True and cid not in seen_threads):
++            seen_threads.add(cid)
++            threads.append({"id": cid, "replies": _int(cand.get("replies")),
++                            "created_at": created})
++    return {
++        "schema": "vps.cold_followup.v1",
++        "source_bundle_id": cand_doc.get("bundle_id"),
++        "created_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
++        "max_age_h": int(age) if age.is_integer() else age,
++        "post_ids": post_ids,
++        "threads": threads,
++    }
++
++
+ def unpack_bundle_cmd(rest: list[str], now: datetime.datetime | None = None) -> int:
+-    """unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE [--max-age-h 12] [--extra-exclude FILE]
++    """unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE [--out-followup FILE]
++    [--target 30] [--max-age-h 12] [--extra-exclude FILE]
+ 
+     `now` is an optional clock for the offline selfcheck only; there is no CLI flag for it, so a live run always
+     uses the real UTC time and the public command form is unchanged.
+     """
+     usage = ("usage: cold_hunt_helper.py unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE "
+-             "[--max-age-h 12] [--extra-exclude FILE]")
+-    vals, pos, why = _pop_flag_strict(list(rest), ("--out-candidates", "--out-tones", "--max-age-h",
+-                                                "--extra-exclude"))
++             "[--out-followup FILE] [--target 30] [--max-age-h 12] [--extra-exclude FILE]")
++    vals, pos, why = _pop_flag_strict(list(rest), ("--out-candidates", "--out-tones", "--out-followup",
++                                                "--target", "--max-age-h", "--extra-exclude"))
+     if why:
+         print(f"unpack-bundle: {why}. {usage}")
+         return 1
+@@ -2248,9 +2319,17 @@
+     inbox = Path(pos[0]).expanduser()
+     outc = Path(vals["--out-candidates"]).expanduser()
+     outt = Path(vals["--out-tones"]).expanduser()
+-    if len({p.resolve() for p in (inbox, outc, outt)}) != 3:
+-        print("unpack-bundle: the inbox and the two outputs must be three different files. Nothing written.")
++    outf = Path(vals["--out-followup"]).expanduser() if "--out-followup" in vals else None
++    outputs = [p.resolve() for p in ([inbox, outc, outt] + ([outf] if outf is not None else []))]
++    if len(set(outputs)) != len(outputs):
++        print("unpack-bundle: the inbox and every output file must be different files. Nothing written.")
+         return 1
++    target = 30
++    if "--target" in vals:
++        target, why = _flag_whole(vals["--target"], "--target")
++        if why:
++            print(f"unpack-bundle: {why}. Nothing written.")
++            return 1
+     max_age_h = 12.0
+     if "--max-age-h" in vals:
+         max_age_h, why = _flag_float(vals["--max-age-h"], "--max-age-h")
+@@ -2280,6 +2359,11 @@
+               f"{bid or 'vps-...'}.json. Nothing written.")
+         return 1
+     try:
++        doc = adapt_cold_bundle(doc)
++    except ValueError as e:
++        print(f"unpack-bundle: refused {inbox.name}: {e}. Nothing written, the existing outputs are untouched.")
++        return 1
++    try:
+         answered = manual_parent_ids((doc or {}).get("manual_replies"))
+     except ValueError as e:
+         print(f"unpack-bundle: {inbox.name} has unreadable manual replies ({e}). Nothing written.")
+@@ -2291,8 +2375,29 @@
+     except ValueError as e:
+         print(f"unpack-bundle: refused {inbox.name}: {e}. Nothing written, the existing outputs are untouched.")
+         return 1
++    followup_doc = None
++    if outf is not None:
++        try:
++            followup_doc = build_followup_plan(cand_doc, tone_doc, max_age_h)
++        except ValueError as e:
++            print(f"unpack-bundle: the follow-up plan could not be built ({e}). Nothing written.")
++            return 1
++    surplus = report["retained"] - target
++    report["target"] = target
++    report["surplus"] = surplus
++    if surplus > 0:
++        report["goal"] = f"surplus +{surplus} kept"
++    elif surplus < 0:
++        report["goal"] = f"target not reachable ({report['retained']}/{target}); no padding"
++    else:
++        report["goal"] = f"target met ({report['retained']}/{target})"
++    if followup_doc is not None:
++        report["followup"] = {"path": str(outf), "post_ids": len(followup_doc["post_ids"]),
++                              "threads": len(followup_doc["threads"])}
+     _atomic_write_json(outc, cand_doc, ensure_ascii=False)
+     _atomic_write_json(outt, tone_doc, ensure_ascii=False)
++    if followup_doc is not None:
++        _atomic_write_json(outf, followup_doc, ensure_ascii=False)
+     d = report["drops"]
+     other = sum(v for k, v in d.items() if k != "excluded")
+     print(f"unpack-bundle: {report['bundle_id']} from {report['discovered']} discovered parent(s), {report['retained']} "
+@@ -2301,10 +2406,30 @@
+     reasons = ", ".join(f"{k}={v}" for k, v in sorted(d.items()) if v)
+     if reasons:
+         print(f"unpack-bundle: reasons: {reasons}")
+-    print(f"unpack-bundle: window {max_age_h}h, {cand_doc['x_reads_used']} X read(s) in the bundle, "
+-          f"{report['tone']['unread']} positive-reply thread(s) unread, {len(exclude)} exclusion id(s) "
+-          f"({report['manual_excluded']} from Ali's manual replies)")
++    coverage = report.get("bundle_stats") if isinstance(report.get("bundle_stats"), dict) else {}
++    counters = ("discovery_specs", "thread_queries", "thread_parents", "search_page_cap",
++                "thread_replies_unassigned")
++    shown = ", ".join(f"{k}={coverage[k]}" for k in counters if k in coverage)
++    print(f"unpack-bundle: usage {report['x_reads_used']} X read(s) in the bundle"
++          + (f"; stats {shown}" if shown else ""))
++    print(f"unpack-bundle: target {target}: {report['goal']}")
++    print(f"unpack-bundle: window {max_age_h}h, {report['tone']['unread']} positive-reply thread(s) unread, "
++          f"{len(exclude)} exclusion id(s) ({report['manual_excluded']} from Ali's manual replies)")
++    held_ids = report.get("held_ids") or []
++    if held_ids:
++        tail = "..." if len(held_ids) > 10 else ""
++        print(f"unpack-bundle: held {len(held_ids)} candidate(s): {', '.join(held_ids[:10])}{tail}")
++    unread_ids = report.get("unread_thread_ids") or []
++    if unread_ids:
++        tail = "..." if len(unread_ids) > 10 else ""
++        print(f"unpack-bundle: unread positive-reply thread(s): {', '.join(unread_ids[:10])}{tail}")
++    if "threads_unassigned" in report:
++        print(f"unpack-bundle: threads_unassigned {report['threads_unassigned']} group(s), "
++              f"{report.get('threads_unassigned_replies', 0)} reply row(s)")
+     print(f"unpack-bundle: saved {outc} ({len(cand_doc['candidates'])} candidate(s)) and {outt}")
++    if followup_doc is not None:
++        print(f"unpack-bundle: follow-up plan {outf} ({len(followup_doc['post_ids'])} post(s), "
++              f"{len(followup_doc['threads'])} thread(s))")
+     return 0
+ 
+ 
+@@ -3985,9 +4110,201 @@
+         assert rc_legacy == 1 and not pp.exists(), \
+             "a bundle needs a tone file with matching provenance, never a legacy one"
+ 
++    # 18. Dec 15 raw shape through the common adapter, follow-up plan, and coverage reporting
++    raw15_id = "vps-20261214T150000-aa15"
++    raw15_doc = {
++        "id": raw15_id, "kind": "cold_hunt_bundle", "ok": True,
++        "source": "grokbot-x-api", "fetched_at": "2026-12-14T11:00:00+00:00",
++        "x_reads_used": 4,
++        "stats": {"discovery_specs": 8, "thread_queries": 2, "thread_parents": 3,
++                  "search_page_cap": 25, "thread_replies_unassigned": 1,
++                  "thread_replies_assigned": 2},
++        "manual_replies": [{"id": "76090",
++                             "referenced_posts": [{"type": "replied_to", "id": "76008"}]}],
++        "parents": [
++            {"id": "76001", "_spec": "lane:coding-agents:1", "text": "raw parent with a quote",
++             "created_at": _bago(0.5).replace("Z", ".000Z"), "author_id": "601", "lang": "en",
++             "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 800, "like_count": 3, "reply_count": 1,
++                                "repost_count": 0},
++             "referenced_posts": [{"type": "quoted", "id": "76002"}]},
++            {"id": "76003", "_spec": "watch:1", "text": "raw parent with a repost",
++             "created_at": _bago(0.4), "author_id": "601", "lang": "en",
++             "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 700, "like_count": 3, "reply_count": 0,
++                                "repost_count": 1},
++             "referenced_posts": [{"type": "reposted", "id": "76009"}]},
++            {"id": "76004", "source": "breakout list", "text": "raw parent that is a reply",
++             "created_at": _bago(0.4), "author_id": "601", "lang": "en",
++             "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 700, "like_count": 3, "reply_count": 0,
++                                "repost_count": 0},
++             "referenced_posts": [{"type": "replied_to", "id": "76001"}]},
++            {"id": "76005", "_spec": "breakout", "text": "raw parent held for a missing quote",
++             "created_at": _bago(0.3), "author_id": "601", "lang": "en",
++             "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 650, "like_count": 2, "reply_count": 1,
++                                "repost_count": 0},
++             "referenced_posts": [{"type": "quoted", "id": "76999"}]},
++            {"id": "76006", "_spec": "followup:posts:1", "text": "raw parent with a missing count",
++             "created_at": _bago(0.3), "author_id": "601", "lang": "en",
++             "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 650, "like_count": 2, "reply_count": 0}},
++            {"id": "76008", "_spec": "lane:x-creator-growth:1", "text": "raw parent Ali answered",
++             "created_at": _bago(0.4), "author_id": "601", "lang": "en",
++             "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 700, "like_count": 3, "reply_count": 0,
++                                "repost_count": 0}},
++            {"id": "76010", "_spec": "lane:x-creator-growth:1",
++             "text": "raw parent with a nested-only thread", "created_at": _bago(0.4),
++             "author_id": "601", "lang": "en", "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 700, "like_count": 3, "reply_count": 1,
++                                "repost_count": 0}},
++            {"id": "76011", "_spec": "followup:posts:1", "text": "raw parent from a follow-up plan",
++             "created_at": _bago(0.3), "author_id": "601", "lang": "en",
++             "reply_settings": "everyone",
++             "public_metrics": {"impression_count": 650, "like_count": 2, "reply_count": 0,
++                                "repost_count": 0}},
++        ],
++        "includes": {
++            "users": [{"id": "601", "username": "rawfifteen", "name": "Raw Fifteen",
++                       "public_metrics": {"followers_count": 1200}},
++                      {"id": "602", "username": "rawreply"}],
++            "posts": [{"id": "76002", "text": "quoted from includes.posts", "author_id": "602"}],
++        },
++        "threads": {
++            "76001": [{"id": "76012", "author_id": "602", "text": "direct reply", "likes": 2,
++                       "created_at": _bago(0.2),
++                       "referenced_posts": [{"type": "replied_to", "id": "76001"}]}],
++            "76005": [],
++            "76010": [{"id": "76013", "author_id": "602", "text": "reply to another parent",
++                       "likes": 1, "created_at": _bago(0.2),
++                       "referenced_posts": [{"type": "replied_to", "id": "76001"}]}],
++        },
++        "threads_unassigned": {"76010": [{"id": "76014"}]},
++    }
++    cand15, tone15, rep15 = parse_cold_bundle(raw15_doc, now_b, set(), 12.0)
++    by15 = {c["tweet_id"]: c for c in cand15["candidates"]}
++    assert set(by15) == {"76001", "76005", "76010", "76011"}, by15
++    assert rep15["retained"] == 4 and rep15["held"] == 1, rep15
++    assert rep15["held_ids"] == ["76005"], rep15
++    assert rep15["unread_thread_ids"] == ["76005", "76010"], rep15
++    assert rep15["x_reads_used"] == 4 and rep15["bundle_stats"]["thread_queries"] == 2
++    assert rep15["threads_unassigned"] == 1 and rep15["threads_unassigned_replies"] == 1
++    assert rep15["drops"]["retweet"] == 1 and rep15["drops"]["reply"] == 1, rep15
++    assert rep15["drops"]["missing_metrics"] == 1 and rep15["drops"]["excluded"] == 1, rep15
++    assert cand15["fetched_at"] == "2026-12-14T11:00:00Z", cand15["fetched_at"]
++    assert by15["76001"]["quoted"]["text"] == "quoted from includes.posts"
++    assert by15["76001"]["reposts"] == 0 and by15["76001"]["created_at"].endswith("Z")
++    assert by15["76001"]["source"] == "lane:coding-agents"
++    assert by15["76005"]["source"] == "breakout list" and by15["76011"]["source"] == "followup"
++    assert by15["76010"]["source"] == "lane:x-creator-growth"
++    assert by15["76005"]["holds"] == ["unresolved quote join"], by15["76005"]["holds"]
++    assert tone15["76001"]["unread"] is False and tone15["76001"]["found"] == 1
++    assert tone15["76005"]["unread"] is True and tone15["76010"]["unread"] is True
++    follow15 = build_followup_plan(cand15, tone15, 12.0)
++    assert follow15["schema"] == "vps.cold_followup.v1"
++    assert follow15["source_bundle_id"] == raw15_id and follow15["max_age_h"] == 12
++    assert follow15["created_at"].endswith("Z")
++    assert [p["id"] for p in follow15["post_ids"]] == ["76005"]
++    assert follow15["post_ids"][0]["source"] == "breakout list"
++    assert follow15["post_ids"][0]["reasons"] == ["unresolved quote join"]
++    assert [t["id"] for t in follow15["threads"]] == ["76005", "76010"]
++    assert all(t["replies"] == 1 and isinstance(t["created_at"], str) for t in follow15["threads"])
++    for bad_ts in ("2026-12-14T11:00:00", "2026-12-14T11:00:00+03:00"):
++        try:
++            parse_cold_bundle(dict(raw15_doc, fetched_at=bad_ts), now_b, set(), 12.0)
++            raise AssertionError(f"raw fetched_at {bad_ts} must be refused")
++        except ValueError:
++            pass
++    conflict15 = {"id": "vps-20261214T150200-aa17", "kind": "cold_hunt_bundle", "ok": True,
++                  "source": "grokbot-x-api", "fetched_at": "2026-12-14T11:00:00Z",
++                  "x_reads_used": 1, "stats": {}, "manual_replies": [],
++                  "parents": [{"id": "76100", "source": "manual", "text": "conflict",
++                               "created_at": _bago(0.5),
++                               "public_metrics": {"impression_count": 700, "like_count": 3,
++                                                  "reply_count": 0, "repost_count": 2,
++                                                  "retweet_count": 3}}],
++                  "threads": {}}
++    try:
++        parse_cold_bundle(conflict15, now_b, set(), 12.0)
++        raise AssertionError("unequal repost/retweet counts must be refused")
++    except ValueError as e:
++        assert "disagree" in str(e), e
++    unknown15 = {"id": "vps-20261214T150201-aa18", "kind": "cold_hunt_bundle", "ok": True,
++                 "source": "grokbot-x-api", "fetched_at": "2026-12-14T11:00:00Z",
++                 "x_reads_used": 1, "stats": {}, "manual_replies": [],
++                 "parents": [{"id": "76101", "_spec": "unknown:spec", "text": "no source",
++                              "created_at": _bago(0.5),
++                              "public_metrics": {"impression_count": 700, "like_count": 3,
++                                                 "reply_count": 0, "repost_count": 0}}],
++                 "threads": {}}
++    try:
++        parse_cold_bundle(unknown15, now_b, set(), 12.0)
++        raise AssertionError("an unknown _spec must not guess a source")
++    except ValueError as e:
++        assert "no discovery source" in str(e), e
++
++    real_load_excl15 = globals()["load_exclusions"]
++    try:
++        globals()["load_exclusions"] = lambda *a, **k: set()
++        inbox15 = tmp / f"{raw15_id}.json"
++        _atomic_write_json(inbox15, raw15_doc)
++        out_c15, out_t15, out_f15 = tmp / "raw15-c.json", tmp / "raw15-t.json", tmp / "raw15-f.json"
++        buf15 = __import__("io").StringIO()
++        with __import__("contextlib").redirect_stdout(buf15):
++            rc15 = unpack_bundle_cmd([str(inbox15), "--out-candidates", str(out_c15),
++                                      "--out-tones", str(out_t15),
++                                      "--out-followup", str(out_f15)], now=now_b)
++        text15 = buf15.getvalue()
++        assert rc15 == 0, text15
++        assert "usage 4 X read(s) in the bundle" in text15
++        assert "discovery_specs=8" in text15 and "thread_queries=2" in text15
++        assert "target not reachable (4/30); no padding" in text15, text15
++        assert "held 1 candidate(s): 76005" in text15
++        assert "unread positive-reply thread(s): 76005, 76010" in text15
++        assert "threads_unassigned 1 group(s), 1 reply row(s)" in text15
++        assert "follow-up plan" in text15 and str(out_f15) in text15
++        assert len(json.loads(out_c15.read_text())["candidates"]) == 4
++        disk_f15 = json.loads(out_f15.read_text())
++        assert disk_f15["schema"] == "vps.cold_followup.v1"
++        assert disk_f15["source_bundle_id"] == raw15_id
++        assert [p["id"] for p in disk_f15["post_ids"]] == ["76005"]
++        assert [t["id"] for t in disk_f15["threads"]] == ["76005", "76010"]
++        assert all(t["replies"] == 1 for t in disk_f15["threads"])
++        before15 = {p: p.read_text() for p in (out_c15, out_t15, out_f15)}
++        with __import__("contextlib").redirect_stdout(__import__("io").StringIO()):
++            assert unpack_bundle_cmd([str(inbox15), "--out-candidates", str(out_c15),
++                                      "--out-tones", str(out_t15),
++                                      "--out-followup", str(out_c15)], now=now_b) == 1
++            assert unpack_bundle_cmd([str(inbox15), "--out-candidates", str(out_c15),
++                                      "--out-tones", str(out_t15), "--target", "0"],
++                                     now=now_b) == 1
++            assert unpack_bundle_cmd([str(inbox15), "--out-candidates", str(out_c15),
++                                      "--out-tones", str(out_t15), "--target", "30.0"],
++                                     now=now_b) == 1
++        assert all(p.read_text() == before15[p] for p in before15)
++        surplus_rows15 = [_bp(i, replies=0) for i in range(31)]
++        surplus_doc15 = _bundle(surplus_rows15, {})
++        surplus_doc15["id"] = "vps-20261214T150300-aa19"
++        surplus_inbox15 = tmp / f"{surplus_doc15['id']}.json"
++        _atomic_write_json(surplus_inbox15, surplus_doc15)
++        out_cs15, out_ts15 = tmp / "surplus-c.json", tmp / "surplus-t.json"
++        buf_s15 = __import__("io").StringIO()
++        with __import__("contextlib").redirect_stdout(buf_s15):
++            rc_s15 = unpack_bundle_cmd([str(surplus_inbox15), "--out-candidates", str(out_cs15),
++                                        "--out-tones", str(out_ts15), "--target", "30"],
++                                       now=now_b)
++        text_s15 = buf_s15.getvalue()
++        assert rc_s15 == 0, text_s15
++        assert "surplus +1 kept" in text_s15, text_s15
++        assert len(json.loads(out_cs15.read_text())["candidates"]) == 31
++    finally:
++        globals()["load_exclusions"] = real_load_excl15
++
+     # derive the number from the assertion groups actually present, so it cannot drift from reality
+     _body = selfcheck.__doc__ or ""
+-    _n = 17
++    _n = 18
+     print(f"cold_hunt_helper selfcheck: OK ({_n} checks)")
+     return 0
+ 
+@@ -4064,6 +4381,17 @@
+     return values, rest, None
+ 
+ 
++def _flag_whole(raw, flag: str, minimum: int = 1):
++    """A whole number from a flag value, else (None, message)."""
++    s = str(raw).strip()
++    if not re.fullmatch(r"[0-9]+", s):
++        return None, f"{flag} needs a whole number, for example {flag} 30"
++    val = int(s)
++    if val < minimum:
++        return None, f"{flag} must be at least {minimum}"
++    return val, None
++
++
+ def _flag_float(raw, flag: str):
+     """A finite float from a flag value, else (None, message)."""
+     try:

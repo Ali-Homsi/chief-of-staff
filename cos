@@ -1,0 +1,4 @@
+#!/bin/bash
+# Shell entry: `~/cos-agent/cos` (interactive) or `~/cos-agent/cos "message"` (one turn)
+cd "$(dirname "$0")"
+if [ $# -eq 0 ]; then exec python3 cos.py chat; else exec python3 cos.py ask "$*"; fi

@@ -1,0 +1,878 @@
+[
+ {
+  "id": "indie-saas-growth",
+  "name": "Indie SaaS growth",
+  "queries": [
+   "\"indie saas\" -is:retweet -is:reply lang:en",
+   "\"saas growth\" -is:retweet -is:reply lang:en",
+   "\"bootstrapped saas\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "shipping-ai-tools",
+  "name": "Shipping AI tools",
+  "queries": [
+   "\"shipped\" \"ai tool\" -is:retweet -is:reply lang:en",
+   "\"launched\" \"ai app\" -is:retweet -is:reply lang:en",
+   "\"built an ai\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "coding-agents",
+  "name": "Coding agents",
+  "queries": [
+   "\"coding agent\" -is:retweet -is:reply lang:en",
+   "\"ai coding agent\" -is:retweet -is:reply lang:en",
+   "\"agentic coding\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 5,
+  "keepers": 2,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "x-creator-growth",
+  "name": "X creator growth",
+  "queries": [
+   "\"grow on X\" -is:retweet -is:reply lang:en",
+   "\"growing on X\" -is:retweet -is:reply lang:en",
+   "\"X payouts\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "app-launches",
+  "name": "App launches",
+  "queries": [
+   "\"launched my app\" -is:retweet -is:reply lang:en",
+   "\"just launched\" app -is:retweet -is:reply lang:en",
+   "\"app launch\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 2,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "solo-founder-lessons",
+  "name": "Solo founder lessons",
+  "queries": [
+   "\"solo founder\" -is:retweet -is:reply lang:en",
+   "\"indie hacker\" -is:retweet -is:reply lang:en",
+   "\"bootstrapped\" founder -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 3,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "cursor-claude-workflows",
+  "name": "Cursor/Claude workflows",
+  "queries": [
+   "\"cursor\" workflow -is:retweet -is:reply lang:en",
+   "\"cursor\" claude -is:retweet -is:reply lang:en",
+   "\"cursor ide\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 10
+ },
+ {
+  "id": "build-in-public-updates",
+  "name": "Build in public updates",
+  "queries": [
+   "buildinpublic -is:retweet -is:reply lang:en",
+   "\"building in public\" -is:retweet -is:reply lang:en",
+   "\"build in public\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "app-store-testflight-pain",
+  "name": "App Store/TestFlight pain",
+  "queries": [
+   "\"app store\" review -is:retweet -is:reply lang:en",
+   "testflight -is:retweet -is:reply lang:en",
+   "\"app store\" rejection -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 3,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "vibe-coding-ai-app-builders",
+  "name": "Vibe coding & AI app builders",
+  "queries": [
+   "\"vibe coding\" -is:retweet -is:reply lang:en",
+   "lovable app -is:retweet -is:reply lang:en",
+   "replit \"vibe\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "distribution-for-builders",
+  "name": "Distribution for builders",
+  "queries": [
+   "\"got my first users\" -is:retweet -is:reply lang:en",
+   "\"how I got users\" -is:retweet -is:reply lang:en",
+   "distribution \"indie\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 3,
+  "active": true,
+  "priority": 7
+ },
+ {
+  "id": "small-account-monetization",
+  "name": "Small-account monetization",
+  "queries": [
+   "\"small account\" monetiz -is:retweet -is:reply lang:en",
+   "\"creator payouts\" -is:retweet -is:reply lang:en",
+   "\"monetize\" \"small account\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 7
+ },
+ {
+  "id": "side-projects-9-to-5",
+  "name": "Side projects / 9-to-5",
+  "queries": [
+   "\"side project\" -is:retweet -is:reply lang:en",
+   "\"after my 9-5\" -is:retweet -is:reply lang:en",
+   "\"quit my job\" built -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 7
+ },
+ {
+  "id": "ai-agent-workflows-automation",
+  "name": "AI agent workflows & automation",
+  "queries": [
+   "\"ai agent\" workflow -is:retweet -is:reply lang:en",
+   "\"ai agent\" automati -is:retweet -is:reply lang:en",
+   "\"ai agents\" built -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 2,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "claude-code-codex-gemini-cli",
+  "name": "Claude Code/Codex/Gemini CLI",
+  "queries": [
+   "\"claude code\" -is:retweet -is:reply lang:en",
+   "\"codex\" cli -is:retweet -is:reply lang:en",
+   "\"gemini cli\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 5,
+  "keepers": 3,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 10,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "first-customers-first-revenue",
+  "name": "First customers & first revenue",
+  "queries": [
+   "\"first customer\" -is:retweet -is:reply lang:en",
+   "\"first revenue\" -is:retweet -is:reply lang:en",
+   "\"hit\" mrr -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 2,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 9,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "saas-pricing",
+  "name": "SaaS pricing",
+  "queries": [
+   "\"saas pricing\" -is:retweet -is:reply lang:en",
+   "\"pricing page\" -is:retweet -is:reply lang:en",
+   "\"raised prices\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "landing-pages-conversion",
+  "name": "Landing pages & conversion",
+  "queries": [
+   "\"landing page\" conversion -is:retweet -is:reply lang:en",
+   "\"signup rate\" -is:retweet -is:reply lang:en",
+   "\"conversion rate\" landing -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "micro-saas-chrome-extensions",
+  "name": "micro-SaaS & Chrome extensions",
+  "queries": [
+   "\"micro saas\" -is:retweet -is:reply lang:en",
+   "\"chrome extension\" launched -is:retweet -is:reply lang:en",
+   "\"chrome extension\" revenue -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "new-model-ai-tool-releases",
+  "name": "New model/AI tool releases for builders",
+  "queries": [
+   "\"new model\" coding -is:retweet -is:reply lang:en",
+   "\"just released\" claude -is:retweet -is:reply lang:en",
+   "\"gpt\" \"for coding\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "content-systems-for-builders",
+  "name": "Content systems for builders",
+  "queries": [
+   "\"content system\" -is:retweet -is:reply lang:en",
+   "\"content engine\" -is:retweet -is:reply lang:en",
+   "\"batch content\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "mvp-scoping-shipping-fast",
+  "name": "MVP scoping & shipping fast",
+  "queries": [
+   "\"shipped an mvp\" -is:retweet -is:reply lang:en",
+   "\"mvp in\" days -is:retweet -is:reply lang:en",
+   "\"ship fast\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 2,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "solo-dev-tech-stacks",
+  "name": "Solo dev tech stacks",
+  "queries": [
+   "supabase \"next.js\" -is:retweet -is:reply lang:en",
+   "expo supabase -is:retweet -is:reply lang:en",
+   "\"next.js\" \"solo\" stack -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "mobile-app-dev-expo",
+  "name": "Mobile app dev & Expo/React Native",
+  "queries": [
+   "\"expo\" app -is:retweet -is:reply lang:en",
+   "\"react native\" shipped -is:retweet -is:reply lang:en",
+   "\"react native\" expo -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 2,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "bugs-outages-production-incidents",
+  "name": "Bugs, outages & production incidents",
+  "queries": [
+   "\"production\" outage -is:retweet -is:reply lang:en",
+   "\"prod is down\" -is:retweet -is:reply lang:en",
+   "\"hotfix\" shipped -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "seo-programmatic-seo",
+  "name": "SEO & programmatic SEO for small products",
+  "queries": [
+   "\"programmatic seo\" -is:retweet -is:reply lang:en",
+   "seo indie -is:retweet -is:reply lang:en",
+   "\"organic traffic\" saas -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "small-budget-paid-ads",
+  "name": "Small-budget paid ads",
+  "queries": [
+   "\"google ads\" startup -is:retweet -is:reply lang:en",
+   "\"meta ads\" budget -is:retweet -is:reply lang:en",
+   "\"$100\" ads -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 1,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "waitlists-pre-launch-validation",
+  "name": "Waitlists & pre-launch validation",
+  "queries": [
+   "\"waitlist\" launched -is:retweet -is:reply lang:en",
+   "\"pre-launch\" waitlist -is:retweet -is:reply lang:en",
+   "\"validated\" waitlist -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "hooks-viral-post-breakdowns",
+  "name": "Hooks & viral post breakdowns",
+  "queries": [
+   "\"this hook\" -is:retweet -is:reply lang:en",
+   "\"viral post\" breakdown -is:retweet -is:reply lang:en",
+   "\"why this post\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "first-1k-followers",
+  "name": "First 1k followers",
+  "queries": [
+   "\"first 1k followers\" -is:retweet -is:reply lang:en",
+   "\"0 to 1000 followers\" -is:retweet -is:reply lang:en",
+   "\"hit 1k followers\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "newsletters-owning-audience",
+  "name": "Newsletters & owning your audience",
+  "queries": [
+   "\"started a newsletter\" -is:retweet -is:reply lang:en",
+   "beehiiv -is:retweet -is:reply lang:en",
+   "\"own your audience\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "dev-personal-brand",
+  "name": "Dev personal brand",
+  "queries": [
+   "\"personal brand\" developer -is:retweet -is:reply lang:en",
+   "\"developer\" \"personal brand\" -is:retweet -is:reply lang:en",
+   "\"dev brand\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "selling-buying-small-apps",
+  "name": "Selling/buying small apps",
+  "queries": [
+   "acquire.com -is:retweet -is:reply lang:en",
+   "flippa -is:retweet -is:reply lang:en",
+   "\"sold my app\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 2,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "ai-wrapper-debate",
+  "name": "AI wrapper debate",
+  "queries": [
+   "\"ai wrapper\" -is:retweet -is:reply lang:en",
+   "\"just a wrapper\" -is:retweet -is:reply lang:en",
+   "wrapper saas -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 2,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "prompt-engineering-tips",
+  "name": "Prompt engineering tips",
+  "queries": [
+   "\"prompt engineering\" -is:retweet -is:reply lang:en",
+   "\"system prompt\" -is:retweet -is:reply lang:en",
+   "\"prompt\" \"claude code\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 1,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "founder-burnout",
+  "name": "Founder burnout",
+  "queries": [
+   "\"founder burnout\" -is:retweet -is:reply lang:en",
+   "\"burned out\" startup -is:retweet -is:reply lang:en",
+   "\"almost quit\" startup -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 3,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "grok-grok-bot-workflows",
+  "name": "Grok & Grok Bot workflows",
+  "queries": [
+   "\"grok bot\" -is:retweet -is:reply lang:en",
+   "\"grok bots\" -is:retweet -is:reply lang:en",
+   "\"grok\" workflow -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 4,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 8,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "mcp-servers-tool-integrations",
+  "name": "MCP servers & tool integrations",
+  "queries": [
+   "\"mcp server\" -is:retweet -is:reply lang:en",
+   "\"model context protocol\" -is:retweet -is:reply lang:en",
+   "mcp claude -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 7,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "local-llms",
+  "name": "Local LLMs",
+  "queries": [
+   "\"local llm\" -is:retweet -is:reply lang:en",
+   "ollama -is:retweet -is:reply lang:en",
+   "\"run locally\" llm -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "ai-voice-video-tools",
+  "name": "AI voice & video tools for creators",
+  "queries": [
+   "elevenlabs -is:retweet -is:reply lang:en",
+   "heygen -is:retweet -is:reply lang:en",
+   "\"ai video\" short -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 4,
+  "keepers": 2,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "ai-image-generation-content",
+  "name": "AI image generation for content",
+  "queries": [
+   "\"ai image\" content -is:retweet -is:reply lang:en",
+   "midjourney post -is:retweet -is:reply lang:en",
+   "\"image gen\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "stripe-payments",
+  "name": "Stripe & payments",
+  "queries": [
+   "stripe saas -is:retweet -is:reply lang:en",
+   "\"stripe\" billing -is:retweet -is:reply lang:en",
+   "\"payments\" stripe -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 2,
+  "keepers": 2,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "indie-game-dev",
+  "name": "Indie game dev",
+  "queries": [
+   "\"indie game\" dev -is:retweet -is:reply lang:en",
+   "\"indie game\" launched -is:retweet -is:reply lang:en",
+   "\"shipped\" \"indie game\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 3,
+  "active": false,
+  "priority": 4,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "design-for-devs-ui-polish",
+  "name": "Design for devs & UI polish",
+  "queries": [
+   "\"ui polish\" -is:retweet -is:reply lang:en",
+   "\"designed the\" app -is:retweet -is:reply lang:en",
+   "\"tailwind\" landing -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "x-algorithm-changes-reach-tests",
+  "name": "X algorithm changes & reach tests",
+  "queries": [
+   "\"x algorithm\" -is:retweet -is:reply lang:en",
+   "\"impressions dropped\" -is:retweet -is:reply lang:en",
+   "\"reach test\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 2,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "reply-game-engagement-strategy",
+  "name": "Reply game & engagement strategy",
+  "queries": [
+   "\"reply game\" -is:retweet -is:reply lang:en",
+   "\"reply\" \"followers\" x -is:retweet -is:reply lang:en",
+   "\"engagement strategy\" x -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 7,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "analytics-screenshots-growth-charts",
+  "name": "Analytics screenshots & growth charts",
+  "queries": [
+   "\"analytics\" screenshot -is:retweet -is:reply lang:en",
+   "\"mrr\" chart -is:retweet -is:reply lang:en",
+   "\"follower\" chart -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "reddit-community-led-growth",
+  "name": "Reddit & community-led growth",
+  "queries": [
+   "\"reddit\" \"first users\" -is:retweet -is:reply lang:en",
+   "\"community led growth\" -is:retweet -is:reply lang:en",
+   "\"posted on reddit\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 2,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 2,
+  "active": false,
+  "priority": 6,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "digital-products-templates-courses",
+  "name": "Digital products (templates, courses)",
+  "queries": [
+   "\"sold a template\" -is:retweet -is:reply lang:en",
+   "\"digital product\" revenue -is:retweet -is:reply lang:en",
+   "\"launched a course\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "customer-support-user-feedback",
+  "name": "Customer support & user feedback",
+  "queries": [
+   "\"user feedback\" product -is:retweet -is:reply lang:en",
+   "\"support tickets\" -is:retweet -is:reply lang:en",
+   "\"customers told me\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 3,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "productivity-deep-work-builders",
+  "name": "Productivity & deep work for builders",
+  "queries": [
+   "\"deep work\" founder -is:retweet -is:reply lang:en",
+   "\"maker schedule\" -is:retweet -is:reply lang:en",
+   "\"productivity\" indie -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 3,
+  "active": false,
+  "priority": 5,
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ },
+ {
+  "id": "topup-2026-11-29",
+  "name": "Top-up queries 29 Nov 2026",
+  "queries": [
+   "\"tiktok slideshow\" -is:retweet -is:reply lang:en",
+   "\"computer use\" agent -is:retweet -is:reply lang:en",
+   "seedance -is:retweet -is:reply lang:en",
+   "\"slideshow\" app -is:retweet -is:reply lang:en",
+   "\"ffmpeg\" claude -is:retweet -is:reply lang:en",
+   "\"fable\" claude -is:retweet -is:reply lang:en",
+   "\"blender\" \"claude code\" -is:retweet -is:reply lang:en",
+   "\"gpt-6.2\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:20:29Z",
+  "runs": 1,
+  "passes": 16,
+  "keepers": 11,
+  "zero_streak": 0,
+  "active": false,
+  "priority": 8,
+  "source": "topup-2026-11-29",
+  "paused_reason": "Ali 2026-11-29 21:40: cold topics limited to original 14"
+ }
+]

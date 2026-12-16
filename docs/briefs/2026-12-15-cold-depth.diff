@@ -1,0 +1,78 @@
+--- docs/briefs/2026-12-15-cold-depth-before.txt	2026-12-15 14:11:42.500862163 +0100
++++ grok_bridge.py	2026-12-15 14:13:11.764807059 +0100
+@@ -40,6 +40,7 @@
+ COLD_LIMIT = 512  # whole X query string, the documented 512-character API limit
+ COLD_MAX_RESULTS = 100
+ COLD_REPLIES_MAX = 6  # cold_hunt_helper samples [:6] (helper line 780); greedy packer assumes no more
++COLD_WATCH_GROUP_MAX = 10  # balanced watchlist search groups; larger groups crowd out their own terms
+ COLD_FILTERS = "-is:retweet -is:reply lang:en"
+ COLD_NEGATIVES = ('-"github repos" -"github repositories" -"github projects" -"ai tools" '
+                   '-"open source tools" -"tools for"')
+@@ -889,11 +890,18 @@
+     lane_rows = parse_lanes(lanes)
+     discovery = [{"key": "breakout", "source": "breakout list", "list_id": COLD_BREAKOUT_LIST_ID,
+                   "max_results": COLD_MAX_RESULTS}]
+-    n = 0
+-    for group in pack_queries(["from:" + h for h in handles], COLD_SUFFIX, wrap=False):
+-        n += 1
+-        discovery.append({"key": f"watch:{n}", "source": "watchlist.md", "query": group,
+-                          "max_results": COLD_MAX_RESULTS})
++    # Balanced watchlist groups: ceil(N/10) contiguous slices in roster order, earlier slices one handle larger.
++    group_count = -(-len(handles) // COLD_WATCH_GROUP_MAX)
++    base, remainder = divmod(len(handles), group_count)
++    n, pos = 0, 0
++    for gi in range(group_count):
++        size = base + (1 if gi < remainder else 0)
++        slice_handles = handles[pos:pos + size]
++        pos += size
++        for group in pack_queries(["from:" + h for h in slice_handles], COLD_SUFFIX, wrap=False):
++            n += 1
++            discovery.append({"key": f"watch:{n}", "source": "watchlist.md", "query": group,
++                              "max_results": COLD_MAX_RESULTS})
+     for lid, clauses in lane_rows:
+         for i, group in enumerate(pack_queries(clauses, COLD_SUFFIX, wrap=True), 1):
+             discovery.append({"key": f"lane:{lid}:{i}", "source": f"lane:{lid}", "query": group,
+@@ -1593,6 +1601,43 @@
+     assert "target" not in g and "target" not in payload  # local progress metadata only
+     assert "followup" not in payload
+ 
++    # 2b. Balanced watchlist groups: ceil(N/10) contiguous slices in roster order, keys numbered from 1 across
++    # splits, terms flattened back to the exact input order once, every query inside 512 with one suffix.
++    def handles_for(count):
++        return ["u" + str(i).zfill(14) for i in range(count)]  # 15 characters: the longest legal handle
++
++    assert len(handles_for(1)[0]) == 15 and HANDLE_RE.match(handles_for(1)[0])
++    reference = build_cold_bundle("vps-20261214T120000-ab12", ["Alpha1"], lanes_fix, [], {})
++    for total, expected_sizes in ((1, [1]), (10, [10]), (11, [6, 5]), (103, [10] * 4 + [9] * 7)):
++        roster = handles_for(total)
++        grouped = build_cold_bundle("vps-20261214T120000-ab12", roster, lanes_fix, [], {})
++        watch = [d for d in grouped["discovery"] if d["key"].startswith("watch:")]
++        assert [d["key"] for d in watch] == ["watch:%d" % i for i in range(1, len(watch) + 1)], watch
++        assert [d["query"].count("from:") for d in watch] == expected_sizes, (total, watch)
++        assert all(d["source"] == "watchlist.md" and d["max_results"] == COLD_MAX_RESULTS for d in watch)
++        flattened = []
++        for d in watch:
++            assert len(d["query"]) <= COLD_LIMIT, (total, d["key"], len(d["query"]))
++            assert d["query"].endswith(COLD_SUFFIX) and d["query"].count(COLD_SUFFIX) == 1, d["query"]
++            inner = d["query"][1:-(len(COLD_SUFFIX) + 1)]
++            assert not any("(" in part for part in inner.split(" OR ")), d["query"]
++            flattened.extend(part[len("from:"):] for part in inner.split(" OR "))
++        assert flattened == roster, (total, flattened)
++        assert len(set(flattened)) == len(roster)
++        if total == 103:
++            assert len(watch) == 11 and len(grouped["discovery"]) == 16, grouped["discovery"]
++            assert [d for d in grouped["discovery"] if not d["key"].startswith("watch:")] == \
++                [d for d in reference["discovery"] if not d["key"].startswith("watch:")]
++
++    # 2c. Read ceilings: an explicit 110 thread ceiling rides inside the unchanged 50-read default; no target sent.
++    hunts = build_cold_bundle("vps-20261214T120000-ab12", handles_for(103), lanes_fix, [],
++                              {"max_thread_candidates": 110})
++    assert hunts["gate1"]["max_thread_candidates"] == 110, hunts["gate1"]
++    assert hunts["gate1"]["max_api_reads"] == 50, hunts["gate1"]
++    assert "target" not in hunts and "target" not in hunts["gate1"]
++    assert reference["gate1"]["max_thread_candidates"] == 75, reference["gate1"]
++    assert "target" not in reference and "target" not in reference["gate1"]
++
+     # 3. 512/513 character boundaries, and a term that has to wait for the next group.
+     assert len(pack_queries(["a" * 510], "", wrap=False)[0]) == 512
+     try:
