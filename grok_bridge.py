@@ -1487,12 +1487,15 @@ def _idea_result_check(res, rid, keys):
         return False, "result is not strict finite JSON", keys, None
     if res.get("id") != rid:
         return False, "result id mismatch", keys, None
-    if res.get("kind") != "x_fetch":
+    kind = res.get("kind")
+    if kind is None and isinstance(res.get("results"), dict):
+        kind = "x_fetch"
+    if kind != "x_fetch":
         return False, "result kind mismatch", keys, None
     fetched = _idea_stamp(res.get("fetched_at"))
     if fetched is None:
         return False, "result fetched_at is missing or malformed", keys, None
-    data = res.get("data")
+    data = res.get("data") if isinstance(res.get("data"), dict) else res.get("results")
     errors, malformed = _idea_collect_errors(res, set(keys))
     if res.get("ok") is not True:
         if malformed:

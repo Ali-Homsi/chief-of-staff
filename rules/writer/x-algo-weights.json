@@ -1,16 +1,17 @@
 {
   "source": "https://github.com/xai-org/x-algorithm/blob/main/home-mixer/params/param.rs",
   "commit": "e19d150d054046b0df526ebd21ac50d818167626",
-  "commit_date": "2026-12-05 21:50 Damascus",
-  "read_at": "2026-12-07 19:20 Damascus",
+  "commit_date": "2026-12-16 Damascus (via @ThePeterMick & @Denche2005 open-source commit analysis)",
+  "read_at": "2026-12-16 14:30 Damascus",
   "note": "Weights multiply the PREDICTED PROBABILITY of each action for one viewer, then sum. They are not multipliers on counts. param.rs itself says reading report -234 against like 0.708 as 'one report cancels N likes' is wrong. Never write 'one mute erases N likes' or 'Nx' as if it were a count multiplier.",
   "max_post_age_hours": 48,
   "max_post_age_source": "home-mixer/params/config.rs MAX_POST_AGE = 48 * 60 * 60, applied by home-mixer/filters/age_filter.rs",
   "weights": {
+    "post_video": 25.0,
     "share_via_copy_link": 20.0,
     "reply": 5.0,
     "bidirectional_follow_reply_boost": 15.0,
-    "quote": 5.0,
+    "quote": 7.0,
     "share_via_dm": 5.0,
     "follow_author": 4.0,
     "share": 2.118,
@@ -24,6 +25,7 @@
     "quoted_click": 0.05,
     "post_unexplored": 0.015,
     "cont_dwell_time": 0.0075,
+    "video_watch_time": 0.005,
     "profile_click": 0.0,
     "video_open": 0.0,
     "vqv": 0.0,
@@ -31,9 +33,9 @@
     "grok_analyze": 0.0,
     "not_dwelled": -0.02,
     "block_author": -31.2,
-    "not_interested": -55.72,
+    "not_interested": -61.8,
     "mute_author": -58.8,
     "report": -234.0
   },
-  "allowed_number_tokens": ["20", "5", "15", "4", "2.118", "2.1", "1", "0.708", "0.7", "0.385", "0.274", "0.27", "0.2", "0.05", "0.02", "31.2", "55.72", "55.7", "58.8", "234", "48"]
+  "allowed_number_tokens": ["25", "20", "7", "5", "15", "4", "2.118", "2.1", "1", "0.708", "0.7", "0.385", "0.274", "0.27", "0.2", "0.05", "0.02", "0.0075", "0.005", "31.2", "55.72", "55.7", "61.8", "58.8", "234", "48"]
 }

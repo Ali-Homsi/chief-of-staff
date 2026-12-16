@@ -238,8 +238,8 @@ def normalize_row(raw: dict, *, key: str, includes: dict, fetched_at: str,
     author_id = row.get("author_id") or author.get("id") or user.get("id")
     author_id = str(author_id) if isinstance(author_id, (str, int)) and not isinstance(author_id, bool) else None
     local = users_by_id.get(author_id) if author_id else None
-    handle = (canon_handle(author.get("username") or author.get("screen_name") or row.get("username")
-                           or row.get("handle") or user.get("username")) or
+    handle = (canon_handle(author.get("username") or author.get("screen_name") or row.get("author_handle")
+                           or row.get("username") or row.get("handle") or user.get("username")) or
               (canon_handle(local.get("username") or local.get("screen_name")) if isinstance(local, dict) else ""))
     if not handle or not HANDLE_VALID_RE.fullmatch(handle):
         return None
@@ -393,22 +393,30 @@ def _decode_page(value, key: str, stack: list[dict], depth: int = 0):
 
 
 def normalize_page(page, *, key: str, includes: dict, fetched_at: str,
-                   now: datetime | None = None) -> list[dict]:
+                   now: datetime | None = None, includes_adapted: bool = False,
+                   base_users: dict | None = None) -> list[dict]:
     """Normalize one page (raw list, keyed dict, or {data, includes}) into canonical rows.
 
     Includes are context only and are never returned as discoveries. Global, keyed and
     page-local users resolve author_id handles, with page-local objects taking precedence.
     """
-    global_inc = _safe_adapt_includes(includes)
+    global_inc = includes if (includes_adapted and isinstance(includes, dict)) else _safe_adapt_includes(includes)
     entries = _decode_page(page, key, [], 0)[0]
+    if base_users is not None:
+        base_users_by_id = base_users
+    else:
+        base_users_by_id = {}
+        _apply_include_users(base_users_by_id, global_inc, key)
     out: list[dict] = []
     for item, stack in entries:
         if not isinstance(item, dict):
             continue
-        users_by_id: dict = {}
-        _apply_include_users(users_by_id, global_inc, key)
-        for inc in stack:
-            _apply_include_users(users_by_id, inc, key)
+        if stack:
+            users_by_id: dict = dict(base_users_by_id)
+            for inc in stack:
+                _apply_include_users(users_by_id, inc, key)
+        else:
+            users_by_id = base_users_by_id
         norm = normalize_row(item, key=key, includes=global_inc, fetched_at=fetched_at,
                              users_by_id=users_by_id, now=now)
         if norm is not None:
@@ -494,6 +502,8 @@ def _doc_meta(doc, path: Path, now: datetime) -> tuple[dict | None, str | None]:
     if path.name != f"{req_id}.json":
         return None, "filename_id_mismatch"
     kind = doc.get("kind")
+    if kind is None and isinstance(doc.get("results"), dict):
+        kind = "x_fetch"
     if kind not in ("x_fetch", "cold_hunt_bundle"):
         return None, "unsupported_kind"
     if not isinstance(doc.get("ok"), bool):
@@ -601,11 +611,33 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
                now: datetime) -> tuple[list[dict], set[str]]:
     rows: list[dict] = []
     covered: set[str] = set()
+    adapted_includes = _safe_adapt_includes(includes)
+    base_users_cache: dict[tuple[str, bool], dict] = {}
+    adapted_parent_inc: dict | None = None
 
-    def add_page(value, page_key: str, parent_id: str | None = None, extra_inc: dict | None = None) -> list[dict]:
-        page = value if extra_inc is None else {"data": value, "includes": extra_inc}
+    def _users_for(page_key: str, with_parent_inc: bool) -> dict:
+        cache_key = (page_key, with_parent_inc)
+        cached = base_users_cache.get(cache_key)
+        if cached is not None:
+            return cached
+        users_map: dict = {}
+        _apply_include_users(users_map, adapted_includes, page_key)
+        if with_parent_inc and isinstance(adapted_parent_inc, dict):
+            _apply_include_users(users_map, adapted_parent_inc, page_key)
+        base_users_cache[cache_key] = users_map
+        return users_map
+
+    def add_page(value, page_key: str, parent_id: str | None = None, use_parent_inc: bool = False) -> list[dict]:
         added = []
-        for entry in normalize_page(page, key=page_key, includes=includes, fetched_at=fetched_at, now=now):
+        for entry in normalize_page(
+            value,
+            key=page_key,
+            includes=adapted_includes,
+            fetched_at=fetched_at,
+            now=now,
+            includes_adapted=True,
+            base_users=_users_for(page_key, use_parent_inc),
+        ):
             if parent_id and not entry.get("parent_id"):
                 entry["parent_id"] = parent_id
             rows.append(entry)
@@ -615,6 +647,8 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
     parents = doc.get("parents")
     if isinstance(parents, dict) and "data" in parents:
         parent_inc = parents.get("includes") if isinstance(parents.get("includes"), dict) else None
+        if parent_inc:
+            adapted_parent_inc = _safe_adapt_includes(parent_inc)
         parent_items = parents.get("data")
         if isinstance(parent_items, dict):
             parent_items = [parent_items]
@@ -630,7 +664,7 @@ def _cold_rows(doc: dict, requested: list[str], key: str, includes: dict, fetche
             verified_key = raw_key if raw_key in requested else ""
             page_key = verified_key or key
             before = len(rows)
-            added = add_page([item], page_key, None, parent_inc)
+            added = add_page([item], page_key, None, adapted_parent_inc is not None)
             if verified_key and any(entry.get("_source_key") == verified_key for entry in added):
                 covered.add(verified_key)
             source_text = item.get("_source") if isinstance(item.get("_source"), str) else ""
@@ -747,14 +781,14 @@ def read_bundles(inbox_dir: Path, explicit: Path | None, now: datetime) -> tuple
                                 "covered": {key: meta["fetched_at"] for key in covered_set},
                                 "pending": pending, "explicit": is_explicit}
             continue
-        data = doc.get("data")
+        data = doc.get("data") if isinstance(doc.get("data"), dict) else doc.get("results")
         errors = _collect_key_errors(doc)
         covered: dict[str, str] = {}
         missing: list[str] = []
         failed_keys: list[str] = []
         pending = False
         if not isinstance(data, dict):
-            if "data" not in doc or data is None:
+            if ("data" not in doc and "results" not in doc) or data is None:
                 pending = True
             else:
                 missing = list(requested)
@@ -763,7 +797,7 @@ def read_bundles(inbox_dir: Path, explicit: Path | None, now: datetime) -> tuple
                                 "failed_keys": failed_keys, "missing": missing, "covered": covered,
                                 "pending": pending, "explicit": is_explicit}
             continue
-        includes = doc.get("includes") if isinstance(doc.get("includes"), dict) else {}
+        includes = _safe_adapt_includes(doc.get("includes")) if isinstance(doc.get("includes"), dict) else {}
         for key in requested:
             if key in errors:
                 missing.append(key)
@@ -779,7 +813,8 @@ def read_bundles(inbox_dir: Path, explicit: Path | None, now: datetime) -> tuple
                 missing.append(key)
                 continue
             covered[key] = meta["fetched_at"]
-            for entry in normalize_page(value, key=key, includes=includes, fetched_at=meta["fetched_at"], now=now):
+            for entry in normalize_page(value, key=key, includes=includes, fetched_at=meta["fetched_at"],
+                                        now=now, includes_adapted=True):
                 reconcile_snapshot(rows_by_id, entry)
         accepted[req_id] = {"id": req_id, "kind": meta["kind"], "fetched_at": meta["fetched_at"],
                             "doc": doc, "requested": list(requested), "failed": False,
@@ -1265,14 +1300,36 @@ def is_duplicate(row: dict, context: dict) -> tuple[bool, str | None]:
         return True, "exact_url"
     if url and (url in context.get("own_urls", set()) or url in context.get("dismissed_urls", set())):
         return True, "exact_url"
-    norm = " ".join(tokenize(str(row.get("text") or "")))
-    target_tokens = set(tokenize(str(row.get("text") or "")))
-    for prior in list(context.get("own_texts", [])) + list(context.get("dismissed_texts", [])):
-        if norm and norm == " ".join(tokenize(prior)):
-            return True, "normalized_text"
-        prior_tokens = set(tokenize(prior))
-        if len(target_tokens) >= 5 and len(prior_tokens) >= 5 and jaccard(target_tokens, prior_tokens) >= 0.8:
-            return True, "token_jaccard"
+    row_tokens_list = tokenize(str(row.get("text") or ""))
+    norm = " ".join(row_tokens_list)
+    target_tokens = set(row_tokens_list)
+    own_texts = context.get("own_texts") or []
+    dismissed_texts = context.get("dismissed_texts") or []
+    cache_sig = (id(own_texts), len(own_texts), id(dismissed_texts), len(dismissed_texts))
+    cache = context.get("_dup_text_cache")
+    if not isinstance(cache, tuple) or len(cache) != 3 or cache[0] != cache_sig:
+        prior_norms: set[str] = set()
+        prior_token_sets: list[set[str]] = []
+        for prior in list(own_texts) + list(dismissed_texts):
+            ptoks_list = tokenize(prior)
+            if ptoks_list:
+                prior_norms.add(" ".join(ptoks_list))
+                ptoks_set = set(ptoks_list)
+                if len(ptoks_set) >= 5:
+                    prior_token_sets.append(ptoks_set)
+        cache = (cache_sig, prior_norms, prior_token_sets)
+        context["_dup_text_cache"] = cache
+    _, prior_norms, prior_token_sets = cache
+    if norm and norm in prior_norms:
+        return True, "normalized_text"
+    tlen = len(target_tokens)
+    if tlen >= 5:
+        for prior_tokens in prior_token_sets:
+            plen = len(prior_tokens)
+            if plen * 5 < tlen * 4 or tlen * 5 < plen * 4:
+                continue
+            if jaccard(target_tokens, prior_tokens) >= 0.8:
+                return True, "token_jaccard"
     excluded = _hard_exclusion_reason(row, context)
     if excluded:
         return True, excluded

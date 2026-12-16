@@ -595,7 +595,7 @@ MEASURE_SCRIPT = """<script>
       var el = nodes[i];
       var rect = el.getBoundingClientRect();
       if (rect.width > 0 && (rect.left < -0.5 || rect.right > 1060.5)) { overflow = 1; }
-      if (typeof el.scrollWidth === "number" && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) { overflow = 1; }
+      if (!(el instanceof SVGElement) && typeof el.scrollWidth === "number" && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1) { overflow = 1; }
     }
     var svg = frame.querySelector("svg.diagram-svg");
     if (svg) {
@@ -1269,9 +1269,20 @@ def _chrome_argv(profile_dir, window_height, extra, uri):
     ]
 
 
+def _short_tempdir(prefix):
+    base = tempfile.gettempdir()
+    if len(base) > 40 and os.path.isdir("/tmp") and os.access("/tmp", os.W_OK):
+        return tempfile.TemporaryDirectory(prefix=prefix, dir="/tmp")
+    return tempfile.TemporaryDirectory(prefix=prefix)
+
+
 def _run_chrome(argv, runner):
     try:
         if runner is None:
+            env = None
+            if len(os.environ.get("TMPDIR", "")) > 40 and os.path.isdir("/tmp") and os.access("/tmp", os.W_OK):
+                env = dict(os.environ)
+                env["TMPDIR"] = "/tmp"
             proc = subprocess.run(
                 argv,
                 capture_output=True,
@@ -1279,6 +1290,7 @@ def _run_chrome(argv, runner):
                 encoding="utf-8",
                 errors="replace",
                 timeout=CHROME_TIMEOUT_S,
+                env=env,
             )
         else:
             proc = runner(argv, timeout=CHROME_TIMEOUT_S)
@@ -1330,7 +1342,7 @@ def measure_height(html_path, *, runner=None):
         raise RenderError("cannot read sheet HTML") from None
     _validate_clean_markup(markup)
     markup = _inject_measure_script(markup)
-    with tempfile.TemporaryDirectory(prefix="sheet-measure-") as workdir:
+    with _short_tempdir("sheet-measure-") as workdir:
         work = Path(workdir)
         temp_html = work / "measure.html"
         try:
@@ -2009,7 +2021,7 @@ def render(
     _check_output_paths(
         out, html_out, meta_out, allow_external=allow_external
     )
-    with tempfile.TemporaryDirectory(prefix="sheet-render-") as work:
+    with _short_tempdir("sheet-render-") as work:
         work_path = Path(work)
         measure_html = work_path / "measure.html"
         temp_html = work_path / "sheet.html"
