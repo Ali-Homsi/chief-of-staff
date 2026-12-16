@@ -860,10 +860,9 @@ def validate_spec(spec):
             "pills",
             "anchor_card",
             "sections",
-            "source_footer",
             "sheet_type",
         },
-        {"credit", "diagram", "bot_subject", "alt"},
+        {"credit", "diagram", "bot_subject", "alt", "source_footer"},
     )
     out = {}
     out["eyebrow"] = _s(obj["eyebrow"], "eyebrow", 80)
@@ -920,7 +919,10 @@ def validate_spec(spec):
     if len(set(types)) != len(types):
         raise SpecError("white layout types must be distinct")
     out["sections"] = blocks
-    out["source_footer"] = _validate_source_footer(obj["source_footer"])
+    if "source_footer" in obj and obj["source_footer"] is not None:
+        out["source_footer"] = _validate_source_footer(obj["source_footer"])
+    else:
+        out["source_footer"] = ""
     out["sheet_type"] = _s(obj["sheet_type"], "sheet_type", 32)
     if "alt" in obj:
         out["alt"] = _s(obj["alt"], "alt", 300)
@@ -1190,7 +1192,7 @@ def _build_html(s):
         [
             "</div>",
             '<div class="sheet-footer">',
-            f'<span class="footer-left">{emit(s["source_footer"])}</span>',
+            f'<span class="footer-left">{emit(s["source_footer"]) if s["source_footer"] else ""}</span>',
             f'<span class="footer-right">{emit(s["sheet_type"].upper() + " · @ALI_HOMSI")}</span>',
             "</div>",
             "</div>",
@@ -2592,7 +2594,7 @@ def selfcheck():
     mutate("mascot without bot_subject", lambda s: s.pop("bot_subject", None), bad_cases)
     mutate("mascot with bot_subject false", lambda s: s.__setitem__("bot_subject", False), bad_cases)
     mutate("nonbool bot_subject", lambda s: s.__setitem__("bot_subject", 1), bad_cases)
-    mutate("missing footer", lambda s: s.pop("source_footer", None), bad_cases)
+    mutate("empty footer", lambda s: s.__setitem__("source_footer", ""), bad_cases)
     mutate("footer without citation", lambda s: s.__setitem__("source_footer", "SOURCE: just a note"), bad_cases)
     mutate("footer repeated prefix", lambda s: s.__setitem__("source_footer", "SOURCE: SOURCE: https://example.com/x"), bad_cases)
     mutate("bad block type", lambda s: s["sections"][0].__setitem__("type", "grid"), bad_cases)

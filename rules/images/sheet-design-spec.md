@@ -43,7 +43,7 @@ Locked Dec 15, 2026 by Ali Homsi from the approved Lauren Tan skill-audit sheet 
    - **Dashed Closing Card (`.card.dashed`, `#FAF9F6`, `1.5px dashed #CFCBC1`):** final output, scorecard, verification gate, or takeaway grid (`.step4-grid`, 3 equal white boxes).
 
 3. **Sheet Footer & Watermark (Required on Every Sheet):**
-   - **`.sheet-footer`:** `10px` `JetBrains Mono` uppercase `#939088`, left = `SOURCE: <verified source or URL>` (mandatory whenever numbers appear), right = `<SHEET TYPE> · @ALI_HOMSI`.
+   - **`.sheet-footer`:** `10px` `JetBrains Mono` uppercase `#939088`, left = blank by default (include `SOURCE: <verified source or URL>` ONLY when citing external stats/numbers on the sheet or explicitly crediting a primary source), right = `<SHEET TYPE> · @ALI_HOMSI`.
    - **`.handle-pill` (centered below `.sheet`):** dark `#111111` rounded pill (`border-radius: 999px`) with the small circular Grok Bot eye icon + `@Ali_Homsi` in `Inter` `13.5px` weight `600`.
 
 ## 3. Content & Anti-Slop Rules for Sheets
@@ -63,3 +63,4 @@ Every time Ali requests a visual edit in chat or the dashboard (colors, typograp
 - 2026-12-15 (D42): When a sheet is a straight copyable guide or prompt blueprint, keep it purely actionable without forced personal stories or filler examples.
 - 2026-12-16 (Ali Post-Quality Audit, HARD): Every sheet attached to a tutorial or workflow MUST be **100% general, concrete, and directly copyable** (a real pasteable prompt, runnable checklist, or clean blueprint anyone can reuse in their own project). Never render abstract summary sheets or leak Ali's private CoS specifics (like billing walls, public-account rules, or internal bridge hacks) inside a public sheet.
 - 2026-12-16 (Consolidated Historical Visual Lessons from Dec 2026 dashboard redrafts): Keep every number/step count 100% identical between post text and sheet text (never say 6 formats in post and 10 in image); tie every visual angle directly to the post's real content (never vague filler); include flat Grok Bot mascots ONLY when Grok Bot is the actual topic.
+- 2026-12-16 (Ali Footer Preference): Omit `SOURCE: <url>` from the sheet footer on standalone prompt/workflow sheets so the footer stays clean (`<SHEET TYPE> · @ALI_HOMSI` + `@Ali_Homsi` handle pill). Only print `SOURCE:` in the footer when citing external stats/benchmarks on the sheet or explicitly crediting a primary source.
