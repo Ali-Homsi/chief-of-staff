@@ -80,6 +80,10 @@ IDEA_FORMAT_GROUPS = (
 )
 IDEA_POP_PRODUCTS = '("Grok Bot" OR "Claude Code" OR Codex OR "X growth")'
 IDEA_POP_ACTIONS = '(launch OR audit OR update OR broken OR workflow)'
+IDEA_POP_DEMO_MODELS = '(Astra OR "GPT-6.3" OR Claude OR Opus OR Gemini OR Grok OR Codex)'
+IDEA_POP_DEMO_SIGNALS = '(demo OR viral OR insane OR wild OR tested)'
+IDEA_POP_TREND_TOPICS = '(AI OR "vibe coding" OR "vibe coded" OR "AI agent" OR indie)'
+IDEA_POP_TREND_SIGNALS = '(viral OR "going viral" OR "just dropped" OR insane)'
 IDEA_LIST_KEY = "idea_list_01"
 IDEA_VISUAL_KEY = "idea_visual_01"
 IDEA_VISUAL_QUERY = '(builder OR "Grok Bot" OR "AI agent" OR "X growth") has:images'
@@ -1293,11 +1297,16 @@ def build_idea_bundle(rid: str, watchlist: str, *, days: int = 7, max_results: i
             counter += 1
             fetches.append({"key": "idea_roster_%02d" % counter, "query": query,
                             "since": roster_since, "max_results": max_results})
-    pop_query = IDEA_POP_PRODUCTS + " " + IDEA_POP_ACTIONS + COLD_SUFFIX
-    if len(pop_query) > COLD_LIMIT:
-        raise ValueError("the popping query cannot fit in 512 characters")
-    fetches.append({"key": "idea_pop_01", "query": pop_query, "since": pop_since,
-                    "max_results": max_results})
+    pop_specs = (
+        ("idea_pop_01", IDEA_POP_PRODUCTS + " " + IDEA_POP_ACTIONS + COLD_SUFFIX),
+        ("idea_pop_02", IDEA_POP_DEMO_MODELS + " " + IDEA_POP_DEMO_SIGNALS + " has:videos" + COLD_SUFFIX),
+        ("idea_pop_03", IDEA_POP_TREND_TOPICS + " " + IDEA_POP_TREND_SIGNALS + COLD_SUFFIX),
+    )
+    for pop_key, pop_query in pop_specs:
+        if len(pop_query) > COLD_LIMIT:
+            raise ValueError(f"the popping query {pop_key} cannot fit in 512 characters")
+        fetches.append({"key": pop_key, "query": pop_query, "since": pop_since,
+                        "max_results": max_results})
     visual_query = IDEA_VISUAL_QUERY + COLD_SUFFIX
     if len(visual_query) > COLD_LIMIT:
         raise ValueError("the visual query cannot fit in 512 characters")
@@ -2432,10 +2441,14 @@ def _idea_bundle_selfcheck():
             flat.append(part[5:])
     assert counts == [10, 10, 9], counts
     assert flat == roster, flat
-    assert [f["key"] for f in pop_specs] == ["idea_pop_01"]
+    assert [f["key"] for f in pop_specs] == ["idea_pop_01", "idea_pop_02", "idea_pop_03"]
     assert pop_specs[0]["query"] == ('("Grok Bot" OR "Claude Code" OR Codex OR "X growth") '
                                      '(launch OR audit OR update OR broken OR workflow)' + COLD_SUFFIX)
-    assert pop_specs[0]["since"] == "2026-12-14T12:00:00Z"
+    assert pop_specs[1]["query"] == (IDEA_POP_DEMO_MODELS + " " + IDEA_POP_DEMO_SIGNALS
+                                     + " has:videos" + COLD_SUFFIX)
+    assert "has:videos" in pop_specs[1]["query"] and "Astra" in pop_specs[1]["query"]
+    assert pop_specs[2]["query"] == IDEA_POP_TREND_TOPICS + " " + IDEA_POP_TREND_SIGNALS + COLD_SUFFIX
+    assert all(f["since"] == "2026-12-14T12:00:00Z" for f in pop_specs)
     assert [f["key"] for f in fetches] == (["idea_list_01"]
                                            + [f["key"] for f in format_specs]
                                            + [f["key"] for f in roster_specs]
