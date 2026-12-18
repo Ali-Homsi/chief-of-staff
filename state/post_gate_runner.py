@@ -18,7 +18,7 @@ import gate_hash as gh
 def inputs(d, stage):
     data = {k: d.get(k, '') for k in ('text', 'image_text')}
     if stage == 'b':
-        data.update({k: d.get(k) for k in ('format', 'why', 'sources', 'source_excerpt', 'hook')})
+        data.update({k: d.get(k) for k in ('format', 'why', 'sources', 'source_excerpt', 'hook', 'quote_url')})
         data['template'] = gh.template(d)
         for name in ('VOICE-AND-COPY', 'voice-examples', 'corrections'):
             data[name] = (WRITER / (name + '.md')).read_text().split('## Archive')[0]
@@ -55,34 +55,41 @@ def mock(stage, data):
                         for key in gh.CHECKS[stage]}, weakest_line=line)
 
 
-def review(d, folder, reviewer=live):
+def review(d, folder, reviewer=None):
+    reviewer = live if reviewer is None else reviewer
+    simulated = reviewer is not live
     gh.verify(d, folder, 'a')
     for stage in 'bc':
         (folder / f"{d['id']}.gate_{stage}.json").unlink(missing_ok=True)
     for stage in 'bc':
-        gh.verify(d, folder, 'a' if stage == 'b' else 'ab')
+        gh.verify(d, folder, 'a' if stage == 'b' else 'ab', allow_simulated=simulated)
         print(f"Gate {stage.upper()} reviewing {d['id']}", flush=True)
+        identity = gh.draft_hash(d)
         answer = reviewer(stage, inputs(d, stage))
         checks = answer.get('checks')
         if not isinstance(checks, dict):
             raise ValueError('Missing checks from reviewer')
-        r = gh.receipt(d, reviewer_model=gh.MODEL, checks=checks,
-                       failed_checks=[k for k, v in checks.items() if v.get('status') == 'FAIL'])
-        if stage == 'c':
-            r['weakest_line'] = answer.get('weakest_line')
-        if answer.get('verdict', 'PASS') != 'PASS':
-            r['verdict'] = 'FAIL'
+        extra = {'weakest_line': answer.get('weakest_line')} if stage == 'c' else {}
+        failed = [k for k, row in checks.items() if row.get('status') == 'FAIL']
+        r = gh.receipt(d, stage, simulated=simulated, reviewer_model=gh.MODEL,
+                       checks=checks, failed_checks=failed, **extra)
+        if identity != r['draft_hash']:
+            raise ValueError('Draft changed during review')
         try:
-            gh.validate(d, stage, r)
+            if answer.get('verdict', 'PASS') != 'PASS':
+                raise ValueError('Reviewer rejected the draft')
+            gh.validate(d, stage, r, allow_simulated=simulated)
         except ValueError as exc:
             r.update(verdict='FAIL', error=str(exc))
+            if not simulated:
+                r['signature'] = gh.signature(r)
         path = folder / f"{d['id']}.gate_{stage}.json"
         with path.open('x') as out:
             json.dump(r, out, ensure_ascii=False)
         print(f"Gate {stage.upper()} {r['verdict']} {r['failed_checks']}", flush=True)
         if r['verdict'] != 'PASS':
             return False
-    gh.verify(d, folder)
+    gh.verify(d, folder, allow_simulated=simulated)
     return True
 
 
@@ -103,7 +110,7 @@ def pipeline(d, folder, reviewer):
         print(result.stdout or result.stderr)
         if result.returncode:
             return False
-        return review(d, folder, reviewer) and subprocess.run(command).returncode == 0
+        return review(d, folder, reviewer) and (reviewer is not live or subprocess.run(command).returncode == 0)
 
 
 def main():

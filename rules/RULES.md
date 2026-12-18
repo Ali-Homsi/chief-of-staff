@@ -98,7 +98,7 @@ Before committing, inspect staged content for secrets, tokens, cookies, keys and
 
 ## 16. Stanley reach hard rules (Ali, Dec 8, 2026; weekly review timing updated Dec 15)
 
-Match @stanleybystan's reach guide exactly (https://x.com/stanleybystan/status/2130074907149283523). Full pack: `strategy/stanley-reach-hard-rules.md`. These are **overriding operational cadence, packaging, and reach rules** for post ideas, drafts, cold replies, and own replies. They sit beside anti-template / synthesis / value-first / real-numbers (sections 1-4) and do not weaken them.
+Match @stanleybystan's reach guide exactly (https://x.com/stanleybystan/status/2130074907149283523). Full pack: `archive/post-rules-v2/stanley-reach-hard-rules.md`. These are **overriding operational cadence, packaging, and reach rules** for post ideas, drafts, cold replies, and own replies. They sit beside anti-template / synthesis / value-first / real-numbers (sections 1-4) and do not weaken them.
 
 Hard highlights (see the pack for word-faithful MUST bullets):
 - Forward Test mandatory before any idea/draft is ready; else rewrite first line 3 ways (CoS / X Writer).
@@ -115,7 +115,7 @@ Public algorithm digits still come only from `writer/x-algo-weights-verified.md`
 
 ## 17. Copy
 
-Follow [voice and copy](writer/VOICE-AND-COPY.md) for posts. Reply workflows retain their own gates and section 5.
+Follow [voice and copy](writer/VOICE-AND-COPY.md) for posts. For replies and clips use [the archived voice guide](archive/post-rules-v2/voice-doc.md) and [the archived copywriting guide](archive/post-rules-v2/stanley-copywriting-bible.md) with section 5 and the applicable reply or clip gates.
 
 ## 18. Every implementation job follows `~/Repos/agent-rules` (Ali, Dec 8, 2026)
 
@@ -136,6 +136,8 @@ Any work that changes code, scripts, config or a host setup in this repo follows
 ## 19. X reads through the connected Grok Bot first (Ali, Dec 14, 2026 Damascus)
 
 **Fresh discovery, Ali, Dec 17 Damascus.** For cold hunts, exclude previously fetched posts before requesting thread reads, even if they never made the dashboard. Collect post IDs from successful local results covering the whole search window, including discarded candidates, plus posted, answered and dashboard IDs. Supply the union as `--extra-exclude` for both request and unpack. Check again before delivery. Search pages can overlap, so discard repeats by ID. No repeat parent lookups for missing evidence unless Ali asks. This overrides earlier carryover instructions. Keep checking Ali's recent replies for newly answered parents. For broader discovery, add distinct, relevant searches within the existing topics in the same request. Keep the one-request limit and all quality gates.
+
+**Standing dashboard approval from Ali, Dec 15 Damascus.** Every requested cold reply fetch, hunt, refresh or load more includes drafting, checking and pushing every qualifying reply to the Cold replies dashboard via `push-cold`. Do this immediately without a second confirmation unless Ali explicitly asks to hold or fetch only. Prioritize expiring candidates and push in waves as needed. Keep all evidence, tone, freshness, deduplication, fact and lint requirements. Verify against the dashboard export and report the accepted count and any shortfall. This approval covers no recurring hunts, extra Grok requests, other dashboard changes or X writes.
 
 **Cold hunts, Dec 15 Damascus.** One Grok wake per hunt. Start with `cosctl.py grok-cold-bundle`. Use the same ID to check progress locally. Never start a second request to recover a delayed result, top up a short batch, check threads or refresh a shortlist. Recheck the local dashboard export and pushed IDs. Defer missing evidence and stale candidates to the next requested hunt. Never start that hunt automatically. Report any shortfall and retain every fully verified extra. This overrides earlier follow-up instructions for Option B. See [the bridge guide](strategy/grok-bridge.md) for the file handoff and completion rules.
 
@@ -206,11 +208,11 @@ without exposing the request ID. Stop if the helper is unavailable or the target
 - `cold-reply-search.md` (cold reply search strategy: sources, lanes, traction gate, ranking, exclusions, drafting rules, how the VPS CoS runs it; canonical copy in this folder, `rules/reply-bot/cold-reply-exclusions-2026-12-06.json` is its id snapshot)
 - `ali-facts.md` (current truth about Ali, stale-fact table, rules for using facts)
 - `reply-bot/fact-check-drafts.py` (offline fact check for reply drafts)
-- `writer/slop-banlist.md` (Copy Humanizer's AI Slop Banlist, extracted from voice-doc.md)
+- `writer/slop-banlist.md` (Copy Humanizer's AI Slop Banlist, extracted from archive/post-rules-v2/voice-doc.md)
 - `writer/content-pillars.md` (section 4 "too close to a copy" check; follower counts there are stale, `ali-facts.md` wins)
 - `writer/x-algo-weights-verified.md` and `writer/x-algo-weights.json` (verified X algorithm weights, commit e19d150)
 - `writer/lint-posts.py` (offline post gate)
 - `writer/x-writer-setup.md`, `hooks/x-hook-lab-setup.md` (X Writer and X Hook Lab role notes)
 - `images/IMAGE-RULES.md` and `images/lint-images.py` (who makes images, craft rules, image gate)
-- `INDEX.md` (per-output load list and gates), `memory/chief-of-staff-rules.md`, `memory/chief-of-staff-supplement-20261208-stanley.md`, `bots/` (team setups), `strategy/` (incl. `strategy/stanley-reach-hard-rules.md`), `competitors/`, `clips/`, `ideas/` (incl. `ideas/lint-ideas.py`), `replies/` (`gate-replies.sh`, `lint-replies.py`)
+- `INDEX.md` (per-output load list and gates), `memory/chief-of-staff-rules.md`, `memory/chief-of-staff-supplement-20261208-stanley.md`, `bots/` (team setups), `strategy/` (incl. `archive/post-rules-v2/stanley-reach-hard-rules.md`), `competitors/`, `clips/`, `ideas/` (incl. `ideas/lint-ideas.py`), `replies/` (`gate-replies.sh`, `lint-replies.py`)
 

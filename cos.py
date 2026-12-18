@@ -223,7 +223,7 @@ def _push_draft_locked(did):
         return f"No draft {did}."
     if d.get("pushed"):
         return f"{d['id']} was already pushed to the dashboard."
-    from rules.writer.gate_hash import verify
+    from rules.writer.gate_hash import draft_hash, verify, status_url
     try:
         verify(d, DIR / "state/gate", marker=True)
     except (OSError, ValueError, TypeError, KeyError):
@@ -251,9 +251,13 @@ def _push_draft_locked(did):
             return (f"Refused: {d['id']} failed the image gate. Fix the image or hold the card (IMAGE-RULES.md). {out}")
         ip = d.get("image_path")
         if ip and Path(str(ip)).expanduser().is_file():
+            image_bytes = Path(str(ip)).expanduser().read_bytes()
+            marker = DIR / "state/gate" / f"{d['id']}.ok"
+            if marker.read_text() != draft_hash(d, image_bytes=image_bytes) + "\n":
+                return f"Refused: {did} image changed after the gate."
             em = dict(os.environ, SSH_ORIGINAL_COMMAND="media")
             mr = subprocess.run([sys.executable, str(REPO / "scripts/grok_drop.py"), "--forced"],
-                                input=Path(str(ip)).expanduser().read_bytes(),
+                                input=image_bytes,
                                 capture_output=True, timeout=120, env=em, cwd=str(REPO))
             if mr.returncode != 0:
                 err = (mr.stdout or mr.stderr or b"").decode("utf-8", "replace").strip()[:300]
@@ -266,11 +270,14 @@ def _push_draft_locked(did):
         elif d.get("media") and _re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpe?g|webp)", str(d["media"])):
             media_names.append(str(d["media"]))
     item = {
-        "id": f"vpscos-{uuid.uuid4().hex[:12]}",
+        "id": f"vpscos-{d['id']}-{uuid.uuid4().hex[:8]}",
+        "draft_id": d["id"],
         "text": d["text"],
         "format": (d.get("dashboard_format") or d["format"] or "post")[:30],
         "why": (d.get("why") or "VPS Chief of Staff draft, pushed by Ali")[:300],
     }
+    if status_url(d.get("quote_url")):
+        item["quote_url"] = d["quote_url"]
     if d.get("pillar"):
         item["pillar"] = str(d["pillar"])[:40]
     if media_names:
@@ -289,7 +296,13 @@ def _push_draft_locked(did):
         return f"{d['id']} pushed to the dashboard (Ideas). {out.stdout.strip()[:300]}"
     return f"Push failed (exit {out.returncode}): {(out.stdout or out.stderr).strip()[:300]}"
 
-def push_draft(did):
+def push_draft(did, approved_by_ali=False):
+    """Use the same approval, receipt and mechanical checks as the CLI."""
+    from cosctl import push_cmd
+    return push_cmd(did, approved_by_ali=approved_by_ali)[1]
+
+
+def _deliver_draft(did):
     """cos84: one push at a time per draft and per card (file locks), so parallel Redraft threads never double-replace."""
     ds = jload(DRAFTS, [])
     d = next((x for x in ds if str(x.get("id", "")).lower() == str(did).lower()), None)

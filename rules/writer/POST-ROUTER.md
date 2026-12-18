@@ -37,6 +37,7 @@ Record point, audience, forward_test and angles_tested.
 Use idea_version 2 for the dashboard schema.
 Record why, topic_source, sources, facts and cta (none when absent).
 Use num:value|https://source.example/path for an external number.
+Include units for claims, for example num:2x speed|https://source.example/path.
 Set source_excerpt for the editor. Do not invent missing evidence.
 On a blank redraft change the central thought, preserving facts and format.
 
@@ -45,7 +46,7 @@ On a blank redraft change the central thought, preserving facts and format.
 Start a fresh context with the body and rules/hooks/ryan-50-hooks.md.
 Write 5 to 10 distinct hooks_tested after the body, 10 for pillars or articles.
 Pick the strongest true payoff and copy it verbatim to line 1.
-Set hook to its Ryan number. Skip 31, how cooked and bare stat teasers.
+Set hook to its Ryan number. Skip 4 and 31, how cooked and bare stat teasers.
 Only a quote providing its own frame may omit the hook exercise.
 
 ## Review
@@ -54,5 +55,5 @@ Save through cosctl.py add-draft. Run python3 cosctl.py gate D1 with the saved I
 A checks mechanics. B checks the template, source and copy. C reads cold once.
 On failure fix the draft and repeat. Never supply your own reviewer verdict.
 Show one passing draft in chat. Hold morning and manual runs for Ali.
-Only after explicit approval run python3 cosctl.py push D1 for that card.
+Only after explicit approval run python3 cosctl.py push D1 --approved-by-ali for that card.
 Option B stays paused until the eval passes and Ali explicitly lifts the pause.

@@ -30,7 +30,7 @@ Run in this order, stop when the target is met or every source is read:
 
 Caps and targets:
 - Search cap: **70 searches on Refresh, 25 on Load 10 more** (Ali, Dec 1). This replaced the older "no fixed cap, keep searching until 30 kept" rule from Nov 29 and the 12-search cap before it. Loads of next pages count as searches.
-- Target: 30 kept on Refresh, 10 kept on Load 10 more. **Surplus quality candidates rule (Ali, Nov 28 & Dec 14, 2026 Damascus):** if a run ends up with more than the required reply candidates count (usually 30, or 10 on Load more) and the extra candidates pass **all gates** (Gate 1, Gate 2, attachment verification, tone read, lint and fact-check), **keep all of them, draft for all of them, and push all of them to the dashboard** — never trim or drop qualifying extras. When the total exceeds the 50-item per-file schema cap or the 512 KiB encoded size cap, automatically split into multiple `grok.cold.v1` envelopes (`<= 50` items and `<= 512 KiB` each) and push every envelope. Never relax the value-add filter or pad with generic replies to hit the target; stop and report "target not reachable" instead.
+- Target: 30 kept on Refresh, 10 kept on Load 10 more. **Surplus quality candidates rule (Ali, Nov 28 & Dec 14, 2026 Damascus):** if a run ends up with more than the required reply candidates count (usually 30, or 10 on Load more) and the extra candidates pass **all gates** (Gate 1, Gate 2, attachment verification, tone read, lint and fact-check), **keep all of them, draft for all of them, and push all of them to the dashboard**. Never trim or drop qualifying extras. When the total exceeds the 50-item per-file schema cap or the 512 KiB encoded size cap, automatically split into multiple `grok.cold.v1` envelopes (`<= 50` items and `<= 512 KiB` each) and push every envelope. Never relax the value-add filter or pad with generic replies to hit the target; stop and report "target not reachable" instead.
 - Every card is tagged with where it came from (`lane:<id>` for fallback cards; `pool`, `breakout list` or `watchlist.md` for the others) in `note`/`topic`.
 
 ## 2. Gate 1: traction (every candidate, every source)
@@ -112,9 +112,9 @@ Full text in `rules/reply-bot/reply-rules.md`, `learned-preferences.md`, `number
 
 ## 7. How the VPS Chief of Staff can run the same search itself
 
-**Primary path, Dec 15 Damascus (fast VPS cadence, Dec 17 Damascus).** For each authorized cold hunt send one `cold_hunt_bundle` via `python3 ~/cos-agent/cosctl.py grok-cold-bundle`. See [the bridge guide](strategy/grok-bridge.md). Run these four steps in order so wall-clock latency stays under ~5–6 minutes (or ~3–3.5 minutes with Grok-side concurrency):
+**Primary path, Dec 15 Damascus (fast VPS cadence, Dec 17 Damascus).** For each authorized cold hunt send one `cold_hunt_bundle` via `python3 ~/cos-agent/cosctl.py grok-cold-bundle`. See [the bridge guide](strategy/grok-bridge.md). Run these four steps in order so wall-clock latency stays under ~5 to 6 minutes (or ~3 to 3.5 minutes with Grok-side concurrency):
 
-1. **POST first (~1–3s, before reading writing/voice docs):**
+1. **POST first (~1 to 3s, before reading writing/voice docs):**
    ```sh
    R="state/cold-$(date -u +%Y%m%d-%H%M)"
    mkdir -p "$R"
@@ -134,7 +134,7 @@ Full text in `rules/reply-bot/reply-rules.md`, `learned-preferences.md`, `number
      --tone-file "$R/tones.json" --out-dir "$R/slices" --workers 4
    ```
    `slice-pool` filters to evidence-ready candidates, keeps same-author rows in the same slice so parallel workers never collide on an author, and writes `slice-1.json..slice-N.json`.
-4. **Parallel Gate 2 + draft + gate + push:** dispatch 3–4 parallel drafting workers (one slice each). Each worker applies Gate 2, drafts all qualifying posts (5 versions, `pick_why`, restored voice, full attachment & tone verification), runs `rules/replies/gate-replies.sh <drafts.json> <slice-k.json>`, and pushes immediately with `python3 -B state/cold_hunt_helper.py push-cold <slice-k.json> <drafts.json> --tone-file "$R/tones.json"` (`record_pushed_exclusions` is flock-locked for safe concurrent pushes). Keep all qualifying surplus. Run one final `grok_export.py` check after workers complete and report accepted counts and any shortfall.
+4. **Parallel Gate 2 + draft + gate + push:** dispatch 3 to 4 parallel drafting workers (one slice each). Each worker applies Gate 2, drafts all qualifying posts (5 versions, `pick_why`, restored voice, full attachment & tone verification), runs `rules/replies/gate-replies.sh <drafts.json> <slice-k.json>`, and pushes immediately with `python3 -B state/cold_hunt_helper.py push-cold <slice-k.json> <drafts.json> --tone-file "$R/tones.json"` (`record_pushed_exclusions` is flock-locked for safe concurrent pushes). Keep all qualifying surplus. Run one final `grok_export.py` check after workers complete and report accepted counts and any shortfall.
 
 After 15 minutes or new manual activity, hold anything whose freshness and unanswered status cannot be established locally. No extra `grok-fetch`, teammate request or automatic new hunt to fill a gap. Carry eligible unresolved IDs into the next requested bundle when Ali asks. These instructions override the older wave and retry procedures for Option B.
 
@@ -250,4 +250,4 @@ Start with the Grok bridge under sections 7 and 13. Network examples in this cad
 
 ## Stanley copywriting bible (Ali, Dec 8, 2026, wins copywriting conflicts except Ali's stricter bans)
 
-Cold-reply drafts follow the bible: 5 versions per reply (`versions_n: 5`, `pick_why`), the 12 AI tells check, only details Ali gave, one concrete thing from the target post, no `[placeholder]` blanks, end on a plain fact. Gate: `replies/gate-replies.sh` (`lint-replies.py` calls `copybible.py`). Canonical rules: `writer/stanley-copywriting-bible.md` (also at `rules/writer/stanley-copywriting-bible.md` on the box and xvps); story bible: `rules/writer/story-bible.md`. Source: https://x.com/stanleybystan/status/2129954372952244384 .
+Cold-reply drafts follow the bible: 5 versions per reply (`versions_n: 5`, `pick_why`), the 12 AI tells check, only details Ali gave, one concrete thing from the target post, no `[placeholder]` blanks, end on a plain fact. Gate: `replies/gate-replies.sh` (`lint-replies.py` calls `copybible.py`). Canonical rules: `archive/post-rules-v2/stanley-copywriting-bible.md` (also at `rules/archive/post-rules-v2/stanley-copywriting-bible.md` on the box and xvps); story bible: `rules/writer/story-bible.md`. Source: https://x.com/stanleybystan/status/2129954372952244384 .

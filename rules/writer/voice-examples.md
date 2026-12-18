@@ -6,4 +6,6 @@ Only Ali's exact substantive additions in the instruction field of state/redraft
 * 2133279744649257051, his explicit model preference. “astra it still better than claude”
 * 2132530920976748945, his own migration detail. “I already migrated off claude 2 months ago”
 
+Verified Dec 18, 2026 against the original instruction fields above, matching each parent ID to the substantive user addition. In order, the records date to Dec 18, Dec 16 and Dec 14 UTC. Generated text and approvals excluded.
+
 Whole post slots 1 to 3 remain open pending primary authorship evidence.

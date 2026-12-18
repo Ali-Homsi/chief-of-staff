@@ -27,7 +27,7 @@ PRIVATE = re.compile(r"20k followers|20,000 followers|\$3k\s*/?\s*(a )?mo|\$3,00
 PURA_PRIVATE = re.compile(r"\bpura\b[^.\n]{0,60}\b(revenue|installs?|mrr|arr|downloads?|signups?)\b|\$?[\d.,]+\s*(?:k|m)?\s*(?:installs?|revenue|mrr|arr)\b[^.\n]{0,60}\bpura\b", re.I)
 ROOT = Path(__file__).resolve().parent.parent.parent
 GROK_BOT = re.compile(r"\bgrok\s+bot\b", re.I)
-FORMATS = {"text", "thread", "video", "graphic", "article"}
+FORMATS = {"quote", "quote-post", "text", "thread", "video", "graphic", "article"}
 HANDLE_ID = r"@[A-Za-z0-9_]{1,15}\s+[0-9]+\b"
 WHY_OK = re.compile(r"^(?:(?:Repurpose of|Experiment from|Quote of|Repackage of|Wave from) " + HANDLE_ID + r"|No source post\b)", re.I | re.ASCII)
 SOLICIT = [re.compile(p, re.I) for p in (
@@ -216,7 +216,7 @@ def _backed_ok(it):
     srcs = it.get("sources") if isinstance(it.get("sources"), list) else []
     extra = [s.strip() for s in srcs if isinstance(s, str) and re.match(r"^(?:F[0-9]+|algo:|num:)", s.strip())]
     ok = _lp.backed_numbers(list(facts) + extra, bank, algo)
-    return ok, algo
+    return ok, algo, _lp.claim_backing(list(facts) + extra, bank, algo)
 
 
 def schema_fails(it):
@@ -260,18 +260,18 @@ def schema_fails(it):
             f.append(f"{k} must be a string")
     if isinstance(it.get("image_path"), str) and isinstance(it.get("media"), str) and it["image_path"].strip() and it["media"].strip() and it["image_path"].strip() != it["media"].strip():
         f.append("image_path and media aliases diverge")
-    if "quote_url" in it and not _valid_http_url(it.get("quote_url")):
-        f.append("quote_url must be a valid http(s) URL")
+    if "quote_url" in it and not gh.status_url(it.get("quote_url")):
+        f.append("quote_url must be a valid X or Twitter status URL")
     why = it.get("why") if isinstance(it.get("why"), str) else ""
-    if why.strip().lower().startswith("quote of") and not _valid_http_url(it.get("quote_url")):
-        f.append("Quote of card requires quote_url with a valid http(s) URL")
+    if (why.strip().lower().startswith("quote of") or it.get("format") in ("quote", "quote-post")) and not gh.status_url(it.get("quote_url")):
+        f.append("Quote of card requires quote_url with a valid X or Twitter status URL")
     return f
 
 
 def process_fails(it):
     f = []
     flat_keys = ("point", "audience", "angles_tested", "hooks_tested")
-    if it.get("quote_url") and it.get("hook") is None and "hooks_tested" not in it:
+    if gh.quote(it) and it.get("hook") is None and "hooks_tested" not in it:
         flat_keys = flat_keys[:-1]
     has_cb = "copy_bible" in it
     cb = it.get("copy_bible")
@@ -437,21 +437,21 @@ def content_fails(it, ld, path=None):
             hm = re.fullmatch(r"#?([0-9]+)", hook_raw.strip())
             hook = int(hm.group(1)) if hm else None
         if hook is None:
-            f.append("hook must be a Ryan hook # 1..50 (no #31)")
+            f.append("hook must be a Ryan hook # 1..50 (no #4 or #31)")
         elif str(hook_raw).strip().removeprefix("#") != str(hook):
             f.append("hook must be a canonical Ryan number")
         if hook is not None:
             if not 1 <= hook <= 50:
                 f.append("hook must be a Ryan hook # 1..50")
-            elif hook == 31:
-                f.append("hook #31 is banned")
-    if hook_raw is None and not _valid_http_url(it.get("quote_url")):
+            elif hook in (4, 31):
+                f.append(f"hook #{hook} is banned")
+    if hook_raw is None and not gh.quote(it):
         f.append("original post idea needs a Ryan hook # 1..50")
     first = text.strip().splitlines()[0] if text.strip() else ""
     def normal(line):
         return " ".join(line.translate(str.maketrans("‘’“”", "''\"\"")).split())
     candidates = it.get("hooks_tested")
-    if hook_raw is not None or candidates is not None:
+    if not gh.quote(it) or hook_raw is not None or candidates is not None:
         if _is_str_list(candidates) and len({normal(x).casefold() for x in candidates}) != len(candidates):
             f.append("hooks_tested must contain distinct normalized hooks")
         if not _is_str_list(candidates) or normal(first) not in map(normal, candidates):
@@ -465,7 +465,7 @@ def content_fails(it, ld, path=None):
         parts = re.split(r"(?m)^---\r?$", text)
         if len(parts) < 2 or not all(p.strip() for p in parts):
             f.append("thread requires distinct posts separated by a standalone separator")
-    ok, algo = _backed_ok(it)
+    ok, algo, claims = _backed_ok(it)
     scan_both = re.sub(r"https?://\S+", "", text + "\n" + img)
     scan_both = "\n".join(
         re.sub(r"^(\s*)\d+[.)]\s", lambda mm: mm.group(1) + " " * (len(mm.group(0)) - len(mm.group(1))), ln)
@@ -495,7 +495,7 @@ def content_fails(it, ld, path=None):
                 f.append(f"algorithm number not in x-algo-weights.json: {m.group(0)!r}")
     if re.search(r'["\u201c][^"\u201d]{1,400}["\u201d]', text + "\n" + img) and not _quote_sourced(it):
         f.append("quoted words in the text need sources (never invent a quote)")
-    for _span, whyv in find_vague_claims(text + "\n" + img, ok):
+    for _span, whyv in find_vague_claims(text + "\n" + img, claims):
         f.append(whyv)
     return f
 
@@ -692,7 +692,8 @@ def selfcheck():
     def add(name, ok):
         checks.append((name, bool(ok)))
 
-    with tempfile.TemporaryDirectory() as td:
+    from unittest.mock import patch
+    with tempfile.TemporaryDirectory() as td, patch.dict(os.environ, COS_GATE_KEY_PATH=str(Path(td) / "test.key")):
         td = Path(td)
 
         def mut(base, key=None, val=None, **kw):
@@ -798,7 +799,7 @@ def selfcheck():
         repurpose = mut(v2, why="Repurpose of @Ali_Homsi 12")
         repurpose.pop("hook", None)
         add("repurpose needs hook", bad(repurpose, "Ryan hook"))
-        quote = mut(v2, why="Quote of @Ali_Homsi 12", quote_url="https://x.com/Ali_Homsi/status/12")
+        quote = mut(v2, why="Quote of @Ali_Homsi 12", quote_url="https://x.com/Ali_Homsi/status/12345")
         quote.pop("hook", None)
         add("quote without hook stays exempt", clean(quote))
         add("quote card without quote_url fails", bad(mut(quote, quote_url=None), "requires quote_url"))
@@ -818,7 +819,7 @@ def selfcheck():
         # Why prefixes and 300/301 boundary
         for pref in ("Repurpose of @Ali_Homsi 12", "Experiment from @Ali_Homsi 108",
                      "Quote of @Ali_Homsi 15", "Repackage of @Ali_Homsi 12"):
-            extra = {"quote_url": "https://x.com/Ali_Homsi/status/15"} if pref.startswith("Quote of") else {}
+            extra = {"quote_url": "https://x.com/Ali_Homsi/status/15345"} if pref.startswith("Quote of") else {}
             add(f"why prefix accepts {pref.split()[0]}", clean(mut(v2, why=pref, **extra)))
         wave_ok = mut(v2, why="Wave from @Ali_Homsi 12", wave_caught=True, source_age_h=6)
         add("why prefix accepts Wave from with wave fields", clean(wave_ok))
@@ -914,7 +915,7 @@ def selfcheck():
             add("stale judge quote rejected regardless of score",
                 bad(mut(v2, blind_judge={"score": score, "weakest_line": "stale"}), "STALE_JUDGE"))
         for stage, keys in gh.CHECKS.items():
-            r = gh.receipt(v2, reviewer_model=gh.MODEL, failed_checks=[], weakest_line=base_text,
+            r = gh.receipt(v2, stage, reviewer_model=gh.MODEL, failed_checks=[], weakest_line=base_text,
                            checks={k: {"status": "PASS", "evidence": base_text} for k in keys})
             gh.validate(v2, stage, r)
             for key in keys:

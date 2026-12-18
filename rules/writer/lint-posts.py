@@ -4,10 +4,10 @@
 Usage: lint-posts.py DRAFTS.json [--gate-dir DIR] [--bank numbers-bank.md]
        lint-posts.py --selfcheck
 DRAFTS.json: {"items": [{"id", "format", "hook", "text", "image_text", "image_path", "facts", "sources", "pointer"}]}
-With --gate-dir writes only Gate A. Final approval requires cosctl.py gate.
+Receipt requests delegate to v3 lint-ideas.py. Use --gate-a-only for the mechanical stage.
 Exit 0 clean, 1 any FAIL, 2 usage or bad JSON.
 Checks: em/en dash; lint-drafts.py banned frames (I'd advice, slop); hashtags; private goals; hook tag from Ryan's 50
-(not #31) and a non-teaser first line; length (value-first) unless pointer with a 250+ word image payload; synthesis
+(skip #4 and #31) and a non-teaser first line; length (value-first) unless pointer with a 250+ word image payload; synthesis
 (3+ distinct creator handles in sources); every number in text and image_text backed by `facts` (numbers-bank id,
 algo:<key> from x-algo-weights.json, or a URL); algorithm weights must match x-algo-weights.json; no "one mute erases
 N likes" style conversions or "Nx" weight multipliers; image-format drafts need an existing image_path.
@@ -78,8 +78,24 @@ def backed_numbers(facts, bank, algo):
             # num:<value>|<url read this turn>  explicit external number with its source
             val, _, src = f[4:].partition("|")
             if re.fullmatch(r"https?://[^/\s]+(?:/\S*)?", src):
-                ok.add(norm(val))
+                ok.add(norm(val.removesuffix(" speed")))
     return ok
+
+
+def claim_backing(facts, bank, algo):
+    backed = set()
+    for fact in facts or []:
+        if not isinstance(fact, str):
+            continue
+        if fact in bank:
+            for m in NUM.finditer(bank[fact]):
+                unit = re.match(r"\s*(" + _vcm.UNIT + r")\b", bank[fact][m.end():], re.I)
+                backed.add(m.group() + (unit[1] if unit else ""))
+        elif fact.startswith("num:") and backed_numbers([fact], bank, algo):
+            backed.add(fact[4:].partition("|")[0])
+        else:
+            backed.update(backed_numbers([fact], bank, algo))
+    return backed
 
 
 def check(it, bank, algo, lint, path=None):
@@ -104,8 +120,8 @@ def check(it, bank, algo, lint, path=None):
         hook = None
     if hook is None or not 1 <= hook <= 50:
         fails.append("no Ryan hook # tag (hooks/ryan-50-hooks.md)")
-    elif hook == 31:
-        fails.append("hook #31 is banned")
+    elif hook in (4, 31):
+        fails.append(f"hook #{hook} is banned")
     first = text.strip().splitlines()[0] if text.strip() else ""
     if re.search(r"\bhow\s+cooked\b", both, re.I):
         fails.append("banned how cooked frame")
@@ -152,7 +168,7 @@ def check(it, bank, algo, lint, path=None):
             fails.append("image format but image_path missing or file does not exist (image first)")
         if not img:
             fails.append("image format but image_text missing (every word and digit on the image)")
-    for _span, why in find_vague_claims(both, ok):
+    for _span, why in find_vague_claims(both, claim_backing(it.get("facts"), bank, algo)):
         fails.append(why)
     fails += _agm.format_switch_fails(it, path)
     fails += _agm.promise_fails(it)
@@ -304,7 +320,9 @@ def check_playbook(it):
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr); return 2
-    gate = Path(argv[argv.index("--gate-dir") + 1]).expanduser() if "--gate-dir" in argv else None
+    if "--gate-dir" in argv or "--gate-a-only" in argv:
+        import subprocess
+        return subprocess.call([sys.executable, str(RULES / "ideas/lint-ideas.py"), *argv])
     bank_p = argv[argv.index("--bank") + 1] if "--bank" in argv else str(RULES / "reply-bot" / "numbers-bank.md")
     try:
         data = json.loads(Path(argv[0]).read_text())
@@ -326,16 +344,6 @@ def main(argv):
                 print(f"FAIL {iid}: {f}")
         else:
             print(f"OK   {iid}")
-            if gate:
-                gate.mkdir(parents=True, exist_ok=True)
-                sys.path.insert(0, str(HERE))
-                import gate_hash as gh
-                if not re.fullmatch(r"D[1-9][0-9]*", iid):
-                    return 1
-                path = gate / f"{iid}.gate_a.json"
-                path.unlink(missing_ok=True)
-                with path.open("x") as out:
-                    json.dump(gh.receipt(it), out)
     if bad:
         print(f"{bad} draft(s) failed the post gate (rules/writer/WRITER-RULES.md)")
         return 1

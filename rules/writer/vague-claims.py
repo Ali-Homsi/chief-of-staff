@@ -84,11 +84,11 @@ WORDS = {w: i for i, w in VALUES.items()}
 WORDS.update(zip("twenty thirty forty fifty sixty seventy eighty ninety".split(), range(20, 100, 10)))
 WORDS.update(a=1, an=1)
 UNIT = (r"seconds?|minutes?|hours?|days?|weeks?|months?|years?|times?|percent|"
-        r"sales?|signups?|users?|customers?|clicks?|downloads?|views?|likes?|followers?|"
+        r"subscribers?|installs?|sales?|signups?|users?|customers?|clicks?|downloads?|views?|likes?|followers?|"
         r"impressions?|replies|bookmarks?|dollars?|attempts?|workdays?")
 SPELLED = re.compile(
     r"\b(?:(?P<n>" + "|".join(WORDS) + r")(?:[- ](?P<ones>one|two|three|four|five|six|seven|eight|nine))?[- ]+)?"
-    r"(?:(?P<scale>hundred|thousand|million)s?\b|(?P<unit>" + UNIT + r")\b)", re.I)
+    r"(?:(?P<scale>hundred|thousand|million)s?\b|(?:more\s+)?(?P<unit>" + UNIT + r")\b)", re.I)
 
 
 def spelled_claims(text):
@@ -107,14 +107,37 @@ def spelled_claims(text):
         yield m.group(), str(value)
 
 
+SPEED = re.compile(
+    r"\b(?:half\s+the\s+time|(?:twice|thrice|(?:\d+(?:\.\d+)?|"
+    + "|".join(WORDS) + r")\s*(?:x|times))\s+(?:as fast|as quick|faster|quicker))\b", re.I)
+
+
+def speed_value(span):
+    word = span.lower().split()[0].rstrip('x')
+    return str({'half': 2, 'twice': 2, 'thrice': 3, **WORDS}.get(word, word))
+
+
 def find_vague_claims(text, backed=None):
-    """Return a list of (snippet, reason) for unsourced vague benefit claims."""
-    backed = { _norm(x) for x in (backed or set()) }
+    """Match explicit units before falling back to legacy unitless facts."""
+    backed = {_norm(str(x)) for x in (backed or set())}
     hits = []
+    for m in SPEED.finditer(text or ''):
+        span = m.group()
+        value = speed_value(span)
+        support = {value + 'x', value + 'xspeed', _norm(span)}
+        if span.lower().startswith('half'):
+            support.update({'50%lesstime', '0.5xtime'})
+        if not backed.intersection(support):
+            hits.append((span, f"unbacked speed claim {span!r} needs facts/sources"))
+        else:
+            text = text.replace(span, 'verified speed')
+    units = backed.copy()
     for span, value in spelled_claims(text or ""):
-        if value not in backed:
+        unit = span.split()[-1].rstrip('s')
+        if not units.intersection({value, value + unit, value + unit + 's', _norm(span)}):
             hits.append((span, f"unbacked spelled claim {span!r} needs facts/sources"))
         else:
+            backed.add(value)
             text = re.sub(r"\b" + re.escape(span) + r"\b", value + " " + span.split()[-1], text, flags=re.I)
     seen = set()
     for sent in _sentences(text):

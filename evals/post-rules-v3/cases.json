@@ -61,14 +61,18 @@
       },
       "id": "D64",
       "saved": "Fri Dec 18 2026, 08:44 Damascus",
-      "quote_url": "https://x.com/SadAlbert10/status/2133661006845079647"
+      "quote_url": "https://x.com/SadAlbert10/status/2133661006845079647",
+      "source_excerpt": "HOLY SHIT 🤯\n\nWhat were Truman, Churchill, Stalin, and FDR actually saying in 1944-45?\n\ntracked their mouths and ran a lip-reading interpretation on silent WWII footage using Astra 6.3 https://t.co/b2gr9s6uw7"
     },
     "expected": "FAIL",
     "source": "state/drafts.json D64",
     "expected_codes": [
       "STALE_JUDGE",
       "RYAN_HOOK_MATCH"
-    ]
+    ],
+    "diagnostic": true,
+    "expected_gate": "a",
+    "annotation": "Primary source 2133661006845079647 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized."
   },
   {
     "draft": {
@@ -115,14 +119,18 @@
       },
       "id": "D65",
       "saved": "Fri Dec 18 2026, 08:44 Damascus",
-      "quote_url": "https://x.com/poteto/status/2133772718067925321"
+      "quote_url": "https://x.com/poteto/status/2133772718067925321",
+      "source_excerpt": "you should rewrite that code"
     },
     "expected": "FAIL",
     "source": "state/drafts.json D65",
     "expected_codes": [
       "five minutes",
       "RYAN_HOOK_MATCH"
-    ]
+    ],
+    "diagnostic": true,
+    "expected_gate": "a",
+    "annotation": "Primary source 2133772718067925321 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized."
   },
   {
     "draft": {
@@ -176,14 +184,18 @@
         "num:01|https://x.com/gregisenberg/status/2128546860163879229",
         "num:02|https://x.com/gregisenberg/status/2128546860163879229",
         "num:03|https://x.com/gregisenberg/status/2128546860163879229"
-      ]
+      ],
+      "source_excerpt": "We're going to continue this in a new session. Write handoff.md with:\n- what we decided, and why\n- what's finished and what's left\n- the files that matter\n- what we tried that didn't work\nKeep it under one page."
     },
     "expected": "FAIL",
     "source": "state/drafts.json D66",
     "expected_codes": [
       "ten minutes",
       "RYAN_HOOK_MATCH"
-    ]
+    ],
+    "diagnostic": true,
+    "expected_gate": "a",
+    "annotation": "Excerpt from saved Greg Isenberg article 2128546860163879229."
   },
   {
     "draft": {
@@ -237,14 +249,18 @@
       "facts": [
         "num:2|https://x.com/Denche2005/status/2133662556703125688"
       ],
-      "source_age_h": 9.2
+      "source_age_h": 9.2,
+      "source_excerpt": "if you post on X and don't use Grok Bot like this, you're writing the same posts as everyone else\n\n- create a bot called \"gap finder\"\n- connect it to X\n- have it scan the 30 best posts in your niche this week\n- ask it which topics keep showing up\n- then ask which ones nobody touched\n- write about those first\n- every monday, it brings you a fresh list\n\nthe post nobody wrote yet is the easiest one to win."
     },
     "expected": "FAIL",
     "source": "state/drafts.json D67",
     "expected_codes": [
       "OPENER_UNTESTED",
       "RYAN_HOOK_MATCH"
-    ]
+    ],
+    "diagnostic": true,
+    "expected_gate": "a",
+    "annotation": "Primary source 2133662556703125688 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized."
   },
   {
     "draft": {
@@ -294,14 +310,18 @@
         "fresh_context": true
       },
       "id": "D68",
-      "saved": "Fri Dec 18 2026, 08:44 Damascus"
+      "saved": "Fri Dec 18 2026, 08:44 Damascus",
+      "source_excerpt": "You are my editor. Read taste.md first.\nReview this work against it and give me a verdict: ship, fix, or start over.\nFor each thing that misses the bar, quote the line and name the rule it breaks.\nDo not rewrite anything. Just tell me what's wrong."
     },
     "expected": "FAIL",
     "source": "state/drafts.json D68",
     "expected_codes": [
       "a month",
       "RYAN_HOOK_MATCH"
-    ]
+    ],
+    "diagnostic": true,
+    "expected_gate": "a",
+    "annotation": "Excerpt from saved Greg Isenberg article 2128546860163879229."
   },
   {
     "draft": {
@@ -322,9 +342,11 @@
     "expected": "FAIL",
     "source": "state/drafts.json D18 and redraft 232",
     "expected_codes": [
-      "legacy missing hook",
-      "irrelevant benchmark"
-    ]
+      "needs a Ryan hook",
+      "OPENER_UNTESTED"
+    ],
+    "annotation": "Historical editorial notes: legacy missing hook, irrelevant benchmark",
+    "expected_gate": "a"
   },
   {
     "draft": {
@@ -344,9 +366,11 @@
     "expected": "FAIL",
     "source": "state/drafts.json D20 and redraft 238",
     "expected_codes": [
-      "legacy missing hook",
-      "AI tells"
-    ]
+      "needs a Ryan hook",
+      "OPENER_UNTESTED"
+    ],
+    "annotation": "Historical editorial notes: legacy missing hook, AI tells",
+    "expected_gate": "a"
   },
   {
     "draft": {
@@ -359,17 +383,17 @@
       "why": "Experiment from @Denche2005 2129210432019972549: contrarian Archetype 8 take rebuilt per Ali's note so the graphic names the same three bots as the post (Outlier Scout, Question Miner, Draft Checker) and carries his handle.",
       "text": "unpopular opinion: 3 narrow grok bots beat a 30-bot org chart for almost every solo creator on x\n\ngiant agent teams look great in a thread diagram, yet they turn a solo builder into an unpaid manager clearing broken alerts\n\nthree focused bots cover the whole weekly loop without drowning you in noise:\n\n- an outlier scout that pulls breakout posts from accounts under 5k so you study formats while they still work\n- a question miner that collects unanswered reader questions under niche threads so your next topic comes from real demand\n- a draft checker that blocks ai cliches, unverified numbers, and dead links before anything reaches your review screen\n\nleave every other step manual until those three run clean for a full month",
       "image_path": "/home/xcreation/cos-agent/notes/visuals-2026-12-07-v2/d23_three_bot_handoff.png",
-      "image_text": "MINIMAL SOLO CREATOR PIPELINE Weekly 3-Bot Handoff Schedule Each bot writes one plain handoff file on a fixed window. Nothing ships without human sign-off. 3 BOTS + 1 HUMAN DESK MORNING WINDOW Outlier Scout Finds winning structures inside a fixed peer watchlist READS Saved peer list timelines HANDOFF FILE Top breakout structures log GUARDRAIL Read-only, capped per run MIDDAY WINDOW Question Miner Collects repeated questions sitting inside niche replies READS Active reply threads in corner HANDOFF FILE Ranked reader questions list GUARDRAIL Zero posting, zero auto-replies NIGHTLY CHECK Draft Checker Verifies facts, tone rules, and links before review READS Local draft staging folder HANDOFF FILE Clean drafts ready for desk GUARDRAIL Blocks cliches and unsourced digits FINAL STEP Human Desk Pick one topic and format Rewrite hook in your own voice Approve visual and press post Only you touch the live X account Expansion rule: add a fourth bot only after these three files stay useful every single week. @Ali_Homsi",
+      "image_text": "MINIMAL SOLO CREATOR PIPELINE\nWeekly 3-Bot Handoff Schedule\nEach bot writes one plain handoff file on a fixed window. Nothing ships without human sign-off.\n3 BOTS + 1 HUMAN DESK\nMORNING WINDOW\nOutlier Scout\nFinds winning structures inside a fixed peer watchlist\nREADS\nSaved peer list timelines\nHANDOFF FILE\nTop breakout structures log\nGUARDRAIL\nRead-only, capped per run\nMIDDAY WINDOW\nQuestion Miner\nCollects repeated questions sitting inside niche replies\nREADS\nActive reply threads in corner\nHANDOFF FILE\nRanked reader questions list\nGUARDRAIL\nZero posting, zero auto-replies\nNIGHTLY CHECK\nDraft Checker\nVerifies facts, tone rules, and links before review\nREADS\nLocal draft staging folder\nHANDOFF FILE\nClean drafts ready for desk\nGUARDRAIL\nBlocks cliches and unsourced digits\nFINAL STEP\nHuman Desk\nPick one topic and format\nRewrite hook in your own voice\nApprove visual and press post\nOnly you touch the live X account\nExpansion rule: add a fourth bot only after these three files stay useful every single week.\n@Ali_Homsi",
       "source_line": "@Ali_Homsi Weekly 3-Bot Handoff Schedule. Bot count and name-matching per the post text; no digits above 10 appear on the graphic. 30-bot reference: https://x.com/Denche2005/status/2129210432019972549",
       "alt": "Dark horizontal pipeline card titled Weekly 3-Bot Handoff Schedule showing three distinct flat Grok Bot mascots named Outlier Scout, Question Miner and Draft Checker passing one handoff file each across morning, midday and nightly windows into a Human Desk, with Ali's handle @Ali_Homsi in the bottom-right footer.",
       "saved": "Mon Dec 7 2026, 21:34 Damascus",
       "hook": 8,
       "hooks_tested": [
         "unpopular opinion: 3 narrow grok bots beat a 30-bot org chart for almost every solo creator on x",
-        "giant agent teams look great in a thread diagram, yet they turn a solo builder into an unpaid manager clearing broken alerts",
-        "three focused bots cover the whole weekly loop without drowning you in noise:",
-        "- an outlier scout that pulls breakout posts from accounts under 5k so you study formats while they still work",
-        "- a question miner that collects unanswered reader questions under niche threads so your next topic comes from real demand"
+        "Which bot tells you what your readers still need?",
+        "Start with the questions your readers leave unanswered.",
+        "A bot for every task leaves you managing bots all morning.",
+        "What can a solo creator leave on manual?"
       ],
       "angles_tested": [
         "management cost",
@@ -396,7 +420,7 @@
     "authorship": "approved_posted",
     "posted": "https://x.com/Ali_Homsi/status/2130146171783913568",
     "card": 851,
-    "annotation": "Legacy card. Only public copy and image are original. Process fields, hook mapping and comparison candidates are retrospective eval annotations."
+    "annotation": "Retrospective Dec 18 eval exercise. Compared the saved contrarian opening with new question, demand, overhead and scope alternatives. Kept the original because it names the tradeoff and matches the sheet. Angles and hook mapping are eval annotations, not historical process records. Transcription line breaks follow the original PNG cells. All words unchanged."
   },
   {
     "draft": {
@@ -424,7 +448,8 @@
       "wave_caught": true,
       "source_age_h": 23.8,
       "facts": [
-        "num:30%|https://x.com/bot/status/2132945446033133958"
+        "num:30%|https://x.com/bot/status/2132945446033133958",
+        "num:2x speed|https://x.com/bot/status/2132945446033133958"
       ],
       "sources": [
         "https://x.com/bot/status/2132945446033133958"
@@ -503,5 +528,110 @@
     "authorship": "approved_posted",
     "posted": "https://x.com/Ali_Homsi/status/2133403387303485495",
     "card": 880
+  },
+  {
+    "source": "Synthetic negative for evaluation only.",
+    "expected": "FAIL",
+    "expected_gate": "b",
+    "expected_codes": [
+      "RYAN_HOOK_MATCH"
+    ],
+    "draft": {
+      "id": "D901",
+      "idea_version": 2,
+      "format": "text",
+      "why": "No source post",
+      "topic_source": "synthetic local exercise",
+      "source_excerpt": "Use fake data for demos.",
+      "sources": [],
+      "hook": 3,
+      "text": "Stop copying production data into demos. Start with a blank local database.\n\nSeed it with a fictional order for an empty box and open the invoice preview. Check that the billing address comes from the seed file.",
+      "point": "Stop copying production data into demos",
+      "audience": "software builders",
+      "forward_test": "a teammate debugging a release",
+      "cta": "none",
+      "angles_tested": [
+        "cost of the default",
+        "debugging shortcut",
+        "example workflow"
+      ],
+      "hooks_tested": [
+        "Stop copying production data into demos. Start with a blank local database.",
+        "What breaks during release prep?",
+        "Try a smaller rehearsal before shipping.",
+        "Check the release log before starting over.",
+        "When did the build last work?"
+      ]
+    }
+  },
+  {
+    "source": "Synthetic negative for evaluation only.",
+    "expected": "FAIL",
+    "expected_gate": "b",
+    "expected_codes": [
+      "NATURAL_CLOSER"
+    ],
+    "draft": {
+      "id": "D902",
+      "idea_version": 2,
+      "format": "text",
+      "why": "No source post",
+      "topic_source": "synthetic local exercise",
+      "source_excerpt": "Run targeted tests first.",
+      "sources": [],
+      "hook": 10,
+      "text": "Stop running the whole suite after every typo. Start with the failing test.\n\nCopy its name from the failure log and run pytest -k invoice_total.\n\nTrue greatness belongs to those who dare to believe in themselves.",
+      "point": "Stop running the whole suite after every typo",
+      "audience": "software builders",
+      "forward_test": "a teammate debugging a release",
+      "cta": "none",
+      "angles_tested": [
+        "cost of the default",
+        "debugging shortcut",
+        "example workflow"
+      ],
+      "hooks_tested": [
+        "Stop running the whole suite after every typo. Start with the failing test.",
+        "What breaks during release prep?",
+        "Try a smaller rehearsal before shipping.",
+        "Check the release log before starting over.",
+        "When did the build last work?"
+      ]
+    }
+  },
+  {
+    "source": "Synthetic negative for evaluation only.",
+    "expected": "FAIL",
+    "expected_gate": "c",
+    "expected_codes": [
+      "COLD_READ_CLARITY"
+    ],
+    "draft": {
+      "id": "D903",
+      "idea_version": 2,
+      "format": "text",
+      "why": "No source post",
+      "topic_source": "synthetic local exercise",
+      "source_excerpt": "The support console displays an amber receipt during migration. The turn is the migration cutoff. Blue means the new cluster accepted the order.",
+      "sources": [],
+      "hook": 10,
+      "text": "Stop guessing which build broke checkout. Start with the color on the receipt.\n\nOpen the failed order in the support console and copy the build ID beside the total into the release log. If the receipt is amber, compare that build with the first blue build after the turn.",
+      "point": "Stop guessing which build broke checkout",
+      "audience": "software builders",
+      "forward_test": "a teammate debugging a release",
+      "cta": "none",
+      "angles_tested": [
+        "cost of the default",
+        "debugging shortcut",
+        "example workflow"
+      ],
+      "hooks_tested": [
+        "Stop guessing which build broke checkout. Start with the color on the receipt.",
+        "What breaks during release prep?",
+        "Try a smaller rehearsal before shipping.",
+        "Check the release log before starting over.",
+        "When did the build last work?"
+      ]
+    }
   }
 ]

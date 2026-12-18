@@ -1,11 +1,16 @@
 """Shared post identity, Ryan templates and fail closed receipt validation."""
 import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
+import stat
 from datetime import datetime, timezone
 from pathlib import Path
 
-FIELDS = ('text', 'image_text', 'format', 'hook', 'quote_url')
+FIELDS = ('text', 'image_text', 'image_path', 'format', 'dashboard_format', 'hook', 'quote_url',
+          'why', 'sources', 'source_excerpt')
 MODEL = 'commandcode/deepseek/deepseek-v4.1-flash'
 CHECKS = {
     'b': 'RYAN_HOOK_MATCH HOOK_PAYOFF ONE_POINT_CONCRETE_EXAMPLE ORIGINAL_VALUE_ADD VOICE_AND_CORRECTIONS NATURAL_CLOSER PUBLIC_SAFE'.split(),
@@ -13,21 +18,36 @@ CHECKS = {
 }
 
 
-def draft_hash(d):
+def draft_hash(d, *, image_bytes=None):
     def norm(x):
         return x.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n') if isinstance(x, str) else x
     obj = {k: norm(d.get(k, '')) for k in FIELDS}
+    raw_path = d.get('image_path')
+    path = Path(raw_path).expanduser() if raw_path else None
+    if image_bytes is None and path and path.is_file():
+        image_bytes = path.read_bytes()
+    obj['image_sha256'] = hashlib.sha256(image_bytes).hexdigest() if image_bytes is not None else ''
     raw = json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def status_url(url):
+    return isinstance(url, str) and bool(re.fullmatch(
+        r'https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/[A-Za-z0-9_]{1,15}/status/[0-9]{5,25}(?:[/?#]\S*)?', url))
+
+
+def quote(d):
+    return status_url(d.get('quote_url')) and (
+        d.get('format') in ('quote', 'quote-post') or str(d.get('why')).startswith('Quote of @'))
+
+
 def template(d):
-    if d.get('hook') is None and d.get('quote_url'):
+    if d.get('hook') is None and quote(d):
         return None
     n = str(d.get('hook')).strip().removeprefix('#')
     path = Path(__file__).resolve().parents[1] / 'hooks/ryan-50-hooks.md'
     for line in path.read_text().splitlines():
-        if line.startswith(n + '. ') and n != '31':
+        if line.startswith(n + '. ') and n not in ('4', '31'):
             return line
     raise ValueError('Missing or banned Ryan hook')
 
@@ -37,14 +57,52 @@ def quoted(d, value):
         value in (d.get(k) or '') for k in ('text', 'image_text') if isinstance(d.get(k), str))
 
 
-def receipt(d, **data):
-    return dict(draft_hash=draft_hash(d), timestamp=datetime.now(timezone.utc).isoformat(),
-                verdict='PASS', **data)
+def _key():
+    path = Path(os.environ.get('COS_GATE_KEY_PATH', '~/.config/cos-agent/gate-receipt.key')).expanduser()
+    if path.resolve().is_relative_to(Path(__file__).resolve().parents[2]) or any(
+            (parent / '.git').exists() for parent in path.resolve().parents):
+        raise ValueError('Receipt key must be outside git')
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), 'wb') as out:
+            out.write(secrets.token_bytes(32))
+    except FileExistsError:
+        pass
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as src:
+        info = os.fstat(src.fileno())
+        if (not stat.S_ISREG(info.st_mode) or stat.S_IMODE(info.st_mode) != 0o600 or
+                info.st_uid != os.getuid() or info.st_size != 32 or info.st_nlink != 1):
+            raise ValueError('Unsafe receipt key')
+        return src.read()
 
 
-def validate(d, stage, r):
+def signature(r):
+    payload = {k: v for k, v in r.items() if k != 'signature'}
+    return hmac.new(_key(), json.dumps(payload, sort_keys=True, separators=(',', ':')).encode(),
+                    hashlib.sha256).hexdigest()
+
+
+def receipt(d, gate='a', *, simulated=False, **data):
+    r = dict(draft_id=d['id'], gate=gate, draft_hash=draft_hash(d),
+             timestamp=datetime.now(timezone.utc).isoformat(), simulated=simulated,
+             execution_mode='mock' if simulated else 'live', verdict='PASS', **data)
+    r.setdefault('reviewer_model', 'mechanical')
+    if not simulated:
+        r['signature'] = signature(r)
+    return r
+
+
+def validate(d, stage, r, *, allow_simulated=False):
     if not isinstance(r, dict) or r.get('draft_hash') != draft_hash(d) or r.get('verdict') != 'PASS':
         raise ValueError(f'Gate {stage} failed or stale')
+    if r.get('draft_id') != d['id'] or r.get('gate') != stage:
+        raise ValueError('Wrong draft or gate')
+    if r.get('simulated') is False and r.get('execution_mode') == 'live':
+        sig = r.get('signature')
+        if not isinstance(sig, str) or not sig.isascii() or not hmac.compare_digest(sig, signature(r)):
+            raise ValueError('Invalid receipt signature')
+    elif not (allow_simulated and r.get('simulated') is True and r.get('execution_mode') == 'mock'):
+        raise ValueError('Untrusted receipt provenance')
     if stage == 'a':
         return
     if r.get('failed_checks'):
@@ -55,7 +113,7 @@ def validate(d, stage, r):
     if not isinstance(checks, dict) or set(checks) != set(CHECKS[stage]):
         raise ValueError('Missing or unexpected review checks')
     for key, row in checks.items():
-        na = key == 'RYAN_HOOK_MATCH' and d.get('hook') is None and bool(d.get('quote_url'))
+        na = key == 'RYAN_HOOK_MATCH' and d.get('hook') is None and quote(d)
         if not isinstance(row, dict) or row.get('status') != ('NA' if na else 'PASS'):
             raise ValueError(f'Invalid verdict for {key}')
         evidence = row.get('evidence')
@@ -65,7 +123,7 @@ def validate(d, stage, r):
         raise ValueError('Stale or missing weakest_line')
 
 
-def verify(d, folder, stages='abc', marker=False):
+def verify(d, folder, stages='abc', marker=False, *, allow_simulated=False):
     iid = d['id']
     if not re.fullmatch(r'D[1-9][0-9]*', iid):
         raise ValueError('Unsafe draft id')
@@ -73,7 +131,7 @@ def verify(d, folder, stages='abc', marker=False):
         p = Path(folder) / f'{iid}.gate_{stage}.json'
         if p.is_symlink() or (p.exists() and not p.is_file()):
             raise ValueError('Untrusted receipt')
-        validate(d, stage, json.loads(p.read_text()))
+        validate(d, stage, json.loads(p.read_text()), allow_simulated=allow_simulated)
     if marker:
         p = Path(folder) / f'{iid}.ok'
         if p.is_symlink() or not p.is_file() or p.read_text() != draft_hash(d) + '\n':

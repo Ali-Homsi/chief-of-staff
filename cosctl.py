@@ -3,10 +3,10 @@
   cosctl.py remember "<fact>"          append to state/memory.md
   cosctl.py task "<text>" | done T3    task list
   cosctl.py draft "<format>" "<text>"  save a draft (id D#), NOT pushed
-  cosctl.py push D3                    ONLY when Ali types /push D3: sends that draft to the dashboard Ideas queue
+  cosctl.py push D3 --approved-by-ali   ONLY when Ali types /push D3: sends that draft to the dashboard Ideas queue
   cosctl.py add-draft <file.json>      (parallel Redraft threads) save one full draft item under a lock; prints its unique D# id
   cosctl.py update-draft D3 <file.json>  change fields of an unpushed draft under the same lock
-  cosctl.py gate D3                    run lint-posts, lint-ideas, lint-drafts and (image cards) lint-images on D3, one verdict
+  cosctl.py gate D3                    run lint-ideas, lint-drafts and (image cards) lint-images on D3, one verdict
   cosctl.py redraft-result <tag> replaced|held|killed|failed "<one line>"   a Redraft thread's final status for the dashboard
   cosctl.py x search|profile|posts|tweet <arg> [--source monid|burners|auto]   X read: Monid primary, burners fallback
   cosctl.py x status                   burner health plus the Monid half, no X read
@@ -678,7 +678,7 @@ def run_x(rest: list, *, rl_path: Path = RL, runner=None, monid_runner=None,
     # A bare `--source` with no value after it, or one whose value is not in SOURCES, is a dangling flag: the token
     # itself is dropped rather than searched for (`x search --source` must never pay for the word `--source`), and
     # any token after it stays as query text. `--` ends the flags: everything after it is query text and the bare
-    # `--` is dropped, so `x search -- --source monid` searches for `--source monid` and the lane still comes from
+    # After the option terminator, a literal `--source monid` is search text and the lane still comes from
     # the env or the `source=` parameter.
     kept = []
     i = 0
@@ -2474,7 +2474,7 @@ def _trusted_output_dir(value):
 
 
 def gate_steps(d, path, receipt_dir):
-    mode = draft_mode(d)
+    draft_mode(d)
     py = sys.executable
     pth = Path(path)
     if not pth.is_absolute():
@@ -2483,10 +2483,7 @@ def gate_steps(d, path, receipt_dir):
     if not pth.is_absolute():
         pth = Path(cos.DIR) / pth
     steps = []
-    if mode == "v2":
-        steps.append(("lint-ideas", [py, "rules/ideas/lint-ideas.py", str(pth), "--gate-dir", str(rd), "--gate-a-only"]))
-    else:
-        steps.append(("lint-posts", [py, "rules/writer/lint-posts.py", str(pth), "--gate-dir", str(rd), "--gate-a-only"]))
+    steps.append(("lint-ideas", [py, "rules/ideas/lint-ideas.py", str(pth), "--gate-dir", str(rd), "--gate-a-only"]))
     steps.append(("lint-drafts", [py, "rules/reply-bot/lint-drafts.py", str(pth)]))
     if visual_needed(d):
         steps.append(("lint-images", [py, "rules/images/lint-images.py", str(pth)]))
@@ -2569,7 +2566,7 @@ def _gate_early_fail(canon, verify_only, line):
             _invalidate_receipt(canon)
         except OSError:
             line += f"\nreceipt: FAIL\ncould not invalidate the gate receipt for {canon}"
-    return 1, line + f"\nGATE FAIL for {canon} (push only on PASS: cosctl.py push {canon})"
+    return 1, line + f"\nGATE FAIL for {canon} (push only on PASS: cosctl.py push {canon} --approved-by-ali)"
 
 
 def _gate_unlocked(canon, runner=None, *, verify_only=False):
@@ -2578,7 +2575,7 @@ def _gate_unlocked(canon, runner=None, *, verify_only=False):
             _invalidate_receipt(canon)
         except OSError:
             return 1, (f"receipt: FAIL\ncould not invalidate the gate receipt for {canon}\n"
-                       f"GATE FAIL for {canon} (push only on PASS: cosctl.py push {canon})")
+                       f"GATE FAIL for {canon} (push only on PASS: cosctl.py push {canon} --approved-by-ali)")
     runner = runner or _default_runner
     d = _draft_by_id(canon)
     if d is None:
@@ -2618,7 +2615,7 @@ def _gate_unlocked(canon, runner=None, *, verify_only=False):
             _write_locked_file(in_dir, snap_name, snap_bytes, mode=0o600)
         except OSError:
             return _gate_early_fail(canon, verify_only, "snapshot: FAIL\ncould not write the private gate snapshot")
-        if mode == "v2" and visual_needed(d):
+        if visual_needed(d):
             imgprob = _local_image_problem(d)
             if imgprob:
                 lines.append(f"image-path: FAIL\n{imgprob}")
@@ -2686,7 +2683,7 @@ def _gate_unlocked(canon, runner=None, *, verify_only=False):
                 lines.append(f"receipt: FAIL\ncould not invalidate the gate receipt for {canon}")
         if MANUAL_REVIEW_MODE and not verify_only:
             lines.append("Manual review active. Hold for Ali in chat before dashboard push.")
-        lines.append(f"GATE {'PASS' if not bad else 'FAIL'} for {canon} (push only on PASS: cosctl.py push {canon})")
+        lines.append(f"GATE {'PASS' if not bad else 'FAIL'} for {canon} (push only on PASS: cosctl.py push {canon} --approved-by-ali)")
         return (1 if bad else 0), "\n".join(lines)
 
 
@@ -2740,7 +2737,10 @@ def _sanitize_push_outcome(canon, out):
     return 1, f"Push failed for {canon}."
 
 
-def push_cmd(did, runner=None, push=None):
+def push_cmd(did, runner=None, push=None, *, approved_by_ali=False):
+    if MANUAL_REVIEW_MODE and approved_by_ali is not True:
+        return 1, ("Refused: MANUAL_REVIEW_MODE is active (Option B auto-push paused). "
+                   "Get Ali's chat approval and run cosctl.py push <D#> --approved-by-ali.")
     try:
         canon = _canon_did(did)
     except ValueError as e:
@@ -2774,21 +2774,20 @@ def push_cmd(did, runner=None, push=None):
             except OSError:
                 return 1, f"Refused: {canon}: {prob} and its receipt could not be cleared."
             return 1, f"Refused: {canon}: {prob}."
-        if mode == "v2":
-            rc, txt = gate_locked(canon, runner=runner, verify_only=True)
-            if rc != 0:
-                try:
-                    _invalidate_receipt(canon)
-                except OSError:
-                    return 1, f"Refused: {canon} failed the gate re-check and its receipt could not be cleared.\n{txt}"
-                return 1, f"Refused: {canon} failed the gate re-check before push.\n{txt}"
-            d2 = _draft_by_id(canon)
-            if d2 is None or not _receipt_matches(_receipt_path(canon), d2):
-                try:
-                    _invalidate_receipt(canon)
-                except OSError:
-                    return 1, f"Refused: {canon} changed while re-checking the gate and its receipt could not be cleared."
-                return 1, f"Refused: {canon} changed while re-checking the gate. Run cosctl.py gate {canon} again."
+        rc, txt = gate_locked(canon, runner=runner, verify_only=True)
+        if rc != 0:
+            try:
+                _invalidate_receipt(canon)
+            except OSError:
+                return 1, f"Refused: {canon} failed the gate re-check and its receipt could not be cleared.\n{txt}"
+            return 1, f"Refused: {canon} failed the gate re-check before push.\n{txt}"
+        d2 = _draft_by_id(canon)
+        if d2 is None or not _receipt_matches(_receipt_path(canon), d2):
+            try:
+                _invalidate_receipt(canon)
+            except OSError:
+                return 1, f"Refused: {canon} changed while re-checking the gate and its receipt could not be cleared."
+            return 1, f"Refused: {canon} changed while re-checking the gate. Run cosctl.py gate {canon} again."
         if "replaces_idea_id" in d:
             rid = d.get("replaces_idea_id")
             if isinstance(rid, bool) or not isinstance(rid, int) or rid <= 0:
@@ -2797,7 +2796,7 @@ def push_cmd(did, runner=None, push=None):
                 except OSError:
                     return 1, f"Refused: {canon} has an invalid replaces_idea_id and its receipt could not be cleared."
                 return 1, f"Refused: {canon} has an invalid replaces_idea_id."
-        pusher = push or cos.push_draft
+        pusher = push or cos._deliver_draft
         try:
             out = pusher(canon)
         except Exception:  # noqa: BLE001
@@ -2827,10 +2826,11 @@ def parallel_selfcheck() -> int:
 
     saved = (cos.DIR, cos.REPO, cos.DRAFTS, cos.RDIR, cos.DRAFTS_LOCK, cos.subprocess)
     saved_override = _LEGACY_CHECK_OVERRIDE
+    saved_key = os.environ.get("COS_GATE_KEY_PATH")
     saved_review = post_gate.review
     def fixture_review(item, folder):
         for stage in "bc":
-            r = gh.receipt(item, reviewer_model=gh.MODEL, failed_checks=[], checks={
+            r = gh.receipt(item, stage, reviewer_model=gh.MODEL, failed_checks=[], checks={
                 k: dict(status="PASS", evidence=item["text"]) for k in gh.CHECKS[stage]},
                 weakest_line=item["text"])
             (folder / f"{item['id']}.gate_{stage}.json").write_text(json.dumps(r))
@@ -2839,6 +2839,7 @@ def parallel_selfcheck() -> int:
     try:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
+            os.environ["COS_GATE_KEY_PATH"] = str(root / "test.key")
             (root / "state" / "gate").mkdir(parents=True)
             cos.DIR = cos.REPO = root
             cos.DRAFTS, cos.RDIR, cos.DRAFTS_LOCK = root / "state/drafts.json", root / "state/redraft", root / "state/.drafts.lock"
@@ -2886,19 +2887,23 @@ def parallel_selfcheck() -> int:
                 _publish_receipt(did, json.dumps(gh.receipt(item)), "gate_a.json")
                 _publish_receipt(did, gh.draft_hash(item) + "\n")
             res = {}
-            th = [threading.Thread(target=lambda d=d: res.__setitem__(d, cos.push_draft(d))) for d in (win, old, win)]
+            th = [threading.Thread(target=lambda d=d: res.__setitem__(d, cos._deliver_draft(d))) for d in (win, old, win)]
             [t.start() for t in th]; [t.join() for t in th]
             _ck(drops == [9], f"(c) expected one drop for card 9, got {drops}")
             _ck("pushed" in res[win] or "already pushed" in res[win], f"(c) winner: {res[win]}")
             _ck("superseded" in res[old] or "already replaced" in res[old], f"(c) older must be refused: {res[old]}")
             _ck(cos.idea_claim(9)["state"] == "replaced", f"(c) claim not closed: {cos.idea_claim(9)}")
             _LEGACY_CHECK_OVERRIDE = lambda it, ld, path: []
-            fake_push_runner = lambda argv: subprocess.CompletedProcess(argv, 0, "OK", "")
-            _ck("already pushed" in cos.push_draft(win), "(c) double push of one draft")
+            def fake_push_runner(argv):
+                if "--gate-dir" in argv:
+                    folder = Path(argv[argv.index("--gate-dir") + 1])
+                    (folder / f"{old}.gate_a.json").write_text(json.dumps(gh.receipt(_draft_by_id(old))))
+                return subprocess.CompletedProcess(argv, 0, "OK", "")
+            _ck("already pushed" in cos._deliver_draft(win), "(c) double push of one draft")
             _ck(drops == [9], "(c) still one drop")
-            rcp, txtp = push_cmd(win, runner=fake_push_runner)
+            rcp, txtp = push_cmd(win, approved_by_ali=True, runner=fake_push_runner)
             _ck(rcp == 0 and "already pushed" in txtp, f"(c) push_cmd duplicate: {rcp} {txtp}")
-            rcp, txtp = push_cmd(old, runner=fake_push_runner)
+            rcp, txtp = push_cmd(old, approved_by_ali=True, runner=fake_push_runner)
             _ck(rcp != 0 and ("superseded" in txtp or "already replaced" in txtp), f"(c) push_cmd superseded: {rcp} {txtp}")
             _ck(drops == [9], "(c) push_cmd caused another drop")
             _LEGACY_CHECK_OVERRIDE = saved_override
@@ -2925,10 +2930,10 @@ def parallel_selfcheck() -> int:
             _ck(names == ["lint-ideas", "lint-drafts", "lint-images"], f"(d) v2 visual steps {names}")
             names = [x[0] for x in gate_steps({"why": "Repurpose of @foo 1", "format": "text", "text": "how cooked is your setup"},
                                                tmp_steps_path, root / "state/gate-tmp")]
-            _ck(names == ["lint-posts", "lint-drafts", "lint-images"], f"(d) legacy cooked steps {names}")
+            _ck(names == ["lint-ideas", "lint-drafts", "lint-images"], f"(d) legacy cooked steps {names}")
             names = [x[0] for x in gate_steps({"format": "text", "text": "Grok Bot setup", "format_note": "chart"},
                                                tmp_steps_path, root / "state/gate-tmp")]
-            _ck(names == ["lint-posts", "lint-drafts", "lint-images"], f"(d) post visual steps {names}")
+            _ck(names == ["lint-ideas", "lint-drafts", "lint-images"], f"(d) post visual steps {names}")
 
             def _runner(fail=None, write_marker=True, inspect=None):
                 calls = []
@@ -3003,15 +3008,15 @@ def parallel_selfcheck() -> int:
             _ck(gate_in["items"][0]["draft"] == "hello updated", "(e) gate-in draft not synchronized")
 
             called = []
-            rc, txt = push_cmd(nid, runner=run_ok, push=lambda x: called.append(x) or f"{x} pushed to the dashboard (Ideas). ok")
+            rc, txt = push_cmd(nid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or f"{x} pushed to the dashboard (Ideas). ok")
             _ck(rc != 0 and not called, f"(e) push without marker: {rc} {txt}")
             rc, txt = gate_cmd(nid, runner=run_ok); _ck(rc == 0, txt)
             marker.write_text("deadbeef\n", encoding="utf-8")
-            rc, txt = push_cmd(nid, runner=run_ok, push=lambda x: called.append(x) or "bad")
+            rc, txt = push_cmd(nid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or "bad")
             _ck(rc != 0 and not called and not marker.exists() and "Refused:" in txt, f"(e) forged receipt: {rc} {txt}")
             rc, txt = gate_cmd(nid, runner=run_ok); _ck(rc == 0, txt)
             called.clear()
-            rc, txt = push_cmd(nid, runner=run_ok, push=lambda x: called.append(x) or f"{x} pushed to the dashboard (Ideas). ok")
+            rc, txt = push_cmd(nid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or f"{x} pushed to the dashboard (Ideas). ok")
             _ck(rc == 0 and called == [nid] and "pushed to the dashboard" in txt, f"(e) fake delivery: {rc} {txt} {called}")
             _ck(marker.exists(), "(e) successful push removed receipt unexpectedly")
 
@@ -3027,7 +3032,7 @@ def parallel_selfcheck() -> int:
             altered["weakest_line"] = "stale review"
             review_path.write_text(json.dumps(altered))
             called.clear()
-            rc, txt = push_cmd(jid, runner=run_ok, push=lambda x: called.append(x) or "pushed to the dashboard")
+            rc, txt = push_cmd(jid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or "pushed to the dashboard")
             _ck(rc != 0 and not called, f"(e) stale reader push not refused: {rc} {txt} {called}")
             _ck(not (root / "state/gate" / f"{jid}.ok").exists(), "(e) failed verify did not invalidate marker")
 
@@ -3043,7 +3048,7 @@ def parallel_selfcheck() -> int:
                     x["text"] = "changed two"
             cos.jsave(cos.DRAFTS, ds)
             called.clear()
-            rc, txt = push_cmd(cid, runner=run_ok, push=lambda x: called.append(x) or "pushed to the dashboard")
+            rc, txt = push_cmd(cid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or "pushed to the dashboard")
             _ck(rc != 0 and not called and not (root / "state/gate" / f"{cid}.ok").exists(), f"(e) changed text: {rc} {txt}")
 
             img = root / "visual.png"
@@ -3068,7 +3073,7 @@ def parallel_selfcheck() -> int:
             run_leg, calls_leg = _runner()
             rc, txt = gate_cmd(legacy, runner=run_leg)
             _ck(rc == 0 and "legacy-idea: OK" in txt, txt)
-            _ck("lint-posts.py" in calls_leg and "lint-drafts.py" in calls_leg and "lint-ideas.py" not in calls_leg, f"(e) legacy routes {calls_leg}")
+            _ck("lint-ideas.py" in calls_leg and "lint-drafts.py" in calls_leg and "lint-posts.py" not in calls_leg, f"(e) legacy routes {calls_leg}")
             _ck((root / "state/gate" / f"{legacy}.ok").exists(), "(e) legacy receipt missing")
             _LEGACY_CHECK_OVERRIDE = lambda it, ld, path: ["legacy check failed"]
             rc, txt = gate_cmd(legacy, runner=run_leg)
@@ -3080,7 +3085,7 @@ def parallel_selfcheck() -> int:
             run_post, calls_post = _runner()
             rc, txt = gate_cmd(post, runner=run_post)
             _ck(rc == 0 and "GATE PASS" in txt, txt)
-            _ck("lint-posts.py" in calls_post and "lint-drafts.py" in calls_post and "lint-ideas.py" not in calls_post, f"(e) post routes {calls_post}")
+            _ck("lint-ideas.py" in calls_post and "lint-drafts.py" in calls_post and "lint-posts.py" not in calls_post, f"(e) post routes {calls_post}")
 
             post_id = cos.add_draft({"format": "post", "text": "standalone start"})
             sf = root / "signal_update.json"
@@ -3117,6 +3122,10 @@ def parallel_selfcheck() -> int:
         return 1
     finally:
         cos.DIR, cos.REPO, cos.DRAFTS, cos.RDIR, cos.DRAFTS_LOCK, cos.subprocess = saved
+        if saved_key is None:
+            os.environ.pop("COS_GATE_KEY_PATH", None)
+        else:
+            os.environ["COS_GATE_KEY_PATH"] = saved_key
         post_gate.review = saved_review
         _LEGACY_CHECK_OVERRIDE = saved_override
     print("cosctl parallel selfcheck: OK (6 groups)")
@@ -3135,9 +3144,11 @@ def main(a):
     elif c == "done": print(cos.run_action("done", " ".join(rest), {"x": 0}))
     elif c == "draft": print(cos.run_action("draft", f"{rest[0]} | {' '.join(rest[1:])}", {"x": 0}))
     elif c == "push":
-        if len(rest) != 1:
-            print("usage: cosctl.py push D3"); return 2
-        rc, txt = push_cmd(rest[0]); print(txt); return rc
+        if not rest or rest[1:] not in ([], ["--approved-by-ali"]):
+            print("usage: cosctl.py push D3 --approved-by-ali"); return 2
+        rc, txt = push_cmd(rest[0], approved_by_ali=len(rest) == 2)
+        print(txt)
+        return rc
     elif c == "add-draft":
         if len(rest) != 1:
             print("usage: cosctl.py add-draft <file.json>"); return 2
