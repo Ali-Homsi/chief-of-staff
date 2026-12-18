@@ -161,7 +161,7 @@ All eleven selfchecks listed in the baseline verification block above exited 0. 
 
 Run four caught the D903 evidence capitalization mismatch before the cold reader and rejected the D23 trial recommendation as a claimed result. Run five matched all ten negatives and passed D23 and D49. D50 failed SCROLL_STOP_PULL based on the first sentence alone. The reader now assesses the full opening line for risk, tradeoff or payoff. A generic promise still fails. D903 names the build explicitly to isolate missing context. Model judgments varied between runs. No result from an earlier run is reused.
 
-### Final live run
+### Historical v3.1 live run
 
 `python3 evals/post-rules-v3/run_eval.py`
 
@@ -182,3 +182,19 @@ Audit 5/5 (100%). Negative at A 2/2 (100%). Positive 3/3 (100%). Negative at B 2
 | D901 | FAIL | PASS | FAIL | Held | FAIL | n/a | n/a | yes |
 | D902 | FAIL | PASS | FAIL | Held | FAIL | n/a | n/a | yes |
 | D903 | FAIL | PASS | PASS | FAIL | FAIL | n/a | n/a | yes |
+
+## V3.2 correction record
+
+The first evaluation stopped on invalid reviewer evidence. D23 at C and D903 at B had empty failure lists with failed receipts. D904 stopped early at B on VOICE_AND_CORRECTIONS. The runner now scores malformed reads as misses and records the evidence. The signup example distinguishes a server event from a browser event. No verdicts carry forward. Review also caught stale markers after an unversioned replacement, a direct redraft outside the reservation lock and descriptive bank numbers counted as claim evidence.
+
+## V3.2 live run
+
+2026-12-18T15:00:54.099833+00:00 Negative 8/11. Diagnostic pairs 4/5. Positive 1/3. Unexpected outcomes 5. See report.md for evidence.
+
+The pushed record in ignored state/drafts.json had only the 30% fact. This reconstruction adds the source excerpt and num:2x speed|https://x.com/bot/status/2132945446033133958. No retroactive gate credit.
+
+## V3.2.1 live run
+
+2026-12-18T17:08:55.229447+00:00 Matched 14/14. Negative 11/11. Audit pairs 5/5. Positive 3/3. Required diagnostic clarity 1/1. Required diagnostic tone 1/1. Unexpected outcomes 0. See [evidence](report.md).
+
+The pushed record in ignored state/drafts.json had only the 30% fact. This reconstruction adds the source excerpt and num:2x speed|https://x.com/bot/status/2132945446033133958. No retroactive gate credit.

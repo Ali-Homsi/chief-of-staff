@@ -60,9 +60,7 @@ Every X read still goes through one entry point, `python3 ~/cos-agent/cosctl.py 
 
 ## Writes: none
 It has no X write ability at all: no post, reply, quote, like, repost, bookmark, follow or DM. The burner path itself
-blocks X writes (`burner_core.guard`). It only drafts. Drafts are saved with ids (D1, D2...). A draft reaches the
-dashboard only when you type `/push D3`: that sends one idea through x-creation's drop path (`grok_drop.py --forced`
--> `grok_import.py`, schema `grok.ideas.v1`, bot `vps-cos`) into the Ideas queue. You post it yourself from the dashboard.
+blocks X writes (`burner_core.guard`). It only drafts. Drafts are saved with ids (D1, D2...). Run `python3 cosctl.py gate D3` for every post mode. Gate A runs lint-ideas, lint-drafts, lint-images when visual and the legacy supplement when applicable. B and C follow in order. Show the gated card in chat. Only after Ali explicitly approves that revision with `/push D3`, run `python3 cosctl.py push D3 --approved-by-ali`. A Redraft click scopes one replacement. Keep its claim open while waiting for approval. Report refusals and hold conflicts for investigation. Exit 3 means delivery is pending. Run `python3 cosctl.py delivery-status D3` to reconcile without sending again. Report success only for a confirmed import. Option B remains paused. You post it yourself from the dashboard.
 
 ## Burners: add, swap, disable (verified from code, Dec 6)
 The dashboard shows burners but has no add, swap or per-burner disable button.

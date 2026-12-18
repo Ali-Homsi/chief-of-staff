@@ -229,3 +229,23 @@ X reads now go through Monid first and the burner lane only as a fallback. One e
 **How** Rebased t3/8a73637d from 5aa3417 onto 7ee3fc1. The rebased changes are 7cd55a3, 24d32a5 and dc260b2. Start at rules/replies/REPLY-ROUTER.md and use the certification commands in rules/cold-reply-search.md. Batch vps-cos-cold-20261218T155426-a34a-p1 contained 11 verified dashboard drafts. The positive batch feedback does not mark those drafts as Ali-authored.
 
 **Follow-up** The separate x-creation importer patch remains unapplied. The test recovered 109 unassigned replies from direct parent IDs in a local copy. The bridge still needs that mapping fix.
+
+## 2026-12-18 Damascus | Post rules v3.2
+
+Prepared revision-aware dashboard delivery. An inbox acknowledgement alone cannot mark a card pushed. Reconcile a pending submission with `python3 cosctl.py delivery-status D3` using the saved ID. Review remains manual. The command `/push D3` approves one gated revision. The corresponding CLI requires `--approved-by-ali`. Option B stays paused.
+
+Typed claim evidence, sourced quote identity and stage-specific evaluation now cover the complete mechanical gate. The D49 evaluation reconstructs source context without altering the historical record. The isolated checks passed all 11 C selfchecks and 19 unit tests.
+
+**Release held.** The complete v3.2 eval matched 8 of 11 negatives, 1 of 3 positives and 4 of 5 diagnostic pairs. D66 missed diagnostic C. D23, D49, D903 and D904 stopped at B. No deployment or dashboard delivery. Keep Option B paused.
+
+## 2026-12-18 Damascus | Revised post rules v3.2.1 held
+
+The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 typecheck and build, the fixture guard and all 8 Playwright groups. C passed 11 selfchecks and 19 unit tests. The single fresh 19:04 Damascus evaluation exited 1 with 13/14 matches, 11/11 negatives, 2/3 positives, 5/5 audit pairs and both required independent C failures. D49 and D50 passed. D23 failed only VOICE_AND_CORRECTIONS at B on the under 5k threshold. The separate 5k citation is in facts, outside B's inputs. Inventory unchanged. No release scans, commits, deployment or pushes. Manual review remains active and Option B stays paused.
+
+## 2026-12-18 Damascus | Post rules v3.2.1 verbatim evidence
+
+**What** The previous 13/14 run held D23 because the editor added a period to a sheet line. Reviewers now select public lines by ID. The runner resolves each selection before receipt validation. Only the editor sees facts and sources.
+
+**How** All 11 selfchecks and 24 unit tests passed. One fresh two-worker Pi run starting at 20:08 Damascus exited 0 with 14/14 matches, 11/11 negatives, 3/3 positives, 5/5 audit pairs and both required independent cold findings. All 23 reads completed without retries. D23 passed with the original sheet punctuation. See evals/post-rules-v3/report.md.
+
+**Follow-up** This verifies the isolated C candidate only. Manual approval remains active and Option B stays paused. The release operator owns both projects' release checks and deployment.

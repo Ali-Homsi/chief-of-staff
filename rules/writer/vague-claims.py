@@ -2,12 +2,14 @@
 """Vague benefit/result claims (Ali, Dec 7, 2026, COS-83).
 
 Hard ban: a time, effort or growth benefit with no real sourced number.
-A claim passes only when the same sentence has a number backed by a `facts` id
-(numbers-bank.md F01+, algo:<key>, num:<value>|<url>) or a cited source URL.
+A typed claim needs compatible evidence from a `facts` id
+(numbers-bank.md F01+, algo:<key>, num:<value>|<url>) or trusted reply evidence.
 Used by lint-posts.py, lint-ideas.py and lint-replies.py.
 
 Usage: python3 vague-claims.py --selfcheck
 """
+from decimal import Decimal, localcontext
+from typing import NamedTuple
 import re
 import sys
 
@@ -63,115 +65,203 @@ ALLOW = re.compile(
 PHRASE_RE = [re.compile(p, re.I) for p in PHRASES]
 HEUR_RE = [re.compile(p, re.I) for p in HEURISTIC]
 SENT_SPLIT = re.compile(r"(?<=[.!?\n])\s+")
-NUM = re.compile(r"(?<![\w.])[-+]?\d[\d,]*(?:\.\d+)?")
 
 
-def _sentences(text):
-    parts = SENT_SPLIT.split(text or "")
-    return [p for p in parts if p.strip()]
+class Claim(NamedTuple):
+    start: int
+    end: int
+    span: str
+    value: str
+    kind: str
+    unit: str
+
+    @property
+    def key(self):
+        return self.value, self.kind, self.unit
 
 
-def _norm(tok):
-    return tok.replace("$", "").replace(",", "").replace(" ", "").lower().lstrip("+-")
+WORDS = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split())}
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+WORDS.update(zip(TENS, range(20, 100, 10)))
+WORDS.update(a=1, an=1, twice=2, thrice=3, half=2)
+SCALES = {"hundred": 100, "thousand": 1000, "million": 1000000, "k": 1000, "m": 1000000}
+DURATIONS = {
+    "second": "second seconds sec secs", "minute": "minute minutes min mins",
+    "hour": "hour hours h hr hrs", "day": "day days", "week": "week weeks",
+    "month": "month months", "year": "year years", "workday": "workday workdays",
+}
+RESULTS = {unit: unit + " " + unit + "s" for unit in (
+    "subscriber install sale signup user customer click download view like follower impression bookmark "
+    "attempt lead client repost quote comment").split()}
+RESULTS.update(reply="reply replies", dollar="usd dollar dollars", revenue="revenue", mrr="mrr", arr="arr")
+ALIASES = {alias: key for key, names in {**DURATIONS, **RESULTS, 'percent':'% percent', 'time':'time times'}.items()
+           for alias in names.split()}
+UNIT = "|".join(sorted(ALIASES, key=len, reverse=True))
+QUALIFIER = r'(?:(?:more|new|paying|verified|total)\s+){0,2}'
+RESULT = '|'.join(alias for alias, unit in ALIASES.items() if unit in RESULTS)
+SPELLED = (r'(?:(?:' + '|'.join(TENS) + r')(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'
+           + '|'.join(w for w in WORDS if w not in ('half', 'twice', 'thrice')) + ')')
+DIGITS = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
+OPERAND = rf'(?:{DIGITS}|{SPELLED}(?=[- ]))'
+FACTOR = rf'(?:twice|thrice|{OPERAND}(?:(?<=\d)\s*x|\s+times))'
+SPEED = re.compile(rf'(?:(?P<half>half)\s+the\s+time|(?:(?P<special>twice|thrice)|'
+                   rf'(?P<operand>{OPERAND})(?:(?<=\d)\s*x|\s+times))\s+(?:as fast|as quick|faster|quicker|speed))', re.I | re.ASCII)
+# Ordered alternatives consume a whole factor before a shorter count can match.
+MATCH = re.compile(
+    rf'(?<![\w.])(?:{SPEED.pattern}|'
+    rf'(?P<factor>{FACTOR})\s+(?:(?:as many|your)\s+)?(?P<metric>{QUALIFIER}(?:{RESULT}))|'
+    rf'(?P<plain_factor>{DIGITS})\s*x|'
+    rf'(?:(?P<number>{OPERAND})[- ]*)?(?P<scale>hundreds?|thousands?|millions?)'
+    rf'(?:[- ]+(?P<scaled_unit>{QUALIFIER}(?:{UNIT})))?|'
+    rf'(?P<amount>{OPERAND})(?P<suffix>[km])?[- ]*(?P<unit>{QUALIFIER}(?:{UNIT}))'
+    rf')(?!\w)', re.I | re.ASCII)
+BARE = re.compile(rf'[-+\u2212]?\$?({DIGITS})([km]?)', re.I)
 
 
-def _numbers(text):
-    return {_norm(m.group(0)) for m in NUM.finditer(text or "")}
-
-
-VALUES = dict(enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()))
-WORDS = {w: i for i, w in VALUES.items()}
-WORDS.update(zip("twenty thirty forty fifty sixty seventy eighty ninety".split(), range(20, 100, 10)))
-WORDS.update(a=1, an=1)
-UNIT = (r"seconds?|minutes?|hours?|days?|weeks?|months?|years?|times?|percent|"
-        r"subscribers?|installs?|sales?|signups?|users?|customers?|clicks?|downloads?|views?|likes?|followers?|"
-        r"impressions?|replies|bookmarks?|dollars?|attempts?|workdays?")
-SPELLED = re.compile(
-    r"\b(?:(?P<n>" + "|".join(WORDS) + r")(?:[- ](?P<ones>one|two|three|four|five|six|seven|eight|nine))?[- ]+)?"
-    r"(?:(?P<scale>hundred|thousand|million)s?\b|(?:more\s+)?(?P<unit>" + UNIT + r")\b)", re.I)
-
-
-def spelled_claims(text):
-    for m in SPELLED.finditer(text.lower()):
-        n, ones, scale, unit = m.groups()
-        if n == 'a' and unit == 'second' and re.match(r'\s+(model|opinion|attempt|pass|draft|chance|look|time|reviewer)\b', text[m.end():], re.I):
-            continue
-        if n == 'a' and re.search(r'\d+\s+(hours|minutes|seconds|days)\s+$', text[:m.start()], re.I):
-            continue
-        if not n and not scale:
-            continue
-        if n in ('a', 'an') and unit and not re.fullmatch(r'second|minute|hour|day|week|month|year|workday', unit):
-            continue
-        value = (WORDS.get(n, 1) + WORDS.get(ones, 0)) * {
-            'hundred': 100, 'thousand': 1000, 'million': 1000000, None: 1}[scale]
-        yield m.group(), str(value)
-
-
-SPEED = re.compile(
-    r"\b(?:half\s+the\s+time|(?:twice|thrice|(?:\d+(?:\.\d+)?|"
-    + "|".join(WORDS) + r")\s*(?:x|times))\s+(?:as fast|as quick|faster|quicker))\b", re.I)
+def number(word, scale=''):
+    word = word.lower().replace(',', '')
+    if word[0].isdigit():
+        value = Decimal(word)
+    else:
+        value = Decimal(sum(WORDS[w] for w in re.split('[- ]', word)))
+    with localcontext() as ctx:
+        ctx.prec = max(28, len(word) + 7)
+        raw = format(value * SCALES.get(scale.lower().rstrip('s'), 1), 'f')
+    return raw.rstrip('0').rstrip('.') if '.' in raw else raw
 
 
 def speed_value(span):
-    word = span.lower().split()[0].rstrip('x')
-    return str({'half': 2, 'twice': 2, 'thrice': 3, **WORDS}.get(word, word))
+    m = SPEED.fullmatch(span.strip())
+    if not m:
+        raise ValueError('invalid speed factor')
+    return number(m['operand'] or m['special'] or m['half'])
+
+
+def claims(text):
+    for m in MATCH.finditer(text):
+        unit = ''
+        if m['operand'] or m['special'] or m['half'] or m['plain_factor']:
+            value = number(m['plain_factor']) if m['plain_factor'] else speed_value(m.group())
+            kind, unit = 'speed', 'speed'
+        elif m['factor']:
+            operand = re.sub(r'(?:(?<=\d)\s*x|\s+times)$', '', m['factor'], flags=re.I)
+            value = number(operand)
+            kind = 'ratio'
+        else:
+            operand = (m['amount'] or m['number'] or 'one').lower()
+            value = number(operand, m['scale'] or m['suffix'] or '')
+            kind = 'count'
+        raw = m['metric'] or m['unit'] or m['scaled_unit']
+        if raw:
+            *qualifiers, last = raw.lower().split()
+            canonical = ALIASES[last]
+            unit = ' '.join([q for q in qualifiers if q not in ('more', 'total')] + [canonical])
+            if canonical in DURATIONS:
+                kind = 'duration'
+            elif canonical == 'percent':
+                kind = 'percent'
+            if not m['factor'] and not m['scale'] and operand in ('a', 'an'):
+                if kind != 'duration' or canonical != last:
+                    continue
+                if last == 'second' and re.match(r'\s+(model|opinion|attempt|pass|draft|chance|look|time|reviewer)\b',
+                                                 text[m.end():], re.I):
+                    continue
+                if re.search(r'\d+\s+(hours|minutes|seconds|days)\s+$', text[:m.start()], re.I):
+                    continue
+            if re.search(r'\b(?:last|past|next|previous)\s+$', text[:m.start()], re.I) and (
+                    kind == 'duration' and operand.isdigit() and Decimal(operand) <= 10):
+                continue
+        yield Claim(m.start(), m.end(), m.group(), value, kind, unit)
+
+
+def evidence(raw):
+    """Parse exactly one trusted value, never arbitrary descriptive text."""
+    raw = str(raw).strip().removeprefix('num:').strip()
+    if raw.lower() in ('50% less time', '0.5x time'):
+        return '2', 'speed', 'speed'
+    bare = BARE.fullmatch(raw)
+    if bare:
+        return number(*bare.groups()), 'bare', ''
+    parsed = next(claims(raw), None)
+    if parsed and parsed.span == raw:
+        return parsed.key
+    return None
+
+
+def analyze(text, backed):
+    """Return all typed spans and issues so bare-digit checks can skip those spans."""
+    support = {evidence(x) for x in (backed or ())}
+    bare = {k[0] for k in support if k and k[1] == 'bare'}
+    hits, spans = [], list(claims(text))
+    masked = list(text)
+    for c in spans:
+        if c.key not in support and not (c.kind in ('count', 'duration') and ' ' not in c.unit and c.value in bare):
+            label = 'number without a source in facts/sources, ' if re.search(r'\d', c.span) else ''
+            hits.append((c.span, f"{label}unbacked {c.kind} claim {c.span!r} needs facts/sources"))
+        # Only the typed span is accounted for. Other claims still need evidence.
+        masked[c.start:c.end] = '.' * (c.end - c.start)
+    seen = set()
+    for sent in SENT_SPLIT.split(''.join(masked)):
+        for rg in PHRASE_RE + HEUR_RE:
+            for m in rg.finditer(sent):
+                span = m.group()
+                window = sent[max(0, m.start() - 24): m.end() + 24]
+                if ALLOW.search(span) or ALLOW.search(window):
+                    continue
+                nums = {number(*n.groups()) for n in BARE.finditer(sent)}
+                if nums and nums <= bare:
+                    continue
+                key = (span.lower(), sent.strip()[:80])
+                if key not in seen:
+                    seen.add(key)
+                    hits.append((span, f"vague benefit {span!r} needs a sourced number in the same sentence"))
+    return spans, hits
 
 
 def find_vague_claims(text, backed=None):
-    """Match explicit units before falling back to legacy unitless facts."""
-    backed = {_norm(str(x)) for x in (backed or set())}
-    hits = []
-    for m in SPEED.finditer(text or ''):
-        span = m.group()
-        value = speed_value(span)
-        support = {value + 'x', value + 'xspeed', _norm(span)}
-        if span.lower().startswith('half'):
-            support.update({'50%lesstime', '0.5xtime'})
-        if not backed.intersection(support):
-            hits.append((span, f"unbacked speed claim {span!r} needs facts/sources"))
-        else:
-            text = text.replace(span, 'verified speed')
-    units = backed.copy()
-    for span, value in spelled_claims(text or ""):
-        unit = span.split()[-1].rstrip('s')
-        if not units.intersection({value, value + unit, value + unit + 's', _norm(span)}):
-            hits.append((span, f"unbacked spelled claim {span!r} needs facts/sources"))
-        else:
-            backed.add(value)
-            text = re.sub(r"\b" + re.escape(span) + r"\b", value + " " + span.split()[-1], text, flags=re.I)
-    seen = set()
-    for sent in _sentences(text):
-        if ALLOW.search(sent):
-            # still scan, but skip spans that sit inside an allowed phrase
-            pass
-        for kind, regs in (("phrase", PHRASE_RE), ("heuristic", HEUR_RE)):
-            for rg in regs:
-                for m in rg.finditer(sent):
-                    span = m.group(0)
-                    window = sent[max(0, m.start() - 24): m.end() + 24]
-                    if ALLOW.search(span) or ALLOW.search(window):
-                        continue
-                    # Numbered claim in this sentence is allowed only if every
-                    # number in the sentence (or at least one next to the claim)
-                    # is in the backed set.
-                    nums = _numbers(sent)
-                    if nums and nums <= backed:
-                        continue
-                    if nums and (_numbers(span) & backed):
-                        continue
-                    key = (span.lower(), sent.strip()[:80])
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    why = (
-                        f"vague benefit {span!r} needs a sourced number in the same sentence "
-                        f"(numbers-bank id, algo key, or cited URL)"
-                    )
-                    hits.append((span, why))
-    return hits
+    return analyze(text or '', backed)[1]
+
+
+CLAIM_CASES = [
+    ('six times faster', '6x speed', ('5x speed', '6 users')),
+    ('saves 5 minutes', '5 minutes', ('5 followers', '5 hours', '50 minutes')),
+    ('in five minutes', '5 mins', ('5 followers', '5 hours', '50 minutes')),
+    ('five new subscribers', '5 new subscribers', ('5 followers', '5 subscribers', '5')),
+    ('5 new subscribers', '5 new subscribers', ('5 followers', '5 subscribers', '5')),
+    ('twenty paying users', '20 paying users', ('20 installs', '20 users', '20')),
+    ('20 paying users', '20 paying users', ('20 installs', '20 users', '20')),
+    ('twice as many installs', '2x installs', ('2 installs', '2x speed', '2x users', '2')),
+    ('twice as fast', '2x speed', ('2 customers', '2')),
+    ('ten times faster', '10x', ('10 users',)),
+    ('3x faster', '3x speed', ('3 users',)),
+    ('half the time', '2x speed', ('2 installs',)),
+    ('two more customers', '2 customers', ('2 users',)),
+    ('thrice as quick', '3x speed', ('3x users',)),
+    ('twenty-one sales', '21 sales', ('21 users',)),
+    ('2.5x quicker', '2.50x speed', ('2.5x installs',)),
+    ('five percent', '5%', ('5 users',)),
+    ('2.8k impressions', '2,800 impressions', ('2.8k views',)),
+    ('six hundred installs', '600 installs', ('600 users',)),
+]
 
 
 def selfcheck():
+    assert speed_value("six times faster") == "6"
+    for phrase, good, wrong in CLAIM_CASES:
+        assert find_vague_claims(phrase), phrase
+        assert not find_vague_claims(phrase, {good}), (phrase, good)
+        for value in wrong:
+            assert find_vague_claims(phrase, {value}), (phrase, value)
+    for phrase in ('saves 5 minutes', 'in five minutes'):
+        for value in ('num:5 minutes', '5', '5 minutes'):
+            assert not find_vague_claims(phrase, {value})
+        assert find_vague_claims(phrase, {'https://example.org/5'})
+    mixed = 'saves 5 minutes and adds five new subscribers'
+    assert find_vague_claims(mixed, {'5 minutes'})
+    assert not find_vague_claims(mixed, {'5 minutes', '5 new subscribers'})
+    for phrase in ('one thing', 'first line', 'a second model', 'a user', 'one more step', 'office hours'):
+        assert not find_vague_claims(phrase), phrase
     fail_cases = [
         "saves hours on x growth every week",
         "25 grok bot prompts that save hours on x growth every week (steal):",

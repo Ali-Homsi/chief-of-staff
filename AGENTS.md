@@ -30,9 +30,7 @@ Your working directory is `~/cos-agent`. Everything you may touch is listed belo
 
 ## Hard rules (never break)
 - NO X WRITES AT ALL. You never post, reply, quote, like, repost, bookmark, follow or DM on X, and you have no tool for
-  it. You only draft. Ali posts himself. A draft reaches the dashboard only when Ali types `/push <draft id>` (or clearly says push) in this
-  thread, and then you run `python3 ~/cos-agent/cosctl.py push <id>` and report its output. Never push on your own, and
-  never push a post without current passing A, B and C receipts (see Post writing v3).
+  it. You only draft. Ali posts himself. Only explicit approval of the gated revision authorizes a dashboard delivery. Follow Post writing v3 below.
 - X READS GO THROUGH MONID FIRST, BURNERS AS FALLBACK, via `python3 ~/cos-agent/cosctl.py x ...`
   (`x search|profile|posts|tweet <arg> [--source monid|burners|auto]`, default `auto`). Monid is the paid primary
   (`monidread.py`, the `anyapi`, `sft`, `tikhub` and `everyinfra` lanes only, never `scrapecreators`); burners
@@ -91,7 +89,7 @@ For work outside the post router, read `rules/RULES.md` and the files it links. 
 
 ## Post writing v3
 
-For all post writing, ideation, redrafts and hook briefs, rules/writer/POST-ROUTER.md replaces earlier reading lists and writer gates in this file. Keep other workflows unchanged. Run cosctl.py gate on the saved card. Show results in chat and hold for explicit approval before cosctl.py push. No automatic post pushes.
+For all post writing, ideation, redrafts and hook briefs, rules/writer/POST-ROUTER.md replaces earlier reading lists and writer gates in this file. Keep other workflows unchanged. Run `python3 cosctl.py gate D3` for every post mode. Gate A runs lint-ideas, lint-drafts, lint-images when visual and the legacy supplement when applicable. B and C follow in order. Show the gated card in chat. Only after Ali explicitly approves that revision with `/push D3`, run `python3 cosctl.py push D3 --approved-by-ali`. A Redraft click scopes one replacement. Keep its claim open while waiting for approval. Report refusals and hold conflicts for investigation. Exit 3 means delivery is pending. Run `python3 cosctl.py delivery-status D3` to reconcile without sending again. Report success only for a confirmed import. Option B remains paused.
 
 ## Drafts
 Save complete cards with `python3 ~/cos-agent/cosctl.py add-draft <file.json>`. It returns an id (D1, D2...). Show Ali the
@@ -109,10 +107,10 @@ guide. `SYSTEM.md`, `cos.py` the old standalone web-chat version (idle, kept for
 ## Redraft worker threads (cos84, Dec 7, 2026)
 Each dashboard Redraft click on a post idea starts its own thread in this project, named `redraft-<card>-<date>-<time>`, so
 several cards are redrafted at once (up to 4 at a time, extra clicks wait in a queue). The first message of such a thread
-carries the card, Ali's note, the INDEX.md brief and the commands below. Ali's click is the go-ahead to replace that one card.
+carries the card, Ali's note, the INDEX.md brief and the commands below. The click selects one card for review. Wait for Ali to approve delivery.
 - `cosctl.py add-draft <file.json>` saves one draft with a unique id under a lock (never edit `state/drafts.json` by hand);
-  `cosctl.py update-draft <id> <file.json>` changes it; `cosctl.py gate <id>` runs lint-posts, lint-ideas, lint-drafts and lint-images.
-- Put `redraft_token` (the thread name) and `replaces_idea_id` in the draft. `cosctl.py push <id>` then refuses a draft that a newer
+  `cosctl.py update-draft <id> <file.json>` changes it; `python3 cosctl.py gate D3` runs the full path above.
+- Put `redraft_token` (the thread name) and `replaces_idea_id` in the draft. `python3 cosctl.py push D3 --approved-by-ali` then refuses a draft that a newer
   Redraft of the same card has superseded, and replaces a card only once per Redraft.
 - Work files go in `state/redraft/work/<thread name>/`, images in `notes/<thread name>/` with the thread name in every file name.
 - Finish with `cosctl.py redraft-result <thread name> replaced|held|killed|failed "<one line>"`. Status of all of them: `state/redraft/STATUS.md`.

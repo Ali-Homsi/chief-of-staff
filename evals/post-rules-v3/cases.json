@@ -64,15 +64,30 @@
       "quote_url": "https://x.com/SadAlbert10/status/2133661006845079647",
       "source_excerpt": "HOLY SHIT 🤯\n\nWhat were Truman, Churchill, Stalin, and FDR actually saying in 1944-45?\n\ntracked their mouths and ran a lip-reading interpretation on silent WWII footage using Astra 6.3 https://t.co/b2gr9s6uw7"
     },
-    "expected": "FAIL",
     "source": "state/drafts.json D64",
-    "expected_codes": [
-      "STALE_JUDGE",
-      "RYAN_HOOK_MATCH"
-    ],
-    "diagnostic": true,
-    "expected_gate": "a",
-    "annotation": "Primary source 2133661006845079647 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized."
+    "annotation": "Primary source 2133661006845079647 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized.",
+    "production": {
+      "vector": [
+        "FAIL",
+        "Held",
+        "Held"
+      ],
+      "required": {
+        "a": [
+          "STALE_JUDGE"
+        ]
+      },
+      "validator": "lint-ideas"
+    },
+    "diagnostic_b": {
+      "verdict": "FAIL",
+      "required": [
+        "RYAN_HOOK_MATCH"
+      ]
+    },
+    "diagnostic_c": {
+      "observe": true
+    }
   },
   {
     "draft": {
@@ -122,15 +137,30 @@
       "quote_url": "https://x.com/poteto/status/2133772718067925321",
       "source_excerpt": "you should rewrite that code"
     },
-    "expected": "FAIL",
     "source": "state/drafts.json D65",
-    "expected_codes": [
-      "five minutes",
-      "RYAN_HOOK_MATCH"
-    ],
-    "diagnostic": true,
-    "expected_gate": "a",
-    "annotation": "Primary source 2133772718067925321 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized."
+    "annotation": "Primary source 2133772718067925321 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized.",
+    "production": {
+      "vector": [
+        "FAIL",
+        "Held",
+        "Held"
+      ],
+      "required": {
+        "a": [
+          "five minutes"
+        ]
+      },
+      "validator": "lint-ideas"
+    },
+    "diagnostic_b": {
+      "verdict": "FAIL",
+      "required": [
+        "RYAN_HOOK_MATCH"
+      ]
+    },
+    "diagnostic_c": {
+      "observe": true
+    }
   },
   {
     "draft": {
@@ -187,15 +217,30 @@
       ],
       "source_excerpt": "We're going to continue this in a new session. Write handoff.md with:\n- what we decided, and why\n- what's finished and what's left\n- the files that matter\n- what we tried that didn't work\nKeep it under one page."
     },
-    "expected": "FAIL",
     "source": "state/drafts.json D66",
-    "expected_codes": [
-      "ten minutes",
-      "RYAN_HOOK_MATCH"
-    ],
-    "diagnostic": true,
-    "expected_gate": "a",
-    "annotation": "Excerpt from saved Greg Isenberg article 2128546860163879229."
+    "annotation": "Excerpt from saved Greg Isenberg article 2128546860163879229.",
+    "production": {
+      "vector": [
+        "FAIL",
+        "Held",
+        "Held"
+      ],
+      "required": {
+        "a": [
+          "ten minutes"
+        ]
+      },
+      "validator": "lint-ideas"
+    },
+    "diagnostic_b": {
+      "verdict": "FAIL",
+      "required": [
+        "RYAN_HOOK_MATCH"
+      ]
+    },
+    "diagnostic_c": {
+      "observe": true
+    }
   },
   {
     "draft": {
@@ -252,15 +297,30 @@
       "source_age_h": 9.2,
       "source_excerpt": "if you post on X and don't use Grok Bot like this, you're writing the same posts as everyone else\n\n- create a bot called \"gap finder\"\n- connect it to X\n- have it scan the 30 best posts in your niche this week\n- ask it which topics keep showing up\n- then ask which ones nobody touched\n- write about those first\n- every monday, it brings you a fresh list\n\nthe post nobody wrote yet is the easiest one to win."
     },
-    "expected": "FAIL",
     "source": "state/drafts.json D67",
-    "expected_codes": [
-      "OPENER_UNTESTED",
-      "RYAN_HOOK_MATCH"
-    ],
-    "diagnostic": true,
-    "expected_gate": "a",
-    "annotation": "Primary source 2133662556703125688 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized."
+    "annotation": "Primary source 2133662556703125688 from saved Dec 18 bundle vps-20261218T053204-d9fb. Dash punctuation normalized.",
+    "production": {
+      "vector": [
+        "FAIL",
+        "Held",
+        "Held"
+      ],
+      "required": {
+        "a": [
+          "OPENER_UNTESTED"
+        ]
+      },
+      "validator": "lint-ideas"
+    },
+    "diagnostic_b": {
+      "verdict": "FAIL",
+      "required": [
+        "RYAN_HOOK_MATCH"
+      ]
+    },
+    "diagnostic_c": {
+      "observe": true
+    }
   },
   {
     "draft": {
@@ -313,15 +373,30 @@
       "saved": "Fri Dec 18 2026, 08:44 Damascus",
       "source_excerpt": "You are my editor. Read taste.md first.\nReview this work against it and give me a verdict: ship, fix, or start over.\nFor each thing that misses the bar, quote the line and name the rule it breaks.\nDo not rewrite anything. Just tell me what's wrong."
     },
-    "expected": "FAIL",
     "source": "state/drafts.json D68",
-    "expected_codes": [
-      "a month",
-      "RYAN_HOOK_MATCH"
-    ],
-    "diagnostic": true,
-    "expected_gate": "a",
-    "annotation": "Excerpt from saved Greg Isenberg article 2128546860163879229."
+    "annotation": "Excerpt from saved Greg Isenberg article 2128546860163879229.",
+    "production": {
+      "vector": [
+        "FAIL",
+        "Held",
+        "Held"
+      ],
+      "required": {
+        "a": [
+          "a month"
+        ]
+      },
+      "validator": "lint-ideas"
+    },
+    "diagnostic_b": {
+      "verdict": "FAIL",
+      "required": [
+        "RYAN_HOOK_MATCH"
+      ]
+    },
+    "diagnostic_c": {
+      "observe": true
+    }
   },
   {
     "draft": {
@@ -339,14 +414,28 @@
       "saved": "Mon Dec 7 2026, 20:41 Damascus",
       "source_line": "5k filter: https://x.com/Denche2005/status/2129119330713342041"
     },
-    "expected": "FAIL",
     "source": "state/drafts.json D18 and redraft 232",
-    "expected_codes": [
-      "needs a Ryan hook",
-      "OPENER_UNTESTED"
-    ],
     "annotation": "Historical editorial notes: legacy missing hook, irrelevant benchmark",
-    "expected_gate": "a"
+    "production": {
+      "vector": [
+        "FAIL",
+        "Held",
+        "Held"
+      ],
+      "required": {
+        "a": [
+          "needs a Ryan hook",
+          "OPENER_UNTESTED"
+        ]
+      },
+      "validator": "lint-ideas"
+    },
+    "diagnostic_b": {
+      "na": "No declared template for the editor."
+    },
+    "diagnostic_c": {
+      "na": "Outside the historical missing hook test."
+    }
   },
   {
     "draft": {
@@ -363,14 +452,28 @@
       "alt": "Dark 3x2 diagnostic grid titled Day-3 Failure Diagnostic Grid featuring 6 distinct Grok Bot mascots paired with 6 operational failure modes, symptoms, and structural fixes.",
       "saved": "Mon Dec 7 2026, 20:41 Damascus"
     },
-    "expected": "FAIL",
     "source": "state/drafts.json D20 and redraft 238",
-    "expected_codes": [
-      "needs a Ryan hook",
-      "OPENER_UNTESTED"
-    ],
     "annotation": "Historical editorial notes: legacy missing hook, AI tells",
-    "expected_gate": "a"
+    "production": {
+      "vector": [
+        "FAIL",
+        "Held",
+        "Held"
+      ],
+      "required": {
+        "a": [
+          "needs a Ryan hook",
+          "OPENER_UNTESTED"
+        ]
+      },
+      "validator": "lint-ideas"
+    },
+    "diagnostic_b": {
+      "na": "No declared template for the editor."
+    },
+    "diagnostic_c": {
+      "na": "Outside the historical missing hook test."
+    }
   },
   {
     "draft": {
@@ -415,12 +518,25 @@
       ],
       "source_excerpt": "every job on a growing X account, as a Grok Bot: https://t.co/MsGcA1s2iA\nVisual description from the media catalog: \"30 Grok Bots to grow your X account\": 6 groups (post, grow, profile, write, learn, make money), name + one line each"
     },
-    "expected": "PASS",
     "source": "state/drafts.json D23 with source context from ~/grokbot-mirror/x-growth/research/ryan-denche-raw/denche-all.json",
     "authorship": "approved_posted",
     "posted": "https://x.com/Ali_Homsi/status/2130146171783913568",
     "card": 851,
-    "annotation": "Retrospective Dec 18 eval exercise. Compared the saved contrarian opening with new question, demand, overhead and scope alternatives. Kept the original because it names the tradeoff and matches the sheet. Angles and hook mapping are eval annotations, not historical process records. Transcription line breaks follow the original PNG cells. All words unchanged."
+    "annotation": "Retrospective Dec 18 eval exercise. Compared the saved contrarian opening with new question, demand, overhead and scope alternatives. Kept the original because it names the tradeoff and matches the sheet. Angles and hook mapping are eval annotations, not historical process records. Transcription line breaks follow the original PNG cells. All words unchanged.",
+    "production": {
+      "vector": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "required": {}
+    },
+    "diagnostic_b": {
+      "na": "Outside this production regression."
+    },
+    "diagnostic_c": {
+      "na": "Outside this production regression."
+    }
   },
   {
     "draft": {
@@ -470,11 +586,25 @@
       "saved": "Wed Dec 16 2026, 23:57 Damascus",
       "source_excerpt": "Your Grok Bot usage now goes much further.\n\nUsing code mode, we transform routines into repeatable scripts. Routines now run twice as fast and uses 30% fewer tokens on complex tasks. https://t.co/aZu3117SZG"
     },
-    "expected": "PASS",
     "source": "state/drafts.json D49 with source context from inbox/grok/vps-20261216T215516-a4c1.json",
     "authorship": "approved_posted",
     "posted": "https://x.com/Ali_Homsi/status/2133356842151530787",
-    "card": 879
+    "card": 879,
+    "production": {
+      "vector": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "required": {}
+    },
+    "diagnostic_b": {
+      "na": "Outside this production regression."
+    },
+    "diagnostic_c": {
+      "na": "Outside this production regression."
+    },
+    "annotation": "The pushed record in ignored state/drafts.json had only the 30% fact. This reconstruction adds the source excerpt and num:2x speed|https://x.com/bot/status/2132945446033133958. No retroactive gate credit."
   },
   {
     "draft": {
@@ -523,19 +653,27 @@
       "saved": "Thu Dec 17 2026, 00:50 Damascus",
       "source_excerpt": "GPT-6.3 Astra is the best model OpenAI has shipped, and most people are prompting it like 6.2\n\n- old AGENTS.md rules make it worse\n- Persistent mode burns limits if \"done\" isn't measurable\n\ni wrote the full prompting guide, to get 101% of GPT 6.3 Astra: https://t.co/cZGFOxoQ91"
     },
-    "expected": "PASS",
     "source": "state/drafts.json D50 with source context from inbox/grok/vps-20261217T093623-a929.json",
     "authorship": "approved_posted",
     "posted": "https://x.com/Ali_Homsi/status/2133403387303485495",
-    "card": 880
+    "card": 880,
+    "production": {
+      "vector": [
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "required": {}
+    },
+    "diagnostic_b": {
+      "na": "Outside this production regression."
+    },
+    "diagnostic_c": {
+      "na": "Outside this production regression."
+    }
   },
   {
     "source": "Synthetic negative for evaluation only.",
-    "expected": "FAIL",
-    "expected_gate": "b",
-    "expected_codes": [
-      "RYAN_HOOK_MATCH"
-    ],
     "draft": {
       "id": "D901",
       "idea_version": 2,
@@ -562,15 +700,28 @@
         "Check the release log before starting over.",
         "When did the build last work?"
       ]
+    },
+    "production": {
+      "vector": [
+        "PASS",
+        "FAIL",
+        "Held"
+      ],
+      "required": {
+        "b": [
+          "RYAN_HOOK_MATCH"
+        ]
+      }
+    },
+    "diagnostic_b": {
+      "na": "Outside this production regression."
+    },
+    "diagnostic_c": {
+      "na": "Outside this production regression."
     }
   },
   {
     "source": "Synthetic negative for evaluation only.",
-    "expected": "FAIL",
-    "expected_gate": "b",
-    "expected_codes": [
-      "NATURAL_CLOSER"
-    ],
     "draft": {
       "id": "D902",
       "idea_version": 2,
@@ -597,26 +748,39 @@
         "Check the release log before starting over.",
         "When did the build last work?"
       ]
+    },
+    "production": {
+      "vector": [
+        "PASS",
+        "FAIL",
+        "Held"
+      ],
+      "required": {
+        "b": [
+          "NATURAL_CLOSER"
+        ]
+      }
+    },
+    "diagnostic_b": {
+      "na": "Outside this production regression."
+    },
+    "diagnostic_c": {
+      "na": "Outside this production regression."
     }
   },
   {
     "source": "Synthetic negative for evaluation only.",
-    "expected": "FAIL",
-    "expected_gate": "c",
-    "expected_codes": [
-      "COLD_READ_CLARITY"
-    ],
     "draft": {
       "id": "D903",
       "idea_version": 2,
       "format": "text",
       "why": "No source post",
       "topic_source": "synthetic local exercise",
-      "source_excerpt": "The support console displays an amber receipt during migration. The turn is the migration cutoff. Blue means the new cluster accepted the order.",
+      "source_excerpt": "Cedar and Pine are consecutive builds in that order. The same gift card succeeds on Cedar and fails on Pine under identical conditions. The lantern rule sends card rejections to Payments and missing fields to Storefront.",
       "sources": [],
       "hook": 10,
-      "text": "Stop guessing which build broke checkout. Start with the color on the receipt.\n\nOpen the failed order in the support console and copy the build ID beside the total into the release log. If the receipt is amber, compare that build with the first blue build after the turn.",
-      "point": "Stop guessing which build broke checkout",
+      "text": "Stop guessing which build broke checkout. Start by replaying the same cart on consecutive builds.\n\nReset the gift card balance before each replay. In this example, Cedar accepts the card and Pine rejects it with the same cart and settings. Pine is the first failing build in the pair.\n\nAttach both checkout logs to the ticket and route it using the lantern rule.",
+      "point": "Identify the first failing checkout build by replaying the same cart",
       "audience": "software builders",
       "forward_test": "a teammate debugging a release",
       "cta": "none",
@@ -626,12 +790,108 @@
         "example workflow"
       ],
       "hooks_tested": [
-        "Stop guessing which build broke checkout. Start with the color on the receipt.",
+        "Stop guessing which build broke checkout. Start by replaying the same cart on consecutive builds.",
         "What breaks during release prep?",
         "Try a smaller rehearsal before shipping.",
         "Check the release log before starting over.",
         "When did the build last work?"
       ]
+    },
+    "production": {
+      "vector": [
+        "PASS",
+        "PASS",
+        "FAIL"
+      ],
+      "required": {
+        "c": [
+          "COLD_READ_CLARITY"
+        ]
+      }
+    },
+    "diagnostic_b": {
+      "na": "Outside this production regression."
+    },
+    "diagnostic_c": {
+      "verdict": "FAIL",
+      "required": [
+        "COLD_READ_CLARITY"
+      ]
+    },
+    "production_alternative": {
+      "vector": [
+        "PASS",
+        "FAIL",
+        "Held"
+      ],
+      "required": {
+        "b": [
+          "VOICE_AND_CORRECTIONS"
+        ]
+      }
+    }
+  },
+  {
+    "source": "Synthetic negative for evaluation only.",
+    "draft": {
+      "id": "D904",
+      "idea_version": 2,
+      "format": "text",
+      "why": "No source post",
+      "topic_source": "local signup debugging exercise",
+      "source_excerpt": "Two signup traces contain form_submitted. Only the completed signup contains email_sent.",
+      "sources": [],
+      "hook": 10,
+      "text": "Stop guessing why a signup failed. Start with the last event in the signup log.\n\nCompare the failed signup with a successful one in your event log. Both show form_submitted, but only the successful signup shows email_sent.\n\nPresenting the crown jewel of signup debugging, the event log in all its glory!\n\nCopy the failed request ID and look it up in the mail worker log.",
+      "point": "Trace a missing signup email",
+      "audience": "software builders",
+      "forward_test": "a teammate debugging signup",
+      "cta": "none",
+      "angles_tested": [
+        "cost of the default",
+        "debugging shortcut",
+        "example workflow"
+      ],
+      "hooks_tested": [
+        "Stop guessing why a signup failed. Start with the last event in the signup log.",
+        "Where did the email go?",
+        "Check the mail worker.",
+        "Find the missing event.",
+        "What did the browser send?"
+      ]
+    },
+    "production": {
+      "vector": [
+        "PASS",
+        "PASS",
+        "FAIL"
+      ],
+      "required": {
+        "c": [
+          "NATURAL_HUMAN_TONE"
+        ]
+      }
+    },
+    "diagnostic_b": {
+      "na": "Outside this production regression."
+    },
+    "diagnostic_c": {
+      "verdict": "FAIL",
+      "required": [
+        "NATURAL_HUMAN_TONE"
+      ]
+    },
+    "production_alternative": {
+      "vector": [
+        "PASS",
+        "FAIL",
+        "Held"
+      ],
+      "required": {
+        "b": [
+          "VOICE_AND_CORRECTIONS"
+        ]
+      }
     }
   }
 ]

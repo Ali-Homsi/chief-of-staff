@@ -57,3 +57,18 @@ On failure fix the draft and repeat. Never supply your own reviewer verdict.
 Show one passing draft in chat. Hold morning and manual runs for Ali.
 Only after explicit approval run python3 cosctl.py push D1 --approved-by-ali for that card.
 Option B stays paused until the eval passes and Ali explicitly lifts the pause.
+
+## Quotes and receipts
+
+For v2 use `format: text` or `format: graphic`. Omit dashboard_format or match format.
+Set `why: Quote of @handle 12345`, `quote_url: https://x.com/handle/status/12345`,
+the same URL in sources and the actual source_excerpt. Replace these examples with the original identity.
+Only a sourced quote that supplies its own frame may omit both hook and hooks_tested.
+Gate B checks that frame. Hooks 4 and 31 remain banned.
+
+HMAC authenticates covered fields against tampering by parties without the key.
+We trust code and processes under one VPS account. A same-UID process can read
+`~/.config/cos-agent/gate-receipt.key`, sign fabricated results or change the runner.
+A signature alone cannot establish that a model ran. Defense requires OS-level isolation,
+a separately controlled signer and protected verification. Keep keys private outside Git.
+Use disposable test keys.

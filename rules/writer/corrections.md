@@ -3,7 +3,7 @@
 ## Active Rules (Max 8)
 
 1. Match the actual hook mechanic and test the final first line.
-2. Remove unsupported durations and vague benefits.
+2. Cut unsupported outcomes, elapsed times and vague promises. Show the mechanism behind a design tradeoff.
 3. Cut generated looking PR tracking and vague paragraphs.
 4. Match sheet counts to the copy and name the actual steps.
 5. On revisions discard stale evidence and reread the finished copy.

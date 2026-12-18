@@ -18,11 +18,73 @@ import gate_hash as gh
 def inputs(d, stage):
     data = {k: d.get(k, '') for k in ('text', 'image_text')}
     if stage == 'b':
-        data.update({k: d.get(k) for k in ('format', 'why', 'sources', 'source_excerpt', 'hook', 'quote_url')})
+        data.update({k: d.get(k) for k in ('format', 'why', 'facts', 'sources', 'source_excerpt', 'hook', 'quote_url')})
         data['template'] = gh.template(d)
         for name in ('VOICE-AND-COPY', 'voice-examples', 'corrections'):
             data[name] = (WRITER / (name + '.md')).read_text().split('## Archive')[0]
     return data
+
+
+class InvalidSelection(ValueError):
+    """Malformed model output, distinct from an unavailable reviewer."""
+
+
+def public_lines(data):
+    return {f'{prefix}{n}': line
+            for field, prefix in (('text', 'T'), ('image_text', 'I'))
+            for n, line in enumerate((data.get(field) or '').splitlines(), 1)
+            if line.strip()}
+
+
+def review_input(data):
+    # Keep the original reading order and whitespace visible alongside the lookup.
+    return (json.dumps(data, ensure_ascii=False) + '\nPublic line index (same copy):\n'
+            + json.dumps(public_lines(data), ensure_ascii=False))
+
+
+def unique_fields(pairs):
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise InvalidSelection('Duplicate reviewer field')
+    return fields
+
+
+def resolve(stage, data, raw):
+    lines = public_lines(data)
+
+    def selected(ref):
+        if not isinstance(ref, str) or ref not in lines:
+            raise InvalidSelection('Expected one public line ID')
+        return lines[ref]
+
+    answer = json.loads(raw, object_pairs_hook=unique_fields)
+    fields = {'checks', 'weakest_line_id'} if stage == 'c' else {'checks'}
+    if not isinstance(answer, dict) or set(answer) - {'verdict'} != fields:
+        raise InvalidSelection('Unexpected reviewer fields')
+    checks = answer['checks']
+    if not isinstance(checks, dict) or set(checks) != set(gh.CHECKS[stage]):
+        raise InvalidSelection('Incomplete review checks')
+    for key, row in checks.items():
+        if not isinstance(row, dict) or set(row) != {'status', 'evidence_id', 'reason'}:
+            raise InvalidSelection(f'Invalid selection fields for {key}')
+        if not isinstance(row['reason'], str) or not row['reason'].strip():
+            raise InvalidSelection(f'Missing reason for {key}')
+        ref = row.pop('evidence_id')
+        if row['status'] == 'NA':
+            # inputs() obtains a null template only for a validated quote frame.
+            if key != 'RYAN_HOOK_MATCH' or data['template'] is not None or ref is not None:
+                raise InvalidSelection('Invalid quote frame exception')
+            row['evidence'] = row['reason']
+        elif row['status'] in ('PASS', 'FAIL'):
+            row['evidence'] = selected(ref)
+        else:
+            raise InvalidSelection(f'Unknown status for {key}')
+    if stage == 'c':
+        answer['weakest_line'] = selected(answer.pop('weakest_line_id'))
+    verdict = 'FAIL' if any(r['status'] == 'FAIL' for r in checks.values()) else 'PASS'
+    if answer.get('verdict', verdict) != verdict:
+        raise InvalidSelection('Inconsistent reviewer verdict')
+    return answer
 
 
 def live(stage, data):
@@ -31,21 +93,26 @@ def live(stage, data):
     if not pi:
         raise ValueError('Pi unavailable')
     prompt = (WRITER / ('gate-b-editor.md' if stage == 'b' else 'gate-c-reader.md')).read_text()
-    shape = {'checks': {key: {'status': 'PASS or FAIL', 'evidence': 'exact excerpt',
+    shape = {'checks': {key: {'status': 'PASS or FAIL', 'evidence_id': 'line ID',
                               'reason': 'explanation'} for key in gh.CHECKS[stage]}}
     if stage == 'c':
-        shape['weakest_line'] = 'exact excerpt'
+        shape['weakest_line_id'] = 'line ID'
+    elif data['template'] is None:
+        shape['checks']['RYAN_HOOK_MATCH'] = dict(status='NA or FAIL', evidence_id='null for NA or line ID for FAIL',
+                                                  reason='explanation')
+    prompt += ('\nThe public line index repeats the copy for reference only. Use its exact T (text) '
+               'or I (image_text) IDs. Never supply literal quotations in ID fields.')
     prompt += '\nUse this exact JSON shape, including the outer checks key.\n' + json.dumps(shape)
     args = [pi, '--no-session', '--no-tools', '--no-mcp', '--no-context-files',
             '--no-extensions', '--no-skills', '--model', gh.MODEL, '--system-prompt', prompt, '-p']
     with tempfile.TemporaryDirectory() as work:
-        result = subprocess.run(args, cwd=work, input=json.dumps(data, ensure_ascii=False),
+        result = subprocess.run(args, cwd=work, input=review_input(data),
                                 capture_output=True, timeout=180, text=True,
                                 env=dict(os.environ, PATH=str(Path(pi).parent) + ':' + os.environ['PATH']))
     if result.returncode:
         raise ValueError(f'Pi review {stage} unavailable (exit {result.returncode})')
     raw = result.stdout.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
-    return json.loads(raw)
+    return resolve(stage, data, raw)
 
 
 def mock(stage, data):

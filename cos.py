@@ -7,6 +7,8 @@
 Reads ~/grokbot-mirror live and read-only. X reads only through cosctl.py x (burners via xread.py, one shared
 budget). No X writes exist here.
 """
+from enum import Enum, auto
+import hashlib
 import contextlib, fcntl, html, json, os, re, subprocess, sys, tempfile, time, uuid
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -47,8 +49,11 @@ def jsave(p, v):
     try:
         with os.fdopen(fd, "w") as f:
             f.write(json.dumps(v, indent=1, ensure_ascii=False))
+            f.flush()
+            os.fsync(f.fileno())
         os.chmod(tmp, 0o644)
         os.replace(tmp, p)
+        _sync_dir(p.parent)
     except BaseException:
         try:
             os.unlink(tmp)
@@ -89,23 +94,28 @@ def update_draft(did, fields):
         d = next((x for x in ds if str(x.get("id", "")).lower() == did.lower()), None)
         if d is None:
             return False, f"No draft {did}."
+        if os.path.lexists(reservation(d)):
+            return False, "Reconcile the reserved delivery before editing."
         if d.get("pushed"):
             return False, f"{d['id']} is already pushed; make a new draft instead."
         for k, v in fields.items():
-            if k not in ("id", "pushed", "saved"):
+            if k not in ("id", "pushed", "saved", "accepted_ext_id"):
                 d[k] = v
         jsave(DRAFTS, ds)
         return True, d["id"]
 
-def _mark_pushed(did, media=None):
+def _mark_pushed(did, media, ext_id):
     with flock(DRAFTS_LOCK):
         ds = jload(DRAFTS, [])
         for x in ds:
             if str(x.get("id", "")).lower() == did.lower():
+                x["accepted_ext_id"] = ext_id
                 x["pushed"] = True
                 if media:
                     x["media"] = media
-        jsave(DRAFTS, ds)
+                jsave(DRAFTS, ds)
+                return
+        raise ValueError("Missing draft")
 
 def idea_claim(idea_id):
     return jload(RDIR / "claims" / f"idea-{int(idea_id)}.json", None)
@@ -126,11 +136,11 @@ def claim_problem(idea_id, token):
         return None
     return None
 
-def _claim_close(idea_id, token, did):
+def _claim_close(idea_id, token, did, owner):
     path = RDIR / "claims" / f"idea-{int(idea_id)}.json"
     c = jload(path, None)
-    if not c or c.get("state") != "open":
-        return
+    if not c or c.get("state") != "open" or c.get("token") != owner:
+        raise ValueError("Claim changed")
     c["state"] = "replaced" if token == c.get("token") else "replaced_manually"
     c["by_draft"] = did; c["closed_at"] = now_s()
     jsave(path, c)
@@ -214,27 +224,204 @@ def run_action(name, arg, budget):
         return f"draft {did} saved (Ali can /push {did})"
     return f"unknown action {name}"
 
-def _push_draft_locked(did):
+class Delivery(Enum):
+    ACCEPTED = auto()
+    COMPLETE = auto()
+    REJECTED = auto()
+    QUEUED = auto()
+    PENDING = auto()
+    CONFLICT = auto()
+    OWNER_CHANGED = auto()
+    SUPERSEDED = auto()
+    REFUSED = auto()
+
+
+def reservation(d):
+    target = d.get("replaces_idea_id")
+    if target is not None and (type(target) is not int or target < 1):
+        raise ValueError("Invalid replacement")
+    name = f"idea-{target}" if target else f"draft-{d['id']}"
+    return RDIR / "deliveries" / (name + ".json")
+
+
+def _sync_dir(path):
+    fd = os.open(path, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _checksum(record):
+    return hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
+
+
+def _reserve(path, record, *, uploading=None):
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    if path.parent.is_symlink() or path.parent.stat().st_mode & 0o077 or (uploading is None and os.path.lexists(path)):
+        raise ValueError("Unsafe delivery reservation")
+    if uploading is not None and (path.is_symlink() or json.loads(path.read_bytes(), object_pairs_hook=_unique)
+                                  != dict(uploading, checksum=_checksum(uploading))):
+        raise ValueError("Upload reservation changed")
+    _sync_dir(path.parent.parent)
+    fd, temp = tempfile.mkstemp(dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as out:
+            json.dump(dict(record, checksum=_checksum(record)), out)
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(temp, path)
+        _sync_dir(path.parent)
+    finally:
+        Path(temp).unlink(missing_ok=True)
+
+
+def _unique(pairs):
+    if len(dict(pairs)) != len(pairs):
+        raise ValueError("Duplicate key")
+    return dict(pairs)
+
+
+def _release(path, outcome):
+    path.unlink()
+    _sync_dir(path.parent)
+    return outcome
+
+
+def _saved_identity(d):
+    # Local finalization may set only these three fields.
+    return _checksum({k: v for k,v in d.items() if k not in ("pushed", "accepted_ext_id", "media")})
+
+
+def _attempt(d, path):
+    from rules.writer.gate_hash import draft_hash
+    if (path.parent.is_symlink() or path.parent.stat().st_mode & 0o077 or path.is_symlink()
+            or not path.is_file() or path.stat().st_mode & 0o777 != 0o600):
+        raise ValueError("Unsafe reservation")
+    a = json.loads(path.read_bytes(), object_pairs_hook=_unique)
+    if (a.pop("checksum") != _checksum(a)
+            or set(a) != {"draft_id","saved_hash","reviewed","target","owner","token","ext_id","batch_id","file_sha","media"}
+            or a["saved_hash"] != _saved_identity(d) or a["draft_id"] != d["id"] or a["reviewed"] != draft_hash(d)
+            or a["target"] != d.get("replaces_idea_id") or a["token"] != d.get("redraft_token")
+            or not re.fullmatch(r"vpscos-" + d["id"] + r"-[a-f0-9]{8}", a["ext_id"])
+            or not re.fullmatch(r"vpscos-[0-9]+", a["batch_id"])
+            or (a["file_sha"] is not None and not re.fullmatch(r"[a-f0-9]{64}", a["file_sha"]))
+            or (a["media"] is not None and not re.fullmatch(r"[a-f0-9]{32}\.(png|jpe?g|webp)", a["media"]))
+            or (d.get("pushed") and d.get("accepted_ext_id") != a["ext_id"])):
+        raise ValueError("Changed reservation")
+    return a
+
+
+def _lookup(a):
+    env = {k:v for k,v in os.environ.items() if k not in ("X_DB","X_GROK_INBOX")}
+    proc = subprocess.run([sys.executable, "-I", str(REPO/"scripts/grok_import.py"),
+                           "cos-status", a["ext_id"], a["file_sha"]],
+                          capture_output=True, timeout=10, cwd=str(REPO), env=env)
+    if proc.returncode or proc.stderr:
+        return Delivery.PENDING
+    r = json.loads(proc.stdout, object_pairs_hook=_unique)
+    if (not isinstance(r, dict) or set(r) != {"version","area","bot","batch_id","ext_id","file_sha",
+                                             "status","reason","row_ref"}
+            or type(r["version"]) is not int or r["version"] != 1
+            or r["file_sha"] != a["file_sha"] or r["ext_id"] != a["ext_id"]):
+        return Delivery.PENDING
+    identity = (r["area"], r["bot"], r["batch_id"])
+    if r["status"] == "pending":
+        return Delivery.PENDING
+    if (r["status"] == "rejected" and r["reason"] == "file_rejected"
+            and identity == (None,None,None) and r["row_ref"] is None):
+        return Delivery.REJECTED
+    if identity != ("ideas","vps-cos",a["batch_id"]):
+        return Delivery.CONFLICT
+    if r["status"] == "rejected" and r["row_ref"] is None:
+        return {"active_queue": Delivery.QUEUED, "rejected": Delivery.REJECTED,
+                "file_rejected": Delivery.REJECTED}.get(r["reason"], Delivery.PENDING)
+    if r["status"] == "duplicate":
+        return Delivery.CONFLICT
+    if r["status"] != "accepted" or r["reason"] != "accepted":
+        return Delivery.PENDING
+    row = r["row_ref"]
+    if not isinstance(row,str) or not re.fullmatch("[1-9][0-9]*", row) or (
+            a["target"] and row != str(a["target"])):
+        return Delivery.CONFLICT
+    return Delivery.ACCEPTED
+
+
+def _reconcile(d, refused=False):
+    path = reservation(d)
+    try:
+        a = _attempt(d, path)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        return Delivery.CONFLICT
+    if a["file_sha"] is None:
+        # The upload may have succeeded but its random basename cannot be recovered automatically.
+        return Delivery.PENDING
+    try:
+        result = _lookup(a)
+    except (ValueError, OSError, TypeError, subprocess.TimeoutExpired):
+        result = Delivery.PENDING
+    if result is not Delivery.ACCEPTED:
+        if d.get("pushed"):
+            return Delivery.CONFLICT
+        if result in (Delivery.QUEUED, Delivery.REJECTED):
+            return _release(path, result)
+        if refused and result is Delivery.PENDING:
+            return _release(path, Delivery.REJECTED)
+        return result
+    target = a["target"]
+    claim = idea_claim(target) if target else None
+    closed = claim and claim.get("state") in ("replaced","replaced_manually") and claim.get("by_draft") == d["id"]
+    if a["owner"]:
+        if not claim or claim.get("token") != a["owner"] or (claim.get("state") != "open" and not closed):
+            return Delivery.OWNER_CHANGED
+    elif claim and claim.get("state") == "open":
+        return Delivery.OWNER_CHANGED
+    if not d.get("pushed"):
+        _mark_pushed(d["id"], a["media"], a["ext_id"])
+    if a["owner"] and not closed:
+        _claim_close(target, a["token"], d["id"], a["owner"])
+        if (idea_claim(target) or {}).get("by_draft") != d["id"]:
+            return Delivery.OWNER_CHANGED
+    return _release(path, Delivery.ACCEPTED)
+
+
+def _push_draft_locked(did, reconcile_only=False):
     """Only Ali's own /push command reaches here. Sends one idea to the dashboard queue through x-creation's own
     drop path (grok_drop.py --forced -> grok_import.py). Nothing is posted to X."""
     ds = jload(DRAFTS, [])
     d = next((x for x in ds if x["id"].lower() == did.lower()), None)
     if not d:
-        return f"No draft {did}."
+        return Delivery.REFUSED
+    if os.path.lexists(reservation(d)):
+        return _reconcile(d)
     if d.get("pushed"):
-        return f"{d['id']} was already pushed to the dashboard."
+        return Delivery.COMPLETE
+    if reconcile_only or not re.fullmatch(r"D[1-9][0-9]{0,5}", did):
+        return Delivery.REFUSED
     from rules.writer.gate_hash import draft_hash, verify, status_url
     try:
+        reviewed = draft_hash(d)
         verify(d, DIR / "state/gate", marker=True)
     except (OSError, ValueError, TypeError, KeyError):
-        return f"Refused: run cosctl.py gate {did} for the current draft first."
+        return Delivery.REFUSED
 
     # cos84: a dashboard Redraft claim (state/redraft/claims/idea-<n>.json) lets only the newest Redraft replace a card
     if d.get("replaces_idea_id") is not None:
         why = claim_problem(int(d["replaces_idea_id"]), d.get("redraft_token"))
         if why:
-            return why
+            return Delivery.SUPERSEDED
 
+    if d.get("quote_url") is not None and not status_url(d["quote_url"]):
+        return Delivery.REFUSED
+    target = d.get("replaces_idea_id")
+    claim = (idea_claim(target) or {}) if target else {}
+    owner = claim.get("token") if claim.get("state") == "open" else None
+    if (claim.get("state") == "open" and not owner) or (d.get("redraft_token") and owner != d["redraft_token"]):
+        return Delivery.SUPERSEDED
+    record = dict(draft_id=did, saved_hash=_saved_identity(d), reviewed=reviewed, target=target,
+                  owner=owner, token=d.get("redraft_token"), ext_id=f"vpscos-{did}-{uuid.uuid4().hex[:8]}",
+                  batch_id=f"vpscos-{int(time.time())}", file_sha=None, media=None)
+    uploading = None
     # COS-83 images (Dec 7, 2026): image-needed drafts must pass rules/images/lint-images.py before push.
     import re as _re
     _fmt = str(d.get("format") or "")
@@ -247,54 +434,62 @@ def _push_draft_locked(did):
         r = subprocess.run([sys.executable, str(DIR / "rules" / "images" / "lint-images.py"), str(tmp)],
                            capture_output=True, text=True, timeout=60)
         if r.returncode != 0:
-            out = (r.stdout or r.stderr or "").strip()[:400]
-            return (f"Refused: {d['id']} failed the image gate. Fix the image or hold the card (IMAGE-RULES.md). {out}")
+            return Delivery.REFUSED
         ip = d.get("image_path")
         if ip and Path(str(ip)).expanduser().is_file():
             image_bytes = Path(str(ip)).expanduser().read_bytes()
             marker = DIR / "state/gate" / f"{d['id']}.ok"
             if marker.read_text() != draft_hash(d, image_bytes=image_bytes) + "\n":
-                return f"Refused: {did} image changed after the gate."
+                return Delivery.REFUSED
+            uploading = record.copy()
+            _reserve(reservation(d), uploading)
             em = dict(os.environ, SSH_ORIGINAL_COMMAND="media")
             mr = subprocess.run([sys.executable, str(REPO / "scripts/grok_drop.py"), "--forced"],
                                 input=image_bytes,
                                 capture_output=True, timeout=120, env=em, cwd=str(REPO))
+            if mr.returncode == 2 and not mr.stdout and mr.stderr.startswith(b"grok_drop: refused"):
+                return _release(reservation(d), Delivery.REFUSED)
             if mr.returncode != 0:
-                err = (mr.stdout or mr.stderr or b"").decode("utf-8", "replace").strip()[:300]
-                return f"Media upload failed (exit {mr.returncode}): {err}"
-            mname = mr.stdout.decode("utf-8", "replace").strip().splitlines()[-1].strip()
+                return Delivery.PENDING
+            mname = mr.stdout.decode("utf-8", "replace").strip()
             if not _re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpe?g|webp)", mname):
-                return f"Media upload returned unexpected name: {mname!r}"
-            d["media"] = mname
+                return Delivery.PENDING
             media_names.append(mname)
         elif d.get("media") and _re.fullmatch(r"[0-9a-f]{32}\.(?:png|jpe?g|webp)", str(d["media"])):
             media_names.append(str(d["media"]))
+        if not media_names:
+            return Delivery.REFUSED
     item = {
-        "id": f"vpscos-{d['id']}-{uuid.uuid4().hex[:8]}",
+        "id": record["ext_id"],
         "draft_id": d["id"],
         "text": d["text"],
         "format": (d.get("dashboard_format") or d["format"] or "post")[:30],
         "why": (d.get("why") or "VPS Chief of Staff draft, pushed by Ali")[:300],
     }
     if status_url(d.get("quote_url")):
-        item["quote_url"] = d["quote_url"]
+        item["quote_url"] = d["quote_url"].strip()
     if d.get("pillar"):
         item["pillar"] = str(d["pillar"])[:40]
     if media_names:
         item["images"] = media_names
     if d.get("replaces_idea_id") is not None:
+        item["quote_url"] = item.get("quote_url") or None
+        item["images"] = media_names
         item["replaces_idea_id"] = int(d["replaces_idea_id"])
-    env = {"schema": "grok.ideas.v1", "bot": "vps-cos", "batch_id": f"vpscos-{int(time.time())}", "items": [item]}
+    env = {"schema": "grok.ideas.v1", "bot": "vps-cos", "batch_id": record["batch_id"], "items": [item]}
     e = dict(os.environ, SSH_ORIGINAL_COMMAND="drop")
-    with flock(RDIR / "locks" / "push-global.lock"):  # one dashboard drop at a time (the importer writes one sqlite db)
-        out = subprocess.run([sys.executable, str(REPO / "scripts/grok_drop.py"), "--forced"], input=json.dumps(env),
-                             capture_output=True, text=True, timeout=120, env=e, cwd=str(REPO))
-    if out.returncode == 0:
-        _mark_pushed(d["id"], d.get("media"))
-        if d.get("replaces_idea_id") is not None:
-            _claim_close(int(d["replaces_idea_id"]), d.get("redraft_token"), d["id"])
-        return f"{d['id']} pushed to the dashboard (Ideas). {out.stdout.strip()[:300]}"
-    return f"Push failed (exit {out.returncode}): {(out.stdout or out.stderr).strip()[:300]}"
+    raw = json.dumps(env, ensure_ascii=False).encode("utf-8")
+    with flock(RDIR / "locks" / "push-global.lock"):
+        record.update(file_sha=hashlib.sha256(raw).hexdigest(), media=media_names[0] if media_names else None)
+        _reserve(reservation(d), record, uploading=uploading)
+        refused = False
+        try:
+            out = subprocess.run([sys.executable, str(REPO / "scripts/grok_drop.py"), "--forced"],
+                                 input=raw, capture_output=True, timeout=120, env=e, cwd=str(REPO))
+            refused = out.returncode == 2 and not out.stdout and out.stderr.startswith(b"grok_drop: refused")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return _reconcile(d, refused)
 
 def push_draft(did, approved_by_ali=False):
     """Use the same approval, receipt and mechanical checks as the CLI."""
@@ -302,17 +497,17 @@ def push_draft(did, approved_by_ali=False):
     return push_cmd(did, approved_by_ali=approved_by_ali)[1]
 
 
-def _deliver_draft(did):
+def _deliver_draft(did, *, reconcile_only=False):
     """cos84: one push at a time per draft and per card (file locks), so parallel Redraft threads never double-replace."""
     ds = jload(DRAFTS, [])
     d = next((x for x in ds if str(x.get("id", "")).lower() == str(did).lower()), None)
     if not d:
-        return f"No draft {did}."
+        return Delivery.REFUSED
     with contextlib.ExitStack() as stack:
         stack.enter_context(flock(RDIR / "locks" / f"draft-{d['id']}.lock"))
         if d.get("replaces_idea_id") is not None:
             stack.enter_context(flock(RDIR / "locks" / f"idea-{int(d['replaces_idea_id'])}.lock"))
-        return _push_draft_locked(d["id"])
+        return _push_draft_locked(d["id"], reconcile_only)
 
 def history(n=HIST_TURNS):
     if not HIST.exists():
@@ -324,8 +519,11 @@ def turn(user_msg):
     user_msg = user_msg.strip()
     with open(DIR / "state/.turn.lock", "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
-        if user_msg.lower().startswith("/push "):
-            reply = push_draft(user_msg.split(None, 1)[1].strip())
+        if "/push" in user_msg.lower():
+            # Only Ali's complete command conveys consent. Model output never enters this branch.
+            command = re.fullmatch(r"/push[ \t]+(D[1-9][0-9]*)", user_msg, re.I | re.ASCII)
+            reply = (push_draft(command[1].upper(), approved_by_ali=True) if command
+                     else "Use /push D3 alone to approve one saved draft.")
             _append(user_msg, reply); return reply
         convo = "\n\n".join(f"{'Ali' if h['role'] == 'user' else 'You'}: {h['text']}" for h in history())
         prompt = (f"Conversation so far:\n{convo}\n\n" if convo else "") + f"Ali: {user_msg}\n\nYou:"

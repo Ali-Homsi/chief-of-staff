@@ -31,18 +31,54 @@ def draft_hash(d, *, image_bytes=None):
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+def status_identity(url):
+    if not isinstance(url, str):
+        return None
+    match = re.fullmatch(
+        r'https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/([A-Za-z0-9_]{1,15})/status/([0-9]{5,25})(?:[/?#]\S*)?',
+        url.strip())
+    return (match[1].lower(), match[2]) if match else None
+
+
 def status_url(url):
-    return isinstance(url, str) and bool(re.fullmatch(
-        r'https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/[A-Za-z0-9_]{1,15}/status/[0-9]{5,25}(?:[/?#]\S*)?', url))
+    return status_identity(url) is not None
+
+
+def quote_validation(d):
+    """Return whether the source is the frame and any attribution errors."""
+    why = str(d.get('why') or '').strip()
+    prefix = re.match(r'Quote of\b', why, re.I | re.ASCII)
+    declared = bool(prefix) or d.get('format') in ('quote', 'quote-post')
+    url = d.get('quote_url')
+    if url is None:
+        return False, ['Quote of card requires quote_url'] if declared else []
+    identity = status_identity(url)
+    if not identity:
+        return False, ['quote_url must be a valid X or Twitter status URL']
+    errors = []
+    sources = d.get('sources')
+    if (not isinstance(sources, list) or not all(isinstance(s, str) for s in sources)
+            or url.strip() not in [s.strip() for s in sources]):
+        errors.append('quote_url must appear as an exact entry in sources')
+    if prefix:
+        attribution = re.match(r'Quote of @([A-Za-z0-9_]{1,15})\s+([0-9]{5,25})', why, re.I | re.ASCII)
+        if not attribution or re.match(r'\w', why[attribution.end():]):
+            errors.append('Quote of requires a complete handle and status ID')
+        else:
+            if attribution[1].lower() != identity[0]:
+                errors.append('Quote of handle differs from quote_url')
+            if attribution[2] != identity[1]:
+                errors.append('Quote of status ID differs from quote_url')
+    return declared, errors
 
 
 def quote(d):
-    return status_url(d.get('quote_url')) and (
-        d.get('format') in ('quote', 'quote-post') or str(d.get('why')).startswith('Quote of @'))
+    declared, errors = quote_validation(d)
+    return declared and not errors and 'hook' not in d and 'hooks_tested' not in d
 
 
 def template(d):
-    if d.get('hook') is None and quote(d):
+    if quote(d):
         return None
     n = str(d.get('hook')).strip().removeprefix('#')
     path = Path(__file__).resolve().parents[1] / 'hooks/ryan-50-hooks.md'
@@ -113,7 +149,7 @@ def validate(d, stage, r, *, allow_simulated=False):
     if not isinstance(checks, dict) or set(checks) != set(CHECKS[stage]):
         raise ValueError('Missing or unexpected review checks')
     for key, row in checks.items():
-        na = key == 'RYAN_HOOK_MATCH' and d.get('hook') is None and quote(d)
+        na = key == 'RYAN_HOOK_MATCH' and quote(d)
         if not isinstance(row, dict) or row.get('status') != ('NA' if na else 'PASS'):
             raise ValueError(f'Invalid verdict for {key}')
         evidence = row.get('evidence')

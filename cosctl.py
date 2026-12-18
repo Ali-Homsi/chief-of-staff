@@ -3,10 +3,11 @@
   cosctl.py remember "<fact>"          append to state/memory.md
   cosctl.py task "<text>" | done T3    task list
   cosctl.py draft "<format>" "<text>"  save a draft (id D#), NOT pushed
+  cosctl.py delivery-status D3        reconcile without submitting
   cosctl.py push D3 --approved-by-ali   ONLY when Ali types /push D3: sends that draft to the dashboard Ideas queue
   cosctl.py add-draft <file.json>      (parallel Redraft threads) save one full draft item under a lock; prints its unique D# id
   cosctl.py update-draft D3 <file.json>  change fields of an unpushed draft under the same lock
-  cosctl.py gate D3                    run lint-ideas, lint-drafts and (image cards) lint-images on D3, one verdict
+  cosctl.py gate D3                    run lint-ideas, lint-drafts, conditional lint-images and any legacy supplement, then B and C
   cosctl.py redraft-result <tag> replaced|held|killed|failed "<one line>"   a Redraft thread's final status for the dashboard
   cosctl.py x search|profile|posts|tweet <arg> [--source monid|burners|auto]   X read: Monid primary, burners fallback
   cosctl.py x status                   burner health plus the Monid half, no X read
@@ -2333,7 +2334,7 @@ def _item_from_file(path, *, require_text=True):
             obj["draft"] = text
     if text is not None and "text" not in obj:
         obj["text"] = text
-    for k in ("id", "pushed", "saved"):
+    for k in ("id", "pushed", "saved", "accepted_ext_id"):
         obj.pop(k, None)
     mode = draft_mode(obj)
     prob = _v2_format_problem(obj, mode)
@@ -2388,6 +2389,8 @@ def update_draft_cmd(did, path):
         existing = _draft_by_id(canon)
         if existing is None:
             return 1, f"No draft {canon}."
+        if os.path.lexists(cos.reservation(existing)):
+            return 1, f"Delivery reserved. Run python3 cosctl.py delivery-status {canon}."
         if existing.get("pushed"):
             return 1, f"{existing.get('id', canon)} is already pushed; make a new draft instead."
         try:
@@ -2446,7 +2449,7 @@ def update_draft_cmd(did, path):
         prob = _v2_format_problem(merged, merged_mode)
         if prob:
             return 1, f"update-draft failed: {prob}"
-        fields = {k: v for k, v in merged.items() if k not in ("id", "pushed", "saved")}
+        fields = {k: v for k, v in merged.items() if k not in ("id", "pushed", "saved", "accepted_ext_id")}
         ok, msg = cos.update_draft(canon, fields)
         if not ok:
             return 1, msg
@@ -2698,43 +2701,52 @@ def gate_locked(did, runner=None, *, verify_only=False):
 
 
 def gate_cmd(did, runner=None):
-    return gate_locked(did, runner=runner)
+    rc, log = gate_locked(did, runner=runner)
+    if not rc and MANUAL_REVIEW_MODE:
+        d = _draft_by_id(_canon_did(did)) or {}
+        tag, target = d.get("redraft_token"), d.get("replaces_idea_id")
+        if target and isinstance(tag, str) and TAG_RE.fullmatch(tag):
+            with cos.flock(cos.RDIR / "locks" / f"idea-{target}.lock"):
+                claim = cos.idea_claim(target) or {}
+                if claim.get("token") == tag and claim.get("state") == "open":
+                    cos.jsave(cos.RDIR / "awaiting" / f"{tag}.json", {"idea_id": target})
+    return rc, log
 
 
 def _sanitize_push_outcome(canon, out):
-    if isinstance(out, tuple) and len(out) == 2:
-        try:
-            rc_in = int(out[0])
-        except (TypeError, ValueError):
-            rc_in = 1
-        raw = str(out[1])
-    else:
-        rc_in = None
-        raw = str(out)
-    shape = raw.strip()
-    low = shape.lower()
-    if rc_in is not None and rc_in != 0:
-        return 1, f"Push failed for {canon}."
-    if (low.startswith("push failed") or low.startswith("media upload failed")
-            or low.startswith("media upload returned unexpected name")):
-        return 1, f"Push failed for {canon}."
-    if low.startswith("refused") or low.startswith("no draft"):
-        if "superseded" in low or "already replaced" in low:
-            return 1, f"Refused: {canon} is superseded or already replaced on its card. Do not push again."
-        if ("claim" in low or "token" in low or "authorization" in low
-                or "card #" in low or "claimed by" in low):
-            return 1, f"Refused: {canon} could not replace its card (claim or authorization refusal)."
-        if low.startswith("no draft") or "no draft" in low:
-            return 1, f"Refused: no draft {canon}."
-        if "gate" in low or "image" in low:
-            return 1, f"Refused: {canon} failed a safety gate before push."
-        return 1, f"Refused: {canon} was refused before push."
-    esc = re.escape(canon)
-    if re.match(rf"^{esc} was already pushed to the dashboard(?:\.|\s|$)", shape):
-        return 0, f"{canon} was already pushed to the dashboard."
-    if re.match(rf"^{esc} pushed to the dashboard(?:\s|$)", shape):
-        return 0, f"{canon} pushed to the dashboard."
-    return 1, f"Push failed for {canon}."
+    D = cos.Delivery
+    messages = {
+        D.ACCEPTED: (0, f"{canon} pushed to the dashboard."),
+        D.COMPLETE: (0, f"{canon} was already pushed to the dashboard."),
+        D.PENDING: (3, f"{canon} unconfirmed. Run python3 cosctl.py delivery-status {canon}."),
+        D.CONFLICT: (1, f"{canon} delivery evidence conflict. Investigate before retrying."),
+        D.OWNER_CHANGED: (1, f"{canon} committed but claim ownership changed. Do not resend."),
+        D.SUPERSEDED: (1, f"Refused: {canon} is superseded or already replaced."),
+        D.QUEUED: (1, f"Refused: {canon} has an active queue entry."),
+        D.REJECTED: (1, f"Dashboard rejected {canon}."),
+        D.REFUSED: (1, f"Refused: {canon} has no eligible delivery."),
+    }
+    return messages[out] if isinstance(out, D) else (1, f"Push failed for {canon}.")
+
+
+def _dispatch(canon, d, push=None, reconcile=False):
+    try:
+        result = cos._deliver_draft(canon, reconcile_only=True) if reconcile else (push or cos._deliver_draft)(canon)
+    except Exception:
+        result = cos.Delivery.PENDING if os.path.lexists(cos.reservation(d)) else cos.Delivery.REFUSED
+    return _sanitize_push_outcome(canon, result)
+
+
+def delivery_status_cmd(did):
+    try:
+        canon = _canon_did(did)
+    except ValueError:
+        return 2, "usage: cosctl.py delivery-status D3"
+    with _idea_cli_lock(canon):
+        d = _draft_by_id(canon)
+        if not d:
+            return 1, f"No draft {canon}."
+        return _dispatch(canon, d, reconcile=True)
 
 
 def push_cmd(did, runner=None, push=None, *, approved_by_ali=False):
@@ -2749,6 +2761,8 @@ def push_cmd(did, runner=None, push=None, *, approved_by_ali=False):
         d = _draft_by_id(canon)
         if d is None:
             return 1, f"No draft {canon}."
+        if os.path.lexists(cos.reservation(d)):
+            return _dispatch(canon, d, reconcile=True)
         if d.get("pushed"):
             return 0, f"{canon} was already pushed to the dashboard."
         marker = _receipt_path(canon)
@@ -2796,12 +2810,7 @@ def push_cmd(did, runner=None, push=None, *, approved_by_ali=False):
                 except OSError:
                     return 1, f"Refused: {canon} has an invalid replaces_idea_id and its receipt could not be cleared."
                 return 1, f"Refused: {canon} has an invalid replaces_idea_id."
-        pusher = push or cos._deliver_draft
-        try:
-            out = pusher(canon)
-        except Exception:  # noqa: BLE001
-            return 1, f"Push failed for {canon} (local pusher error)."
-        return _sanitize_push_outcome(canon, out)
+        return _dispatch(canon, d, push)
 
 
 def redraft_result_cmd(tag, status, message):
@@ -2809,6 +2818,17 @@ def redraft_result_cmd(tag, status, message):
         return "redraft-result failed: the tag must look like redraft-<idea>-<yyyymmdd>-<hhmmss>"
     if status not in ("replaced", "held", "killed", "failed"):
         return "redraft-result failed: status must be replaced, held, killed or failed"
+    if status == "replaced":
+        target = int(tag.split("-")[1])
+        with cos.flock(cos.RDIR / "locks" / f"idea-{target}.lock"):
+            claim = cos.idea_claim(target) or {}
+            did = claim.get("by_draft")
+            draft = _draft_by_id(did) if did else None
+            if (claim.get("token") != tag or claim.get("state") != "replaced" or not draft
+                    or draft.get("redraft_token") != tag or draft.get("replaces_idea_id") != target
+                    or not draft.get("pushed") or os.path.lexists(cos.reservation(draft))
+                    or not re.fullmatch(r"vpscos-" + did + r"-[a-f0-9]{8}", draft.get("accepted_ext_id", ""))):
+                return "redraft-result failed: replacement is unconfirmed"
     path = cos.RDIR / "results" / f"{tag}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     cos.jsave(path, {"tag": tag, "status": status, "message": (message or "")[:400], "at": cos.now_s()})
@@ -2873,10 +2893,22 @@ def parallel_selfcheck() -> int:
                 PIPE = subprocess.PIPE; TimeoutExpired = subprocess.TimeoutExpired; CalledProcessError = subprocess.CalledProcessError
                 @staticmethod
                 def run(argv, **kw):
+                    if "cos-status" in argv:
+                        assert argv[-2:] == [FakeSub.ext, FakeSub.sha]
+                        result = dict(version=1, area="ideas", bot="vps-cos", batch_id=FakeSub.batch,
+                                      ext_id=FakeSub.ext, file_sha=FakeSub.sha, status="accepted",
+                                      row_ref="9", reason="accepted")
+                        return subprocess.CompletedProcess(argv, 0, json.dumps(result).encode(), b"")
                     with lock:
-                        drops.append(json.loads(kw["input"])["items"][0].get("replaces_idea_id"))
+                        raw = kw["input"]
+                        doc = json.loads(raw)
+                        item, = doc["items"]
+                        assert item["images"] == [] and item["quote_url"] is None
+                        FakeSub.ext, FakeSub.batch = item["id"], doc["batch_id"]
+                        FakeSub.sha = cos.hashlib.sha256(raw).hexdigest()
+                        drops.append(item["replaces_idea_id"])
                     time.sleep(0.05)
-                    return subprocess.CompletedProcess(argv, 0, "1 item accepted", "")
+                    return subprocess.CompletedProcess(argv, 0, b"", b"")
             cos.subprocess = FakeSub
             cos.jsave(cos.RDIR / "claims/idea-9.json", {"token": "redraft-9-20261207-100003", "state": "open"})
             mk = lambda text, tok: cos.add_draft({"format": "post", "text": text, "replaces_idea_id": 9, "redraft_token": tok})
@@ -2890,8 +2922,8 @@ def parallel_selfcheck() -> int:
             th = [threading.Thread(target=lambda d=d: res.__setitem__(d, cos._deliver_draft(d))) for d in (win, old, win)]
             [t.start() for t in th]; [t.join() for t in th]
             _ck(drops == [9], f"(c) expected one drop for card 9, got {drops}")
-            _ck("pushed" in res[win] or "already pushed" in res[win], f"(c) winner: {res[win]}")
-            _ck("superseded" in res[old] or "already replaced" in res[old], f"(c) older must be refused: {res[old]}")
+            _ck(res[win] in (cos.Delivery.ACCEPTED, cos.Delivery.COMPLETE), f"(c) winner: {res[win]}")
+            _ck(res[old] is cos.Delivery.SUPERSEDED, f"(c) older must be refused: {res[old]}")
             _ck(cos.idea_claim(9)["state"] == "replaced", f"(c) claim not closed: {cos.idea_claim(9)}")
             _LEGACY_CHECK_OVERRIDE = lambda it, ld, path: []
             def fake_push_runner(argv):
@@ -2899,7 +2931,7 @@ def parallel_selfcheck() -> int:
                     folder = Path(argv[argv.index("--gate-dir") + 1])
                     (folder / f"{old}.gate_a.json").write_text(json.dumps(gh.receipt(_draft_by_id(old))))
                 return subprocess.CompletedProcess(argv, 0, "OK", "")
-            _ck("already pushed" in cos._deliver_draft(win), "(c) double push of one draft")
+            _ck(cos._deliver_draft(win) is cos.Delivery.COMPLETE, "(c) double push of one draft")
             _ck(drops == [9], "(c) still one drop")
             rcp, txtp = push_cmd(win, approved_by_ali=True, runner=fake_push_runner)
             _ck(rcp == 0 and "already pushed" in txtp, f"(c) push_cmd duplicate: {rcp} {txtp}")
@@ -2962,6 +2994,8 @@ def parallel_selfcheck() -> int:
                     return subprocess.CompletedProcess(argv, rc, out, "")
                 return run, calls
 
+            _ck(main(["redraft-result", "redraft-9-20261207-100003", "replaced", "ok"]) == 0, "confirmed")
+            _ck(main(["redraft-result", "redraft-9-20261207-100000", "replaced", "no"]) == 1, "unconfirmed")
             # (e) add/update/gate v2, receipts, modes and push verification
             f = root / "item.json"
             f.write_text(json.dumps({"items": [{"format": "post", "text": "hello world", "replaces_idea_id": 3}]}), encoding="utf-8")
@@ -3008,7 +3042,7 @@ def parallel_selfcheck() -> int:
             _ck(gate_in["items"][0]["draft"] == "hello updated", "(e) gate-in draft not synchronized")
 
             called = []
-            rc, txt = push_cmd(nid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or f"{x} pushed to the dashboard (Ideas). ok")
+            rc, txt = push_cmd(nid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or cos.Delivery.ACCEPTED)
             _ck(rc != 0 and not called, f"(e) push without marker: {rc} {txt}")
             rc, txt = gate_cmd(nid, runner=run_ok); _ck(rc == 0, txt)
             marker.write_text("deadbeef\n", encoding="utf-8")
@@ -3016,7 +3050,7 @@ def parallel_selfcheck() -> int:
             _ck(rc != 0 and not called and not marker.exists() and "Refused:" in txt, f"(e) forged receipt: {rc} {txt}")
             rc, txt = gate_cmd(nid, runner=run_ok); _ck(rc == 0, txt)
             called.clear()
-            rc, txt = push_cmd(nid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or f"{x} pushed to the dashboard (Ideas). ok")
+            rc, txt = push_cmd(nid, approved_by_ali=True, runner=run_ok, push=lambda x: called.append(x) or cos.Delivery.ACCEPTED)
             _ck(rc == 0 and called == [nid] and "pushed to the dashboard" in txt, f"(e) fake delivery: {rc} {txt} {called}")
             _ck(marker.exists(), "(e) successful push removed receipt unexpectedly")
 
@@ -3143,6 +3177,13 @@ def main(a):
     elif c == "task": print(cos.run_action("task", " ".join(rest), {"x": 0}))
     elif c == "done": print(cos.run_action("done", " ".join(rest), {"x": 0}))
     elif c == "draft": print(cos.run_action("draft", f"{rest[0]} | {' '.join(rest[1:])}", {"x": 0}))
+    elif c == "delivery-status":
+        if len(rest) != 1:
+            print("usage: cosctl.py delivery-status D3")
+            return 2
+        rc, txt = delivery_status_cmd(rest[0])
+        print(txt)
+        return rc
     elif c == "push":
         if not rest or rest[1:] not in ([], ["--approved-by-ali"]):
             print("usage: cosctl.py push D3 --approved-by-ali"); return 2
@@ -3162,7 +3203,12 @@ def main(a):
             print("usage: cosctl.py gate D3"); return 2
         rc, txt = gate_cmd(rest[0]); print(txt); return rc
     elif c == "redraft-result":
-        print(redraft_result_cmd(rest[0], rest[1], " ".join(rest[2:])) if len(rest) > 1 else "usage: cosctl.py redraft-result <tag> replaced|held|killed|failed \"<one line>\"")
+        if len(rest) < 2:
+            print("usage: cosctl.py redraft-result <tag> replaced|held|killed|failed <message>")
+            return 2
+        result = redraft_result_cmd(rest[0], rest[1], " ".join(rest[2:]))
+        print(result)
+        return int(result.startswith("redraft-result failed"))
     elif c == "show":
         print(cos.MEM.read_text() if cos.MEM.exists() else "(no memory)")
         print(json.dumps([t for t in cos.jload(cos.TASKS, []) if not t.get("done")], indent=1))

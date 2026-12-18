@@ -4,7 +4,9 @@
 Usage: lint-posts.py DRAFTS.json [--gate-dir DIR] [--bank numbers-bank.md]
        lint-posts.py --selfcheck
 DRAFTS.json: {"items": [{"id", "format", "hook", "text", "image_text", "image_path", "facts", "sources", "pointer"}]}
-Receipt requests delegate to v3 lint-ideas.py. Use --gate-a-only for the mechanical stage.
+Standalone offline lint accepts a custom --bank PATH.
+Receipt requests with --gate-dir DIR or --gate-a-only delegate to v3 lint-ideas.py.
+Only the canonical bank is valid for receipts. Both path options accept equals syntax.
 Exit 0 clean, 1 any FAIL, 2 usage or bad JSON.
 Checks: em/en dash; lint-drafts.py banned frames (I'd advice, slop); hashtags; private goals; hook tag from Ryan's 50
 (skip #4 and #31) and a non-teaser first line; length (value-first) unless pointer with a 250+ word image payload; synthesis
@@ -59,43 +61,81 @@ def norm(tok):
     return t.rstrip("x%")
 
 
-def backed_numbers(facts, bank, algo):
-    ok = set()
-    for f in facts or []:
-        f = str(f)
-        if f in bank:
-            ok |= {norm(m.group(0)) for m in NUM.finditer(bank[f])}
-            ok |= {norm(m.group(0)).rstrip("km") for m in NUM.finditer(bank[f])}
-        elif f.startswith("algo:"):
-            key = f[5:]
-            if key == "max_post_age":
-                ok.add("48")
-            elif key in algo["weights"]:
-                v = algo["weights"][key]
-                for s in {repr(v), str(v).rstrip("0").rstrip("."), str(round(v, 1)).rstrip("0").rstrip("."), str(abs(v)).rstrip("0").rstrip(".")}:
-                    ok.add(s.lstrip("-"))
-        elif f.startswith("num:"):
-            # num:<value>|<url read this turn>  explicit external number with its source
-            val, _, src = f[4:].partition("|")
-            if re.fullmatch(r"https?://[^/\s]+(?:/\S*)?", src):
-                ok.add(norm(val.removesuffix(" speed")))
-    return ok
+def bank_values(line):
+    # Only the claim before the bank's source and date fields is evidence.
+    text = re.sub(r'https?://\S+', '', line.partition('|')[0], flags=re.I)
+    yield from (c.span for c in _vcm.claims(text))
+    if _vcm.BARE.fullmatch(text.strip()):
+        yield text.strip()
 
 
 def claim_backing(facts, bank, algo):
+    from urllib.parse import urlsplit
     backed = set()
-    for fact in facts or []:
-        if not isinstance(fact, str):
+    for entry in facts or []:
+        if not isinstance(entry, str):
             continue
-        if fact in bank:
-            for m in NUM.finditer(bank[fact]):
-                unit = re.match(r"\s*(" + _vcm.UNIT + r")\b", bank[fact][m.end():], re.I)
-                backed.add(m.group() + (unit[1] if unit else ""))
-        elif fact.startswith("num:") and backed_numbers([fact], bank, algo):
-            backed.add(fact[4:].partition("|")[0])
-        else:
-            backed.update(backed_numbers([fact], bank, algo))
+        fact = entry.strip()
+        if fact in bank and re.fullmatch(r'F[0-9]+', fact):
+            backed.update(bank_values(bank[fact]))
+        elif fact.startswith('algo:'):
+            key = fact[5:]
+            if key == 'max_post_age':
+                backed.add(str(algo['max_post_age_hours']) + ' hours')
+        elif fact.startswith('num:'):
+            val, _, src = fact[4:].partition('|')
+            if not re.fullmatch(r'https?://[^\s|]+', src):
+                continue
+            try:
+                url = urlsplit(src)
+                if url.hostname and url.port != 0 and not url.username and _vcm.evidence(val):
+                    backed.add(val.strip())
+            except ValueError:
+                continue
     return backed
+
+
+def bare_numbers(backing):
+    return {key[0] for raw in backing if (key := _vcm.evidence(raw)) and key[1] == 'bare'}
+
+
+def backed_numbers(facts, bank, algo):
+    ok = bare_numbers(claim_backing(facts, bank, algo))
+    # Algorithm weights are valid numeric tokens, never evidence for a duration or result.
+    for ref in facts or []:
+        if isinstance(ref, str) and ref.strip().startswith('algo:') and ref.strip()[5:] in algo['weights']:
+            v = abs(algo['weights'][ref.strip()[5:]])
+            ok.update({_vcm.number(str(v)), _vcm.number(str(round(v, 1)))})
+    return ok
+
+
+def number_fails(text, ok, algo, backing):
+    fails = []
+    both = re.sub(r'https?://\S+', '', text, flags=re.I)
+    both = re.sub(r'(?m)^([ \t]*)\d+[.)][ \t]+', r'\1', both)
+    typed, issues = _vcm.analyze(both, backing)
+    fails.extend(why for _, why in issues)
+    for m in NUM.finditer(both):
+        if any(c.start < m.end() and c.end > m.start() for c in typed):
+            continue
+        n = norm(m.group())
+        if n in {str(i) for i in range(11)} and not re.search(r'[kKmM%x]$', m.group()):
+            continue
+        key = _vcm.evidence(m.group())
+        if not key or key[0] not in ok:
+            fails.append(f"number without a source in facts/sources: {m.group().strip()!r}")
+    if CONVERSION.search(both):
+        fails.append(f"derived conversion the source does not state: {CONVERSION.search(both).group(0)!r}")
+    if ALGO_WORDS.search(both):
+        for m in WEIGHT_X.finditer(both):
+            fails.append(f"weight written as a multiplier: {m.group(0)!r} (say 'weight N')")
+    allowed = set(algo.get("allowed_number_tokens", []))
+    if re.search(r"algorithm|weight|param\.rs", both, re.I):
+        for m in NUM.finditer(both):
+            n = norm(m.group(0))
+            if "." in n and n not in allowed:
+                fails.append(f"algorithm number not in x-algo-weights.json: {m.group(0)!r}")
+    return fails
 
 
 def check(it, bank, algo, lint, path=None):
@@ -141,35 +181,16 @@ def check(it, bank, algo, lint, path=None):
     handles = {h.lower() for h in HANDLE.findall(" ".join(map(str, it.get("sources") or [])))}
     if len(handles - {"ali_homsi"}) < 3:
         fails.append(f"synthesis: {len(handles)} creator source(s), need 3+ distinct")
-    ok = backed_numbers(it.get("facts"), bank, algo)
-    for m in NUM.finditer(both):
-        n = norm(m.group(0))
-        tail = both[m.end():m.end() + 12].lower()
-        head = both[max(0, m.start() - 6):m.start()].lower()
-        claim = None if head.endswith(("last ", "past ", "every ")) else re.match(r"\s*(min|minute|hour|hr|day|week|month|sec|second|%|percent|times|x\b|k\b|followers|views|likes|replies|bookmarks|impressions)", tail)
-        if n in {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"} and not m.group(0).lower().endswith("x") and not claim:
-            continue  # small counts (list numbering, "3 bots"); small numbers with a time or result unit are claims and need a source
-        if n.rstrip("km") not in ok and n not in ok:
-            fails.append(f"number without a source in facts: {m.group(0).strip()!r}")
-    if CONVERSION.search(both):
-        fails.append(f"derived conversion the source does not state: {CONVERSION.search(both).group(0)!r}")
-    if ALGO_WORDS.search(both):
-        for m in WEIGHT_X.finditer(both):
-            fails.append(f"weight written as a multiplier: {m.group(0)!r} (say 'weight N')")
-    allowed = set(algo.get("allowed_number_tokens", []))
-    if re.search(r"algorithm|weight|param\.rs", both, re.I):
-        for m in NUM.finditer(both):
-            n = norm(m.group(0))
-            if "." in n and n not in allowed:
-                fails.append(f"algorithm number not in x-algo-weights.json: {m.group(0)!r}")
+    refs = [ref for field in ("facts", "sources") if isinstance(it.get(field), list)
+            for ref in it[field]]
+    backing = claim_backing(refs, bank, algo)
+    fails.extend(number_fails(both, backed_numbers(refs, bank, algo), algo, backing))
     if IMAGE_FMT.search(fmt):
         ip = it.get("image_path")
         if not ip or not Path(str(ip)).expanduser().exists():
             fails.append("image format but image_path missing or file does not exist (image first)")
         if not img:
             fails.append("image format but image_text missing (every word and digit on the image)")
-    for _span, why in find_vague_claims(both, claim_backing(it.get("facts"), bank, algo)):
-        fails.append(why)
     fails += _agm.format_switch_fails(it, path)
     fails += _agm.promise_fails(it)
     fails += check_playbook(it)
@@ -320,12 +341,38 @@ def check_playbook(it):
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip(), file=sys.stderr); return 2
-    if "--gate-dir" in argv or "--gate-a-only" in argv:
-        import subprocess
-        return subprocess.call([sys.executable, str(RULES / "ideas/lint-ideas.py"), *argv])
-    bank_p = argv[argv.index("--bank") + 1] if "--bank" in argv else str(RULES / "reply-bot" / "numbers-bank.md")
+    import argparse
+    import subprocess
+    parser = argparse.ArgumentParser(allow_abbrev=False)
+    parser.add_argument("input")
+    parser.add_argument("--bank", action="append")
+    parser.add_argument("--gate-dir", action="append")
+    parser.add_argument("--gate-a-only", action="count")
+    canonical = RULES / "reply-bot" / "numbers-bank.md"
     try:
-        data = json.loads(Path(argv[0]).read_text())
+        args = parser.parse_args(argv)
+        for option in (args.bank, args.gate_dir):
+            if option and (len(option) != 1 or not option[0].strip() or option[0].startswith("-")):
+                parser.error("each path option needs one value and can only appear once")
+        if (args.gate_a_only or 0) > 1 or args.input.startswith("-"):
+            parser.error("expected a single input and no duplicate switches")
+        bank_p = Path(args.bank[0]).expanduser() if args.bank else canonical
+        if args.gate_dir or args.gate_a_only:
+            if bank_p.resolve() != canonical.resolve():
+                parser.error("signed gates require the canonical numbers bank")
+            command = [sys.executable, str(RULES / "ideas/lint-ideas.py"), args.input]
+            if args.gate_dir:
+                command.extend(["--gate-dir", args.gate_dir[0]])
+            if args.gate_a_only:
+                command.append("--gate-a-only")
+            return subprocess.call(command)
+    except SystemExit as exc:
+        return exc.code
+    except (OSError, RuntimeError, ValueError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    try:
+        data = json.loads(Path(args.input).read_text())
         bank = load_bank(bank_p)
         algo = json.loads((HERE / "x-algo-weights.json").read_text())
     except (OSError, json.JSONDecodeError) as exc:
@@ -336,7 +383,7 @@ def main(argv):
     for msg in _cbm.batch_fails([(str(i.get("id")), i.get("text") or i.get("draft") or "") for i in (items or [])], "post"):
         bad += 1; print(f"FAIL batch: {msg}")
     for it in items:
-        fails = check(it, bank, algo, lint, Path(argv[0]))
+        fails = check(it, bank, algo, lint, Path(args.input))
         iid = str(it.get("id"))
         if fails:
             bad += 1
