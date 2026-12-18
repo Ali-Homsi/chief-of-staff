@@ -9,13 +9,13 @@ RULES = ROOT / "rules/replies"
 GRAPH = RULES / "graph/knowledge-graph.json"
 ALIASES = {
     "codex": "codex|astra",
-    "claude": "claude|opus|sonnet|anthropic",
+    "claude": "claude|opus[0-9.]*|sonnet|anthropic",
     "grok": "grok|xai",
     "t3": "t3|t3code",
     "deepseek": "deepseek|commandcode",
     "pura": "pura",
     "limits": "quota|limits?|subscriptions?|pricing|credits?",
-    "agents": "agents?|orchestration|mcp|subagents?",
+    "agents": "agents?|bottleneck|orchestration|mcp|subagents?",
     "models": "llms?|models?|gpt|gemini|openai",
     "coding": "coding|code|programming|developer tools|dx",
     "systems": "compilers?|databases?|operating systems?",
@@ -23,7 +23,7 @@ ALIASES = {
     "reach": "impressions?|followers?|ocr|reach|views?|shadowban",
     "content": "posts?|replies|twitter|tweets?",
     "mobile": "swift|ios|iphone|android|mobile",
-    "review": "app store|rejection|rejected|testflight",
+    "review": "asc|app store|apple|dev build|rejection|rejected|testflight",
     "growth": "marketing|ads|distribution|tiktok|slideshow",
     "products": "saas|apps?|startup|launch",
     "games": "games?|gaming|webgpu",
@@ -125,6 +125,8 @@ def query(c, thread=None, path=GRAPH):
     samples = []
     facts = []
     words = set(re.findall(r"\w{4,}", text.lower()))
+    if "codex" in direct:
+        words.update(("astra", "codex"))
     for n in nodes:
         kind = n["type"]
         if n.get("status") != "active":
@@ -170,12 +172,50 @@ def query(c, thread=None, path=GRAPH):
                     n["text"],
                 )
             )
-    pack["voice"] = list(dict.fromkeys(t for _, t in sorted(samples, reverse=True)))[:3]
+    # One byte per token is a conservative upper bound for byte BPE,
+    # including non-ASCII text, JSON escaping, fields and separators.
+    guide = guidance(intent)
+    def result():
+        return dict(intent=intent, context_pack=pack, graph_pack_hash=digest(pack))
+
+    def fits():
+        return len((guide + "\n" + json.dumps(result(), ensure_ascii=False)).encode()) <= 2500
+
+    rules, stances = pack["rules"], pack["stances"]
+    pack.update(rules=[], stances=[])
+    if not fits():
+        raise ValueError("reply guidance exceeds budget")
+    def include(field, text):
+        pack[field].append(text)
+        if not fits():
+            pack[field].pop()
+
+    # Reserve room for each source before filling with additional corrections.
+    voice = list(dict.fromkeys(t for _, t in sorted(samples, reverse=True)))[:3]
+    for sample in voice:
+        include("voice", sample)
+    if stances:
+        include("stances", stances.pop())
+    if rules:
+        include("rules", rules.pop())
+
     for _, _, fid, claim in sorted(facts, reverse=True):
-        if len(json.dumps(pack, ensure_ascii=False)) + len(claim) > 1790:
-            continue
         pack["facts"][fid] = claim
-    return dict(intent=intent, context_pack=pack, graph_pack_hash=digest(pack))
+        if not fits():
+            del pack["facts"][fid]
+        elif len(pack["facts"]) >= 2:
+            break
+    for stance in reversed(stances):
+        include("stances", stance)
+    for rule in reversed(rules):
+        include("rules", rule)
+    return result()
+
+
+def guidance(intent):
+    return "\n".join(p.read_text() for p in (
+        RULES / "REPLY-ROUTER.md", RULES / "REPLY-VOICE.md", RULES / "intents" / (intent + ".md")
+    ))
 
 
 if __name__ == "__main__":
@@ -190,4 +230,4 @@ if __name__ == "__main__":
         assert query({"text": "Astra"}) == query({"text": "Codex"})
         print("graph PASS")
     else:
-        print(json.dumps(query(json.loads(a.candidate))))
+        print(json.dumps(query(json.loads(a.candidate)), ensure_ascii=False))

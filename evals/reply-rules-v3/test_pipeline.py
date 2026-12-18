@@ -1,5 +1,7 @@
 """Offline gate and integration tests. No drop, model, webhook or database calls."""
 
+import datetime as dt, sqlite3, os, inspect
+from unittest.mock import Mock
 import importlib, json, shutil, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -20,7 +22,7 @@ class Pipeline(unittest.TestCase):
         base = Path(tmp.name)
         scripts = base / "scripts"
         scripts.mkdir()
-        for name in ("grok_drop", "cos_redraft"):
+        for name in ("grok_drop", "cos_redraft", "grok_import", "grok_export"):
             shutil.copyfile(Path.home() / f"Repos/x-creation/scripts/{name}.py", scripts / (name + ".py"))
         for opts in (["--check"], []):
             subprocess.run(
@@ -30,10 +32,16 @@ class Pipeline(unittest.TestCase):
             )
         sys.path.insert(0, str(scripts))
         with patch.dict(
-            sys.modules, {k: object() for k in ("cos_redraft_pool", "db", "antigravity", "x_reply_eval")}
+            sys.modules, {k: Mock() for k in ("media", "cos_redraft_pool", "db", "antigravity", "x_reply_eval")}
         ):
+            sys.modules["db"].DB_PATH = base / "stub.db"
             cls.drop = importlib.import_module("grok_drop")
             cls.redraft = importlib.import_module("cos_redraft")
+            cls.imp = importlib.import_module("grok_import")
+            cls.exporter = importlib.import_module("grok_export")
+            cls.imp.xr.id_advice.return_value = None
+            cls.imp.db.utc_iso.side_effect = lambda now: now.isoformat()
+            cls.imp.db.get_setting.side_effect = lambda conn, key, fallback: fallback
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -59,7 +67,13 @@ class Pipeline(unittest.TestCase):
             thoughts_explored=3,
             pick_why="direct calendar question",
         )
+        self.tones = self.evidence(self.c)
         self.doc = dict(schema="grok.cold.v1", bot="vps-cos", items=[dict(self.c, draft=self.d["draft"])])
+
+    def evidence(self, c, replies=None, age=0):
+        at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=age)
+        return {c["tweet_id"]: g.capture(c, dict(replies=replies or [], replies_on_post=c["replies"]),
+                                          "search", at.isoformat())}
 
     def fake(self, prompt, data):
         if "steer" in data:
@@ -70,18 +84,18 @@ class Pipeline(unittest.TestCase):
             self.assertEqual(set(data), {"parent", "draft"})
         return dict(
             checks={
-                k: dict(status="PASS", reason="ok", evidence="local holidays") for k in g.gh.CHECKS[stage]
+                k: dict(status="PASS", reason="Local holidays directly address the calendar feature", evidence="local holidays") for k in g.gh.CHECKS[stage]
             },
-            weakest_phrase="too?",
+            weakest_phrase="local holidays",
         )
 
     def send(self):
         self.drop.check_schema(json.dumps(self.doc).encode())
 
     def certify(self):
-        self.assertTrue(g.run([self.d], [self.c], {}, g.STORE))
-        self.item = g.bind(self.d, self.c, {})
-        self.doc["items"][0]["note"] = g.stamp(self.item)
+        self.assertTrue(g.run([self.d], [self.c], self.tones, g.STORE))
+        self.item = g.bind(self.d, self.c, self.tones)
+        self.doc["items"][0]["note"] = self.d["note"]
         self.path = g.STORE / (g.gh.reply_hash(self.item) + ".json")
 
     def test_patch_drop(self):
@@ -90,12 +104,17 @@ class Pipeline(unittest.TestCase):
         self.send()
         self.doc["items"][0]["draft"] += "!"
         self.assertRaises(self.drop.Refused, self.send)
-        self.doc["bot"] = "external"
-        self.send()
+        for name in ("external", "grok", "x-poster", ""):
+            self.doc.update(bot=name, ingress="verified_ssh", _CERTS={})
+            self.assertRaises(self.drop.Refused, self.send)
 
     def test_patch_redraft(self):
         row = dict(self.c, kind="cold", current_text="rejected", quoted=None)
         sent = []
+        self.certify()
+        row["current_text"] = self.d["draft"]
+        self.d["draft"] = "can teams share local holidays too?"
+        self.calls.clear()
 
         def local(env, dropper):
             self.doc = env
@@ -139,7 +158,7 @@ class Pipeline(unittest.TestCase):
 
     def test_mechanics(self):
         for text in ["saves three hours", "how does it handle edge cases?", "x" * 281]:
-            self.assertRaises(ValueError, g.run, [dict(self.d, draft=text)], [self.c], {}, g.STORE)
+            self.assertRaises(ValueError, g.run, [dict(self.d, draft=text)], [self.c], self.tones, g.STORE)
         self.assertRaises(
             ValueError,
             g.run,
@@ -157,7 +176,7 @@ class Pipeline(unittest.TestCase):
             draft="does it sync local calendars or does it only sync remote calendars?",
             note="tone: read",
         )
-        tones = {c["tweet_id"]: dict(replies=[dict(text="looks great")])}
+        tones = self.evidence(c, [dict(id="55", direct=True, text="looks great")])
         item = g.bind(d, c, tones)
         g.gate_a([item], [c], tones)
         tones[c["tweet_id"]]["replies"][0]["text"] = "a different reply"
@@ -171,7 +190,7 @@ class Pipeline(unittest.TestCase):
         tp = self.root / "tones.json"
         cp.write_text(json.dumps(dict(candidates=[self.c])))
         dp.write_text(json.dumps(dict(items=[self.d])))
-        tp.write_text("{}")
+        tp.write_text(json.dumps(self.tones))
         subprocess.run(
             [
                 sys.executable,
@@ -211,7 +230,7 @@ class Pipeline(unittest.TestCase):
         graph = json.loads((g.RULES / "graph/knowledge-graph.json").read_text())
         self.assertTrue(
             all(
-                n["bucket"] in ("OFF_DASHBOARD_MANUAL", "EDITED_SUBSTANTIVE") and n["verified"]
+                n["bucket"] in ("OFF_DASHBOARD_MANUAL", "EDITED_SUBSTANTIVE") and n["verified"] == (n["provenance"] != "cardless_unconfirmed")
                 for n in graph["nodes"]
                 if n["type"] == "voice_sample"
             )
@@ -238,19 +257,215 @@ class Pipeline(unittest.TestCase):
         dp = self.root / "d.json"
         cp.write_text(json.dumps(dict(candidates=[self.c])))
         dp.write_text(json.dumps(dict(items=[self.d])))
-        self.assertEqual(cold.push_cold(str(cp), str(dp), dry_run=True), 1)
+        tp = self.root / "tones.json"
+        tp.write_text(json.dumps(self.tones))
+        self.assertEqual(cold.push_cold(str(cp), str(dp), dry_run=True, tone_path=tp), 1)
         self.certify()
-        self.assertEqual(cold.push_cold(str(cp), str(dp), dry_run=True), 0)
+        self.assertEqual(cold.push_cold(str(cp), str(dp), dry_run=True, tone_path=tp), 0)
         row = dict(
             self.c,
             kind="cold",
-            draft_model="grok:vps-cos",
+            draft_model="grok:external", certification=g.gh.reply_hash(self.item),
             draft_text=self.d["draft"],
             draft_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         )
         self.assertEqual(list(audit.audit([row], g.records(), 0, g.STORE)), [])
         row["draft_text"] += "!"
         self.assertEqual(list(audit.audit([row], g.records(), 0, g.STORE)), [self.c["tweet_id"]])
+
+    def test_real_file_import(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+            CREATE TABLE grok_files(sha PRIMARY KEY,name,area,bot,batch_id,received_at,status,reason,n_ok,n_dup,n_bad);
+            CREATE TABLE grok_items(area,ext_id,file_sha,status,reason,row_ref,at);
+            CREATE TABLE candidates(tweet_id PRIMARY KEY,kind,source,mode,author_id,author,author_name,
+             author_avatar,author_followers,text,url,created_at,expires_at,views,likes,replies,media,links,
+             quoted,card,in_reply_to_tweet_id,root_text,query,score,status,first_seen_at,last_seen_at,run_id,grok_item);
+            CREATE TABLE drafts(id INTEGER PRIMARY KEY,tweet_id,created_at,model,prompt_sha,text,checks_failed,steer);
+        """)
+        schemas = cold.load_schemas()
+        self.doc.update(bot="pretend", batch_id="batch", ingress="verified_ssh")
+        self.doc["items"][0]["followers"] = 42
+        def submit():
+            path = self.root / "20261218T100000Z-abcdef01.json"
+            path.write_text(json.dumps(self.doc))
+            path.chmod(0o600)
+            return self.imp.import_file(db, path, schemas, dt.datetime.now(dt.timezone.utc), None)
+        self.assertEqual(submit()["status"], "rejected")
+        self.certify()
+        outcome = submit()
+        self.assertEqual(outcome["status"], "imported", outcome)
+        self.assertEqual(db.execute("SELECT certification FROM cold_provenance").fetchone()[0],
+                         g.gh.reply_hash(self.item))
+        self.doc["items"] = [dict(redraft=True, tweet_id=self.c["tweet_id"], draft="a different thought", id="rd1")]
+        self.assertEqual(submit()["status"], "rejected")
+        with patch("pwd.getpwuid", return_value=Mock(pw_name="grok-ssh")):
+            self.send()
+            outcome = submit()
+            self.assertEqual(outcome["status"], "imported", outcome)
+        self.assertEqual(db.execute("SELECT ingress FROM cold_provenance WHERE draft_id=2").fetchone()[0],
+                         "verified_ssh")
+
+    def test_regeneration(self):
+        self.certify()
+        row = dict(self.c, kind="cold", current_text=self.d["draft"], quoted=None)
+        feedback = []
+        def generate(prompt, data):
+            if "steer" not in data:
+                return self.fake(prompt, data)
+            feedback.append(list(data["attempts"]))
+            return dict(self.d, draft=["how does it handle edge cases?", "is there a calendar export?",
+                                       "can teams share local holidays too?"][len(feedback)-1])
+        with patch.object(self.redraft, "_open_candidate", return_value=(row, None)), patch.object(
+                self.redraft, "_drop", return_value=(True, "ok")) as drop, patch.object(g,"pi_json",generate):
+            ok, reason = self.redraft.redraft_reply(row["tweet_id"], steer="try another angle",
+                    rules_dir=ROOT / "rules", log_path=self.root / "log")
+            self.assertTrue(ok, reason)
+            self.assertIn("generic model", feedback[1][0]["finding"])
+            self.assertIn("B:", feedback[2][1]["finding"])
+            self.assertEqual(drop.call_args.args[0]["items"][0]["note"], "try another angle")
+
+    def test_schema_and_provenance(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+            CREATE TABLE candidates(tweet_id TEXT PRIMARY KEY, kind TEXT, status TEXT);
+            CREATE TABLE drafts(id INTEGER PRIMARY KEY, tweet_id TEXT, created_at TEXT, model TEXT,
+                                prompt_sha TEXT, text TEXT, checks_failed TEXT, steer TEXT);
+        """)
+        tid = self.c["tweet_id"]
+        db.execute("INSERT INTO candidates VALUES (?, 'cold', 'new')", (tid,))
+        item = dict(tweet_id=tid, draft="uncertified", redraft=True, note="human instruction")
+        env = dict(bot="external", ingress="verified_ssh", _CERTS={tid:None})
+        now = dt.datetime.now(dt.timezone.utc)
+        for area in ("replies", "cold"):
+            status, reason, _ = self.imp.convert_item(db, area, env, item, now, None)
+            self.assertEqual(status, "rejected")
+            self.assertIn("kind" if area == "replies" else "certification", reason)
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM drafts").fetchone()[0], 0)
+        with patch.object(self.drop, "_own_target", return_value=False):
+            self.doc.update(schema="grok.replies.v1", items=[item])
+            self.assertRaises(self.drop.Refused, self.send)
+        c = dict(self.c, redraft=True)
+        g.certify(self.d, c, self.tones, g.STORE)
+        item["draft"] = self.d["draft"]
+        env[self.imp._CERTS] = g.verify_envelope(dict(items=[item]))
+        self.assertEqual(self.imp.convert_item(db, "cold", env, item, now, None)[0], "accepted")
+        self.assertEqual(db.execute("SELECT steer FROM drafts").fetchone()[0], "human instruction")
+        with patch.object(self.exporter, "open_ro", return_value=db):
+            cards = self.exporter.cold_audit(None, "2020")
+        self.assertEqual(cards[0]["certification"], env[self.imp._CERTS][tid])
+        self.assertEqual(list(audit.audit(cards, g.records(), 0, g.STORE)), [])
+
+    def test_revocation(self):
+        tid = self.c["tweet_id"]
+        for stage in ("A", "B", "C"):
+            self.certify()
+            h = g.gh.reply_hash(self.item)
+            card = dict(kind="cold", tweet_id=tid, draft_model="spoof", certification=h,
+                        draft_text=self.d["draft"], draft_at=dt.datetime.now(dt.timezone.utc).isoformat())
+            original = g.review
+            def reject(k, payload):
+                if k == stage:
+                    raise ValueError("unsuitable response")
+                return original(k, payload)
+            d = dict(self.d, thoughts_explored=1) if stage == "A" else self.d
+            with patch.object(g, "review", reject):
+                self.assertRaises(ValueError, g.certify, d, self.c, self.tones, g.STORE)
+            event = list(g.records())[-1]
+            self.assertEqual((event["stage"], event["reply_hash"]), (stage,h))
+            self.assertRaises(ValueError, g.verify_envelope, self.doc)
+            self.assertRaises(ValueError, g.verify_push, [self.d], {tid:self.c}, self.tones, g.STORE)
+            self.assertEqual(list(audit.audit([card], g.records(), 0, g.STORE)), [tid])
+            self.certify()
+            g.verify_envelope(self.doc)
+            self.assertEqual(list(audit.audit([card], g.records(), 0, g.STORE)), [])
+
+    def test_unbound_failure_revokes_prior(self):
+        self.certify()
+        self.assertRaises(ValueError, g.certify, self.d, self.c, {}, g.STORE)
+        self.assertEqual(list(g.records())[-1]["reply_hash"], g.gh.reply_hash(self.item))
+        self.assertRaises(ValueError, g.verify_envelope, self.doc)
+
+    def test_fillers(self):
+        separated = "this actually looks sick .. Astra is actually changing the gaming scene forever"
+        item = g.bind(dict(self.d, draft=separated), self.c, self.tones)
+        g.gate_a([item], [self.c], self.tones)
+        for stage in ("B","C"):
+            self.assertIn("rhythm_warning", g.payload(stage, item, self.c, self.tones))
+        self.assertRaises(ValueError, g.gate_a, [dict(item, draft="this actually really helps")],
+                          [self.c], self.tones)
+
+    def test_tone(self):
+        tid = self.c["tweet_id"]
+        for tones in ({}, {tid:dict(replies=[])}, self.evidence(self.c, age=43201),
+                      self.evidence(dict(self.c,text="other"))):
+            self.assertRaises(ValueError, g.bind, self.d, self.c, tones)
+        c = dict(self.c, replies=1)
+        for row in [dict(text="fake"), dict(text="fake", id=tid, direct=True)]:
+            self.assertRaises(ValueError, g.bind, self.d, c, self.evidence(c,[row]))
+        hand = self.root / "hand"
+        self.assertIn("needs", cold.record_hand_tone(tid, "nice tone", hand, 1))
+        evidence = dict(candidate=c, reader="Ali", replies=[dict(text="great", id="123", direct=True)])
+        cold.record_hand_tone(tid, "short praise", hand, 1, evidence=evidence)
+        g.bind(self.d, c, json.loads(hand.read_text()))
+
+    def test_signed_and_safe(self):
+        self.assertNotIn("reviewer", inspect.signature(g.certify).parameters)
+        key = self.root / "test.key"
+        key.write_bytes(os.urandom(32))
+        key.chmod(0o600)
+        with patch.dict(os.environ, REPLY_GATE_KEY_FILE=str(key)):
+            self.tones = self.evidence(self.c)
+            self.certify()
+            self.send()
+            rec = g.gh.read(self.path)
+            rec.pop("hmac")
+            g.gh.write(self.path, rec)
+            self.assertRaises(ValueError, g.gh.verify, g.STORE, self.item)
+            event = json.loads(g.AUDIT.read_text())
+            event["status"] = "FAIL"
+            g.AUDIT.write_text(json.dumps(event))
+            self.assertRaises(ValueError, list, g.records())
+            key.chmod(0o644)
+            self.assertRaises(ValueError, g.gh.signed, "audit", {})
+        alias = self.root / "alias"
+        alias.symlink_to(g.STORE, target_is_directory=True)
+        self.assertRaises(OSError, g.gh.read, alias / self.path.name)
+        self.assertRaises(OSError, g.gh.write, alias / "new", {})
+        self.assertFalse((g.STORE / "new").exists())
+
+    def test_weak_evidence(self):
+        for delta in [dict(evidence="a"), dict(reason="looks good"), dict(reason="")]:
+            review = self.fake("", {"context":{}})
+            review["checks"][g.gh.CHECKS["B"][0]].update(delta)
+            self.assertRaises(ValueError, g.gh.validate, "B", review, self.d["draft"])
+
+    def test_backfill(self):
+        nodes = json.loads(learn.GRAPH.read_text())["nodes"]
+        by_id = {n["id"]:n for n in nodes}
+        self.assertIn("without getting judged for low views", by_id["voice:2133886343105175698"]["text"])
+        self.assertIn("API key", by_id["voice:2120228188261355917"]["text"])
+        for tid in ("2133886343105175698","2133884544654901528","2127520452885258647"):
+            self.assertEqual(by_id["stance:"+tid]["status"], "active")
+        for tid in ("2126955289291162055","2127038018364018763"):
+            self.assertTrue(any(n.get("parent")==tid and n.get("scope")=="global" for n in nodes))
+        self.assertTrue(learn.CREDENTIAL.search("token=" + "a"*25))
+        self.assertFalse(learn.CREDENTIAL.search("leak your API key"))
+        self.assertTrue(learn.classify("without getting judged for low views", ["views are rising"])[1].endswith("views"))
+        self.assertEqual(dict(learn.parent_texts(dict(parents={"1":dict(text="parent")},
+                         threads={"1":[dict(id="2",text="child")]}))), {"1":"parent","2":"child"})
+
+    def test_budget(self):
+        path = self.root / "stress.json"
+        rules = [dict(type="rule", status="active", topics=["global"], scope="global", text="🚀"*i)
+                 for i in range(1,201)]
+        path.write_text(json.dumps(dict(nodes=rules,edges=[])))
+        result = g.query(self.c, path=path)
+        self.assertLessEqual(len((g.guidance(result["intent"])+"\n"+json.dumps(result,ensure_ascii=False)).encode()),2500)
 
     def test_learning(self):
         self.assertEqual(

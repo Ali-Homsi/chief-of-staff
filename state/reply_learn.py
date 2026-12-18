@@ -52,9 +52,7 @@ def classify(text, drafts):
         ):
             return "UNCHANGED_APPROVAL", ""
         for _, j, n in m.get_matching_blocks():
-            if n > 1 or (
-                n and words[j] not in "a an the and or that to it for is of with in on i you".split()
-            ):
+            if n >= 2 or (n == len(old) == 1 and j == 0):
                 keep.difference_update(range(j, j + n))
     spans = list(re.finditer(r"\w+(?:['’]\w+)*", s))
     parts = []
@@ -85,14 +83,48 @@ def manual(obj):
             yield from manual(v)
 
 
-def sources(data, home=HOME):
+CREDENTIAL = re.compile(
+    r"\b(?:sk-|ghp_|xox[baprs]-)[\w-]{8,}|\bAKIA[0-9A-Z]{16}\b|"
+    r"(?i:\bbearer\s+[\w.~+/=-]{8,}|\b(?:password|secret|(?:api[_ -]?)?key|token)\s*[:=]\s*['\"]?[^\s'\"]{8,})"
+)
+OPINION = re.compile(
+    r"\b(?:i (?:don.t think|think|hate to say|prefer|disagree|believe|doubt|would argue)|"
+    r"it looks like|nah i disagree|better than|worse than|too (?:expensive|harsh)|"
+    r"overrated|underrated|should (?:be|have)|(?:is|are) (?:way |much |a )?"
+    r"(?:better|worse|more complicated|bad|great|useless)|nerf(?:ed|ing)|"
+    r"(?:kills|ruins|makes no sense|is worth|is a waste|needs to be))\b", re.I
+)
+GLOBAL = re.compile(r"\b(?:ever|never|always|stop it with|stop using|ban (?:this|such)|clear AI slop sign|all replies|from now on)\b", re.I)
+
+
+def parent_texts(obj):
+    if isinstance(obj, list):
+        for v in obj:
+            yield from parent_texts(v)
+    elif isinstance(obj, dict):
+        for k, v in obj.items():
+            if k in ("parents", "threads", "tweets", "includes") or str(k).isdigit() or isinstance(v, (list, dict)):
+                if str(k).isdigit() and isinstance(v, dict) and v.get("text"):
+                    yield str(k), v["text"]
+                yield from parent_texts(v)
+        tid = obj.get("id") or obj.get("tweet_id")
+        if tid and obj.get("text"):
+            yield str(tid), obj["text"]
+
+
+def sources(data, home=HOME, parents=None, verified=None):
     rows = {}
-    for f in (home / "inbox/grok").glob("*.json"):
-        for r in manual(json.loads(f.read_text())):
+    for f in sorted((home / "inbox/grok").glob("*.json")):
+        doc = json.loads(f.read_text())
+        if parents is not None:
+            parents.update(parent_texts(doc))
+        for r in manual(doc):
             if str(r.get("author_id")) != "471053515":
                 continue
             for ref in r.get("referenced_tweets", []):
                 if ref["type"] == "replied_to":
+                    if verified is not None:
+                        verified[r["id"]] = (ref["id"], strip(r["text"]), f.name)
                     rows[r["id"]] = (r["created_at"], ref["id"], r["text"])
     for r in data["own_posts"]:
         if r["is_reply"] and r["in_reply_to_tweet_id"]:
@@ -128,6 +160,10 @@ def history(data):
     return cards, drafts, steers, edits
 
 
+def clean(s):
+    return re.sub(r"[\u2013\u2014]|-{2,}", ", ", s)
+
+
 def sync(data, since):
     cards, drafts, steers, edits = history(data)
     nodes = []
@@ -135,20 +171,11 @@ def sync(data, since):
     last = {}
 
     def add(kind, id, text, targets, **extra):
-        n = dict(id=id, type=kind, text=text, topics=targets, status="active", **extra)
+        n = dict(id=id, type=kind, text=clean(text), topics=targets, status="active", **extra)
         nodes.append(n)
         for t in targets:
             edges.append([id, "APPLIES_TO" if kind == "rule" else "ABOUT", t])
         return n
-
-    def stance(id, text, targets, key=None):
-        n = add("stance", id, text, targets)
-        if key in last:
-            last[key]["status"] = "superseded"
-            edges.append([id, "SUPERSEDES", last[key]["id"]])
-            n["supersedes"] = last[key]["id"]
-        if key:
-            last[key] = n
 
     for t in [*ALIASES, *LEAVES, "global", "other"]:
         add("entity" if t in ("codex", "grok", "claude", "pura", "deepseek", "t3") else "topic", t, t, [])
@@ -174,7 +201,8 @@ def sync(data, since):
     events = []
     rejects = []
     approvals = set()
-    for id, (time, p, s) in sorted(sources(data).items()):
+    parents, verified, filtered = {}, {}, []
+    for id, (time, p, s) in sorted(sources(data, parents=parents, verified=verified).items()):
         if time[:10] < max(since, START):
             continue
         days.add(time[:10])
@@ -186,9 +214,15 @@ def sync(data, since):
             continue
         if k == "EDITED_SUBSTANTIVE":
             rejects.append(dict(parent=p, rejected=drafts[p], reply=id))
-        if re.search(r"https?://|\b(?:password|secret|api key|token=)|[\u2013\u2014]|--", a, re.I):
+        if CREDENTIAL.search(a) or re.search(r"https?://", a):
+            filtered.append((id, "credential" if CREDENTIAL.search(a) else "URL"))
             continue
-        parent = cards.get(p, {}).get("text", "")
+        a = clean(a)
+        parent = cards.get(p, {}).get("text") or parents.get(p, "")
+        bundle = verified.get(id)
+        confirmed = bundle and bundle[:2] == (p, strip(s))
+        provenance = ("dashboard_edit" if k == "EDITED_SUBSTANTIVE" else
+                      "manual_bundle" if confirmed else "cardless_unconfirmed")
         ts = topics(a) or topics(parent) or ["other"]
         add(
             "voice_sample",
@@ -196,32 +230,16 @@ def sync(data, since):
             a,
             ts,
             parent=p,
-            verified=True,
+            verified=provenance != "cardless_unconfirmed",
+            provenance=provenance,
+            bundle=bundle[2] if confirmed else None,
+            parent_context=bool(parent),
             bucket=k,
             intent=route(parent or a),
             date=time[:10],
         )
-        if (
-            re.search(
-                r"\b(?:i (?:think|prefer|disagree|believe)|better than|worse than|too expensive|overrated|underrated|should be|is better|is worse)\b",
-                a,
-                re.I,
-            )
-            and "?" not in a
-            and " ... " not in a
-            and topics(a)
-        ):
-            events.append((time, "stance:" + id, a, topics(a)))
-    # Explicit human corrections whose scope Ali confirmed beyond one parent.
-    # An unrecognized instruction is always local to its card.
-    confirmed_opinions = {
-        "2132491611544383981": "claude",
-        "2132526543398228365": "agents",
-        "2132677527173058566": "models",
-        "2132885529133777174": "limits",
-        "2133279744649257051": "claude",
-        "2133871488369668561": "systems",
-    }
+        if OPINION.search(a):
+            events.append((time, "stance:" + id, a, ts, "voice:" + id, provenance))
     for time, id, s in sorted(steers):
         if time[:10] < since or s.startswith(("dropped: leftover native", "bulk_cleared")):
             continue
@@ -229,33 +247,40 @@ def sync(data, since):
         key = "steer:" + digest([time, id, s])[:20]
         target = "parent:" + id
         scope = "topic"
-        if id == "2132504012784386559":
-            target = "deepseek"
-        if id == "2126922835851669902":
+        if CREDENTIAL.search(s):
+            filtered.append((id, "credential steer"))
+            continue
+        s = clean(s)
+        if "launch post" in s.lower():
             scope, target = "intent", LEAVES[1]
-        if id in ("2126990523609051566", "2127718448545284253", "2127730932316569624"):
+        elif GLOBAL.search(s):
             scope, target = "global", "global"
         if not any(n["id"] == target for n in nodes):
             add("topic", target, id, [])
         add("rule", key, s.strip(), [target], scope=scope, parent=id)
-        if id in confirmed_opinions:
-            events.append((time, "stance:" + key, s, [confirmed_opinions[id]]))
-        elif re.search(r"(?i)\bi (?:prefer|think|believe|disagree)\b", s) and topics(s):
-            events.append((time, "stance:" + key, s, [target]))
-    for _, id, s, ts in sorted(events):
-        comparison = re.search(r"\b(?:prefer|better than)\b", s, re.I)
-        stance(
-            id,
-            s,
-            ts,
-            (
-                tuple(sorted(ts))
-                if comparison
-                and len(ts) == 2
-                and len(set(ts) & {"codex", "claude", "grok", "deepseek"}) == 2
-                else None
-            ),
-        )
+        if OPINION.search(s):
+            ts = topics(s) or topics(cards.get(id, {}).get("text", "")) or [target]
+            events.append((time, "stance:" + key, s, ts, key, "explicit_steer"))
+    reviews = json.loads(GRAPH.with_name("stance-reviews.json").read_text())
+    for at, sid, text, ts, source, provenance in sorted(events):
+        n = add("stance", sid, text, ts, source=source, provenance=provenance, observed=at)
+        edges.append([sid, "DERIVED_FROM", source])
+        review = reviews.get(digest([sid, text, ts]))
+        n["status"] = "candidate"
+        if not review:
+            continue
+        n["review"] = review
+        n["status"] = review["status"]
+        if n["status"] != "active":
+            continue
+        key = review["claim"]
+        if key in last:
+            old = last[key]
+            old["status"] = "superseded"
+            edges.append([sid, "SUPERSEDES", old["id"]])
+            if old["review"]["position"] != review["position"]:
+                edges.append([sid, "CONTRADICTS", old["id"]])
+        last[key] = n
     for line in (ROOT / "rules/reply-bot/numbers-bank.md").read_text().splitlines():
         m = re.match(r"- \[(F\d+)\] (.*)", line)
         if not m:
@@ -290,6 +315,9 @@ def sync(data, since):
         str(dict(counts)),
         "UNCHANGED_APPROVAL is quarantined. UNCERTAIN has no parent or no usable evidence.",
         "Missing observation days " + (", ".join(gaps) or "none"),
+        "Filtered items " + (str(filtered) if filtered else "none"),
+        "Pending stance review " + str(sum(n["status"] == "candidate" for n in nodes)),
+        "Voice provenance " + str(dict(collections.Counter(n["provenance"] for n in nodes if n["type"] == "voice_sample"))),
         "## Topic distribution",
         str(
             dict(

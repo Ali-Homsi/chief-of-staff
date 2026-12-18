@@ -25,7 +25,7 @@ STIFF_OPEN = re.compile(
 import argparse
 
 sys.path.insert(0, str(RULES.parent / "state"))
-from reply_gate_runner import bind, gh
+from reply_gate_runner import bind, gh, filler_warning
 
 
 def echo(a, b):
@@ -49,7 +49,7 @@ def speculative_workflow(text, parent, intent):
         )
 
     source = terms(parent)
-    fork = re.search(r"(?i)\b(does|did|can|will|would|is|are)\b(.{18,}?)\bor \1\b(.+)\?", text)
+    fork = re.search(r"(?i)\b(does|did|can|will|would|is|are|could|should|do)\b(.{10,}?)\bor (?:does|did|can|will|would|is|are|could|should|do)\b(.+)\?", text)
     if fork:
         # A parent can say 'or' about a completely unrelated choice.
         choices = [terms(s) for s in re.split(r"(?i)\bor\b", parent)]
@@ -60,7 +60,7 @@ def speculative_workflow(text, parent, intent):
     if intent == "builder-demo-or-launch" and len(text) > 80:
         if (
             re.search(
-                r"(?i)\b(?:can|could|would) you .+\b(?:and|then) (?:ask|debug|check|inspect|verify|test|compare|trace)\b",
+                r"(?i)\b(?:can|could|would|will|do) (?:you|we|i|it) .+\b(?:and|then) (?:ask|debug|check|inspect|verify|test|compare|trace|reproduce|isolate|diagnose|measure|identify)\b",
                 text,
             )
             and not terms(text) & source
@@ -68,7 +68,7 @@ def speculative_workflow(text, parent, intent):
             return "multi-step QA scenario unsupported by demo"
         if (
             re.search(
-                r"(?i)^(?:pause|disable|turn off|freeze|reset|restart|stop|remove)\b.+\b(?:otherwise|or else)\b",
+                r"(?i)^(?:pause|disable|turn off|freeze|reset|restart|stop|remove|switch|toggle|clear|adjust|change|replace)\b.+\b(?:otherwise|or else|or you|before you|so you)\b",
                 text,
             )
             and "?" not in parent
@@ -77,6 +77,12 @@ def speculative_workflow(text, parent, intent):
 
 
 def main(a):
+    if a == ["--selfcheck"]:
+        assert filler_warning("actually great .. actually useful")
+        assert not filler_warning("really actually")
+        assert echo("same here", "same here")
+        print("lint PASS")
+        return 0
     p = argparse.ArgumentParser()
     p.add_argument("drafts")
     p.add_argument("candidates", nargs="?")
@@ -142,7 +148,11 @@ def main(a):
         for _span, why in find_vague_claims(t, backed):
             f.append(why)
         # Stanley copywriting bible (Ali, Dec 8, 2026): 12 AI tells and stock openers
-        f.extend(_cbm.text_tells(t, "reply", str(it.get("tweet_id") or it.get("id"))))
+        tells = _cbm.text_tells(t, "reply", str(it.get("tweet_id") or it.get("id")))
+        if filler_warning(t):
+            print("WARN", filler_warning(t))
+            tells = [msg for msg in tells if "tell T07 " not in msg]
+        f.extend(tells)
         if not t.strip() or "--" in t:
             f.append("empty draft or double hyphen")
         if type(it.get("thoughts_explored")) is int and it["thoughts_explored"] >= 3:
@@ -159,7 +169,7 @@ def main(a):
         ) and not any(t.lower() in bank.get(fid, "").lower() for fid in it.get("facts", [])):
             f.append("unbacked spelled time or effort")
         if re.search(
-            r"(?:how (?:does|will)|does|can|will) .{0,55}(?:push back|handle|catch|deal with|behave|perform).{0,55}(?:edge cases?|architecture|errors?|bugs?|in practice|complex tasks?)",
+            r"(?:how (?:does|will|would|can)|does|can|will|would|could) .{0,55}(?:push back|handle|catch|deal with|behave|perform|react|manage|cope|respond|tackle|solve).{0,55}(?:edge cases?|architecture|errors?|bugs?|in practice|complex tasks?|real.world|hard (?:tasks?|problems?)|failures?|exceptions?|at scale)",
             t,
             re.I,
         ) and not re.search(r"\w+\.\w+|[\/\x60]|\b(?:diff|commit|trace|fixture|PR #\d+)\b", t):

@@ -14,7 +14,7 @@ and `push-cold` records every accepted tweet_id in state/cold-pushed-exclusions.
     python3 cold_hunt_helper.py search <source_tag> <query> [handles] [--since-h 3.0] [--state FILE]
     python3 cold_hunt_helper.py select [--state FILE] [--limit 10] [--max-age-h 3.0] [--out FILE]
     python3 cold_hunt_helper.py replies <candidates.json> [--ids a,b,c] [--batch 8] [--out FILE]
-    python3 cold_hunt_helper.py tone-read <tweet_id> "<direction>" [--replies N] [--out FILE]
+    python3 cold_hunt_helper.py tone-read <tweet_id> "<direction>" --replies N --evidence FILE [--out FILE]
     python3 cold_hunt_helper.py push-cold <candidates.json> <drafts.json> [--dry-run] [--gate-dir DIR] [--tone-file FILE]
     python3 cold_hunt_helper.py unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE [--out-followup FILE] [--target 30] [--max-age-h 12] [--extra-exclude FILE]
     python3 cold_hunt_helper.py prep-exclude --out FILE [--window-h 48] [--inbox-dir DIR] [--since-days 3] [--skip-export]
@@ -612,6 +612,9 @@ def run_search_and_filter(
             "url": url or f"https://x.com/{author}/status/{tid}",
         }
         item.update(_rich(row))
+        if row.get("replies") == 0:
+            item["empty_thread"] = reply_v3.capture(item, dict(replies_on_post=0, replies=[]),
+                                                     "search", now.isoformat())
         state["g1_pass"].append(item)
         seen_ids.add(tid)
         kept_new.append(item)
@@ -759,6 +762,9 @@ def replies_check(candidates_path, ids=None, batch=8, out_path=None):
     done = json.loads(outp.read_text()) if outp.exists() else {}
     if not isinstance(done, dict):
         done = {}
+    for c in cl:
+        if c.get("replies") == 0 and c.get("empty_thread"):
+            done[c["tweet_id"]] = c["empty_thread"]
     failed = False
     # An `unread` entry means the batch read returned nothing for that thread. It is NOT a completed read:
     # retry it (usually as `--ids <tid> --batch 1`), otherwise the post can never be tone-read and is stuck
@@ -770,6 +776,11 @@ def replies_check(candidates_path, ids=None, batch=8, out_path=None):
         entry = done.get(tid)
         if tid not in done:
             todo.append(c)
+        elif isinstance(entry, dict) and not entry.get("unread"):
+            try:
+                reply_v3.check_tone(c, done)
+            except (ValueError, KeyError, TypeError):
+                todo.append(c)
         elif isinstance(entry, dict) and entry.get("unread") is True:
             if _int(entry.get("attempts")) < MAX_TONE_RETRIES:
                 todo.append(c)
@@ -807,9 +818,9 @@ def replies_check(candidates_path, ids=None, batch=8, out_path=None):
         stamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
         for c in grp:
             tid = str(c["tweet_id"])
-            reps = sorted(grouped[tid], key=lambda x: (-x["likes"], x["created_at"]))[:6]
+            reps = sorted([r for r in grouped[tid] if r["direct"]], key=lambda x: (-x["likes"], x["created_at"]))[:6]
             on_post = _int(c.get("replies"))
-            if on_post >= 1 and not grouped[tid]:
+            if on_post >= 1 and not reps:
                 # The post has replies but this page returned none for it: the thread was crowded out of the
                 # batch. rules/cold-reply-search.md section 13.5 says never fake a tone read, so mark it unread,
                 # and push-cold refuses it exactly like "tone: not read".
@@ -821,6 +832,7 @@ def replies_check(candidates_path, ids=None, batch=8, out_path=None):
                 continue
             done[tid] = {"author": c.get("author"), "read_at": stamp, "replies_on_post": on_post,
                          "found": len(grouped[tid]), "replies": reps}
+            done[tid] = reply_v3.capture(c, done[tid], "search", stamp)
             print(f"  {tid} @{c.get('author')}: {len(grouped[tid])} reply row(s) read of {on_post}")
             for x in reps[:3]:
                 print(f"     @{x['author']} ({x['likes']}L): {x['text'][:100]!r}")
@@ -1148,7 +1160,7 @@ def load_tone_doc(tone_path: Path | None = None) -> tuple[dict | None, str | Non
 
 
 def record_hand_tone(tid: str, direction: str, out_path: Path | None = None,
-                     replies_on_post: int = 0, now_iso: str | None = None) -> str:
+                     replies_on_post: int = 0, now_iso: str | None = None, *, evidence=None) -> str:
     """Record a hand read (`x tweet <id>`) in the tone file, so push-cold can verify it.
 
     A draft's free-text note is not evidence: anyone can type `tone: read` without reading. This writes the
@@ -1172,11 +1184,15 @@ def record_hand_tone(tid: str, direction: str, out_path: Path | None = None,
         except (OSError, ValueError) as e:
             return f"tone-read: {path} is unreadable ({e}); not touching it"
     stamp = now_iso or datetime.datetime.now(datetime.timezone.utc).isoformat()
-    doc[tid] = {"author": (doc.get(tid) or {}).get("author", ""), "read_at": stamp,
-                "replies_on_post": _int(replies_on_post), "found": 1,
-                "hand_read": True, "direction": direction[:200],
-                "replies": [{"author": "(hand read)", "text": direction[:240], "likes": 0,
-                             "created_at": stamp, "direct": True}]}
+    if not evidence or evidence.get("candidate", {}).get("tweet_id") != tid:
+        return "tone-read: needs an evidence file with candidate, reader and direct replies"
+    try:
+        entry = dict(replies_on_post=replies_on_post, found=len(evidence["replies"]),
+                     reader=evidence["reader"], direction=direction, replies=evidence["replies"])
+        doc[tid] = reply_v3.capture(evidence["candidate"], entry, "authorized_hand_read", stamp)
+        reply_v3.check_tone(evidence["candidate"], doc)
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        return f"tone-read: invalid evidence {exc}"
     _atomic_write_json(path, doc, ensure_ascii=False)
     return f"tone-read: recorded a hand read of {tid} in {path}"
 
@@ -2188,7 +2204,7 @@ def parse_cold_bundle(doc, now, exclude_ids, max_age_h):
         if entry.get("unread"):
             unread += 1
             unread_ids.append(cand["tweet_id"])
-        tone[cand["tweet_id"]] = entry
+        tone[cand["tweet_id"]] = reply_v3.capture(cand, entry, "bundle", doc["fetched_at"], bid)
         cand["reply_samples"] = entry.get("replies") or []
 
     cand_doc = {"bundle_id": bid, "source": source.strip(), "fetched_at": doc.get("fetched_at"),
@@ -3042,7 +3058,7 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
                       and _int((by_id.get(str(d.get("tweet_id") or d.get("id") or "")) or {}).get("replies")) >= 1]
         tone_doc = None
         tone_why = "no tone file was consulted"
-        if needs_tone:
+        if needs_tone or draft_list:
             tone_doc, tone_why = load_tone_doc(tone_path)
             if tone_doc is not None and bundle_id:
                 # The proof has to be read for THIS bundle. A tone document from another wave parses fine but
@@ -3117,14 +3133,13 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
             else:
                 kept.append(d)
         draft_list = kept
-    stamps = {}
     if draft_list:
         try:
             if tone_doc is None and tone_path is not None:
                 tone_doc, error = load_tone_doc(tone_path)
                 if tone_doc is None:
                     raise ValueError(error)
-            stamps = reply_v3.verify_push(draft_list, by_id, tone_doc or {}, gate_dir or reply_v3.STORE)
+            reply_v3.verify_push(draft_list, by_id, tone_doc or {}, gate_dir or reply_v3.STORE)
         except Exception as error:
             print(f"push-cold: v3 refused {error}")
             return 1
@@ -3152,7 +3167,7 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
         if item["draft"] != d["draft"]:
             problems.append(f"{tid}: changed after certification")
             continue
-        item["note"] = (d.get("note", "") + " " + stamps[tid]).strip()
+        item["note"] = d.get("note", "").strip()
         seen.add(tid)
         items.append(item)
 
@@ -3712,7 +3727,9 @@ expectation raises AssertionError.
                               "555", {"replies": 5})[0] is True
         # a hand read is recorded, and only then does it count
         hand = tmp / "hand-tone.json"
-        assert record_hand_tone("556", "all praise", hand, 4).startswith("tone-read: recorded")
+        assert record_hand_tone("556", "all praise", hand, 4, evidence=dict(
+            candidate=dict(tweet_id="556", replies=4, text="hello"), reader="operator",
+            replies=[dict(id="789", text="great work", direct=True)])).startswith("tone-read: recorded")
         hd = json.loads(hand.read_text())
         assert tone_state_for(hd, "556", {"replies": 4})[0] is True
         assert record_hand_tone("", "x", hand).startswith("tone-read: needs")
@@ -3778,7 +3795,8 @@ expectation raises AssertionError.
         assert report["retained"] == 31 and report["held"] == 0 and report["discovered"] == 40, report
         assert cand_doc["bundle_id"] == "vps-20261214T120000-ab12" and cand_doc["x_reads_used"] == 21
         assert tone_doc["_meta"]["bundle_id"] == cand_doc["bundle_id"]
-        assert tone_doc["70000"] == {"replies_on_post": 0, "found": 0, "unread": False, "replies": []}
+        assert tone_doc["70000"].items() >= {"replies_on_post": 0, "found": 0, "unread": False, "replies": []}.items()
+        assert tone_doc["70000"]["snapshot_hash"]
         assert tone_doc["70001"]["found"] == 2 and [r["id"] for r in tone_doc["70001"]["replies"]] == \
             ["90011", "90010"]
         assert tone_doc["70002"]["unread"] is True and tone_doc["70003"]["unread"] is True
@@ -5060,15 +5078,17 @@ if __name__ == "__main__":
         rest = list(sys.argv[2:])
         out_raw, out_present = _pop_flag(rest, "--out")
         rep_raw, rep_present = _pop_flag(rest, "--replies")
+        evidence, _ = _pop_flag(rest, "--evidence")
         if len(rest) < 2:
-            print("usage: cold_hunt_helper.py tone-read <tweet_id> \"<direction>\" [--replies N] [--out FILE]")
+            print("usage: cold_hunt_helper.py tone-read <tweet_id> \"<direction>\" --replies N --evidence FILE [--out FILE]")
             sys.exit(1)
         try:
             rep_n = int(rep_raw) if rep_present else 0
         except (TypeError, ValueError):
             print("tone-read: --replies needs a whole number")
             sys.exit(1)
-        msg = record_hand_tone(rest[0], " ".join(rest[1:]), Path(out_raw) if out_present else None, rep_n)
+        msg = record_hand_tone(rest[0], " ".join(rest[1:]), Path(out_raw) if out_present else None, rep_n,
+                               evidence=json.loads(Path(evidence).read_text()) if evidence else None)
         print(msg)
         sys.exit(0 if msg.startswith("tone-read: recorded") else 1)
     elif mode == "replies":

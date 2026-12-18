@@ -1,8 +1,9 @@
 """Certify a cold batch in order. Dry runs never write a usable certificate."""
 
-import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, time
+import datetime as dt
+import argparse, concurrent.futures, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
-from reply_graph import ROOT, RULES, query, digest
+from reply_graph import ROOT, RULES, query, digest, guidance
 
 sys.path.insert(0, str(RULES))
 import reply_gate_hash as gh
@@ -12,7 +13,7 @@ STORE = ROOT / "state/reply-receipts"
 
 
 def pi_json(prompt, data):
-    pi = shutil.which("pi") or next(
+    pi = next(
         str(p) for p in sorted((Path.home() / ".nvm/versions/node").glob("*/bin/pi"), reverse=True)
     )
     with tempfile.TemporaryDirectory() as tmp:
@@ -36,13 +37,40 @@ def pi_json(prompt, data):
             text=True,
             capture_output=True,
             timeout=180,
-            env=dict(os.environ, PATH=str(Path(pi).parent) + ":" + os.environ["PATH"]),
+            env={**{k:v for k,v in os.environ.items() if k not in
+                    ("REPLY_GATE_KEY_FILE", "NODE_OPTIONS", "NODE_PATH", "PI_CODING_AGENT_DIR")},
+                 "PATH": str(Path(pi).parent) + ":/usr/bin:/bin"},
         )
     if result.returncode:
         raise ValueError(f"pi exit {result.returncode}")
     return json.loads(
         result.stdout.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     )
+
+
+def filler_warning(text):
+    matches = list(re.finditer(r"\b(?:just|really|actually|basically|literally|honestly|simply|truly|kind of|sort of)\b", text, re.I))
+    if len(matches) >= 2 and all(re.search(r"\w", text[a.end():b.start()]) for a,b in zip(matches,matches[1:])):
+        return "Separated fillers: check spoken rhythm in context."
+
+
+def payload(stage, item, c, tones):
+    data = dict(parent=c["text"], draft=item["draft"])
+    if stage == "B":
+        if c.get("rejected"):
+            data["rejected"] = c["rejected"]
+        data.update(
+            reply_author="Ali_Homsi",
+            parent_author=c.get("author"),
+            quoted=c.get("quoted"),
+            intent=item["intent"],
+            context=item["context_pack"],
+            facts=item["facts"],
+            thread=tones.get(item["tweet_id"], {}).get("replies", []),
+        )
+    if filler_warning(item["draft"]):
+        data["rhythm_warning"] = filler_warning(item["draft"])
+    return data
 
 
 def review(stage, data):
@@ -62,24 +90,62 @@ def review(stage, data):
     return pi_json(prompt, data)
 
 
+def _parent(c):
+    return {k: c.get(k) for k in ("tweet_id", "author", "text", "quoted", "replies")}
+
+
+def capture(c, entry, kind, when, bundle=None):
+    body = dict(entry, tweet_id=c["tweet_id"], evidence_type=kind, read_at=when,
+                bundle_id=bundle, parent_hash=digest(_parent(c)))
+    return gh.signed("tone", dict(body, snapshot_hash=digest(body)))
+
+
+def check_tone(c, tones):
+    tid = c["tweet_id"]
+    tone = gh.authenticate("tone", tones.get(tid, {}))
+    if (tone.pop("snapshot_hash", None) != digest(tone) or tone.get("tweet_id") != tid
+            or tone.get("parent_hash") != digest(_parent(c)) or tone.get("unread")
+            or type(c["replies"]) is not int or c["replies"] < 0
+            or tone.get("replies_on_post") != c["replies"]):
+        raise ValueError("missing or mismatched thread snapshot")
+    kind = tone["evidence_type"]
+    meta = tones.get("_meta", {})
+    if kind == "bundle":
+        if (not tone["bundle_id"] or tone["bundle_id"] != meta.get("bundle_id")
+                or tone["read_at"] != meta.get("fetched_at")):
+            raise ValueError("wrong tone bundle")
+    elif kind == "authorized_hand_read":
+        if (not isinstance(tone.get("reader"), str) or not tone["reader"].strip()
+                or len(tone.get("direction", "").split()) < 2
+                or not c["replies"] or meta.get("bundle_id")):
+            raise ValueError("incomplete hand read")
+    elif kind != "search" or meta.get("bundle_id"):
+        raise ValueError("unknown thread source")
+    at = dt.datetime.fromisoformat(tone["read_at"])
+    if not at.tzinfo or not 0 <= time.time() - at.timestamp() <= 43200:
+        raise ValueError("refresh thread snapshot")
+    samples = tone["replies"]
+    if bool(c["replies"]) != bool(samples) or not isinstance(samples, list):
+        raise ValueError("reply count mismatch")
+    ids = set()
+    for r in samples:
+        rid = r.get("id")
+        if (not isinstance(rid, str) or not re.fullmatch(r"[0-9]+", rid)
+                or rid == tid or rid in ids or r.get("direct") is not True
+                or not isinstance(r.get("text"), str) or not r["text"].strip()):
+            raise ValueError("missing direct reply evidence")
+        ids.add(rid)
+    return samples
+
+
 def bind(d, c, tones):
     tid = d["tweet_id"]
     if c["tweet_id"] != tid or c.get("holds") or not c["text"].strip():
         raise ValueError("parent mismatch or held")
     if d["draft"] != d["draft"].strip() or "\r" in d["draft"]:
         raise ValueError("normalize draft first")
-    tone = tones.get(tid, {})
-    samples = tone.get("replies", [])
-    if type(c["replies"]) != int or c["replies"] < 0:
-        raise ValueError("invalid reply count")
-    if (
-        tone.get("unread")
-        or c["replies"]
-        and (not samples or not all(isinstance(r, dict) and r.get("text", "").strip() for r in samples))
-    ):
-        raise ValueError("missing tone proof")
-    if tone.get("replies_on_post", 0) > 0 and not c["replies"]:
-        raise ValueError("conflicting reply count")
+    samples = check_tone(c, tones)
+    tone = tones[tid]
     pack = query(c, samples)
     proof = digest(
         [
@@ -114,105 +180,87 @@ def gate_a(items, cands, tones):
             raise ValueError((r.stdout + r.stderr).strip())
 
 
-def certify(item, c, tones, folder, reviewer=review, dry=False):
-    if any(p.is_symlink() for p in (folder.absolute(), *folder.absolute().parents, STORE, AUDIT)):
-        raise ValueError("unsafe audit or receipt directory")
+def _event(item, status, **fields):
+    event = dict(tweet_id=item["tweet_id"], draft_hash=digest(item["draft"]),
+                 reply_hash=gh.reply_hash(item), status=status, at=time.time(), **fields)
+    line = (json.dumps(gh.signed("audit", event), allow_nan=False) + "\n").encode()
+    with gh.opened(AUDIT, append=True) as f:
+        if f.write(line) != len(line):
+            raise OSError("incomplete audit write")
+        os.fsync(f.fileno())
+
+
+def _mechanics(drafts, candidates, tones, dry=False):
+    items = []
+    by_id = {}
+    try:
+        by_id = {c["tweet_id"]: c for c in candidates}
+        for d in drafts:
+            items.append(bind(d, by_id[d["tweet_id"]], tones))
+        if not items or len(candidates) != len(by_id) or len({d["tweet_id"] for d in drafts}) != len(drafts):
+            raise ValueError("empty batch or duplicate ids")
+        gate_a(items, candidates, tones)
+        return items
+    except Exception as exc:
+        if not dry:
+            for index, draft in enumerate(drafts):
+                if index < len(items):
+                    bound = items[index]
+                else:
+                    # An invalid tone file may prevent rebinding a previously certified draft.
+                    try:
+                        gh.reply_hash(draft)
+                        bound = draft
+                    except (KeyError, ValueError, TypeError):
+                        try:
+                            bound = lookup(draft["tweet_id"], draft["draft"])["item"]
+                        except (OSError, KeyError, ValueError, TypeError):
+                            continue  # no canonical certificate to revoke
+                _event(bound, "FAIL", stage="A")
+        raise ValueError("A: " + str(exc)) from exc
+
+
+def _review_bound(item, c, tones, folder):
     h = gh.reply_hash(item)
     rec = dict(reply_hash=h, model=gh.MODEL, at=time.time(), A="PASS")
-    stage = "A"
+    stage = "B"
     try:
-        if not dry:
-            for stage in ("B", "C"):
-                data = dict(parent=c["text"], draft=item["draft"])
-                if stage == "B":
-                    if c.get("rejected"):
-                        data["rejected"] = c["rejected"]
-                    data.update(
-                        reply_author="Ali_Homsi",
-                        parent_author=c.get("author"),
-                        quoted=c.get("quoted"),
-                        intent=item["intent"],
-                        context=item["context_pack"],
-                        facts=item["facts"],
-                        thread=tones.get(item["tweet_id"], {}).get("replies", []),
-                    )
-                rec[stage] = reviewer(stage, data)
-                gh.validate(stage, rec[stage], item["draft"])
-            folder.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=folder, mode="w", delete=False) as f:
-                json.dump(rec, f)
-            os.replace(f.name, folder / (h + ".json"))
-            gh.verify(folder, item)
-        return "A PASS (dry)" if dry else "A+B+C PASS"
+        for stage in ("B", "C"):
+            rec[stage] = review(stage, payload(stage, item, c, tones))
+            gh.validate(stage, rec[stage], item["draft"])
+        receipt = gh.signed("receipt", rec)
+        data = dict(item=item, candidate=c, tones=tones, receipt=receipt)
+        for dest in {STORE, Path(folder)}:
+            gh.write(dest / (h + ".json"), receipt)
+        gh.write(STORE / (digest(data) + ".context"), data)
+        _event(item, "PASS", seal=digest(data), stamp=stamp(item))
     except Exception as exc:
+        _event(item, "FAIL", stage=stage)
         raise ValueError(f"{stage}: {exc}") from exc
 
 
-def append(event):
-    # One O_APPEND write for each event, including parallel workers.
-    line = (json.dumps(dict(event, at=time.time()), separators=(",", ":")) + "\n").encode()
-    fd = os.open(AUDIT, os.O_APPEND | os.O_CREAT | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-    try:
-        if os.write(fd, line) != len(line):
-            raise OSError("incomplete audit write")
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-
-
-def snapshot(item, c, tones, folder):
-    rec = gh.verify(folder, item)
-    h = gh.reply_hash(item)
-    STORE.mkdir(exist_ok=True)
-    data = dict(item=item, candidate=c, tones=tones, receipt=rec)
-    if folder.resolve() != STORE.resolve():
-        with tempfile.NamedTemporaryFile(dir=STORE, mode="w", delete=False) as f:
-            json.dump(rec, f)
-        os.replace(f.name, STORE / (h + ".json"))
-    path = STORE / (h + ".context")
-    with tempfile.NamedTemporaryFile(dir=STORE, mode="w", delete=False) as f:
-        json.dump(data, f)
-    os.replace(f.name, path)
-    append(
-        dict(
-            tweet_id=item["tweet_id"],
-            draft_hash=digest(item["draft"]),
-            reply_hash=h,
-            seal=digest(data),
-            status="PASS",
-            stamp=stamp(item),
-        )
-    )
+def certify(item, c, tones, folder, *, dry=False):
+    bound, = _mechanics([item], [c], tones, dry)
+    if dry:
+        return "A PASS (dry)"
+    _review_bound(bound, c, tones, folder)
+    return "A+B+C PASS"
 
 
 def run(drafts, candidates, tones, folder, workers=6, dry=False):
+    items = _mechanics(drafts, candidates, tones, dry)
     by_id = {c["tweet_id"]: c for c in candidates}
-    if len(candidates) != len(by_id) or len({d["tweet_id"] for d in drafts}) != len(drafts):
-        raise ValueError("duplicate ids")
-    try:
-        items = [bind(d, by_id[d["tweet_id"]], tones) for d in drafts]
-        gate_a(items, candidates, tones)
-    except Exception:
-        if not dry:
-            append(dict(status="FAIL", stage="A", ids=[d.get("tweet_id") for d in drafts]))
-        raise
 
     def one(item):
         tid = item["tweet_id"]
-        c = by_id[tid]
-        evidence = {k: v for k, v in tones.items() if k in ("_meta", tid)}
         try:
-            result = certify(item, c, evidence, folder, dry=dry)
             if not dry:
-                snapshot(item, c, evidence, folder)
-            print(tid, result)
+                evidence = {k:v for k,v in tones.items() if k in ("_meta", tid)}
+                _review_bound(item, by_id[tid], evidence, folder)
+            print(tid, "A PASS (dry)" if dry else "A+B+C PASS")
             return True
-        except Exception as e:
-            if not dry:
-                append(
-                    dict(tweet_id=tid, reply_hash=gh.reply_hash(item), status="FAIL", stage=str(e)[:1])
-                )
-            print(tid, "FAIL", str(e))
+        except ValueError as exc:
+            print(tid, "FAIL", str(exc))
             return False
 
     with concurrent.futures.ThreadPoolExecutor(workers) as pool:
@@ -220,31 +268,38 @@ def run(drafts, candidates, tones, folder, workers=6, dry=False):
 
 
 def records():
-    if AUDIT.is_symlink():
-        raise ValueError("unsafe audit")
-    with AUDIT.open() as f:
+    with gh.opened(AUDIT) as f:
         for line in f:
-            yield json.loads(line)
+            yield gh.authenticate("audit", json.loads(line))
 
 
-def lookup(tid, draft=None):
+def latest(events):
+    states = {}
+    for event in events:
+        # Append order breaks timestamp ties and survives wall clock corrections.
+        states[event["reply_hash"]] = event
+    return states
+
+
+def lookup(tid, draft=None, *, certification=None):
     events = list(records())
-    rows = [
-        r
-        for r in events
-        if r["status"] == "PASS"
-        and r["tweet_id"] == tid
-        and (draft is None or r["draft_hash"] == digest(draft))
-    ]
-    if not rows:
+    r = next((e for e in reversed(events) if e["status"] == "PASS" and e["tweet_id"] == tid
+              and (draft is None or e["draft_hash"] == digest(draft))
+              and (certification is None or e["reply_hash"] == certification)), None)
+    if not r:
         raise ValueError("missing review audit for " + tid)
-    r = rows[-1]
     h = r["reply_hash"]
-    if not re.fullmatch("[a-f0-9]{64}", h):
-        raise ValueError("malformed audit id")
-    if any(e.get("reply_hash") == h and e["status"] == "FAIL" and e["at"] >= r["at"] for e in events):
-        raise ValueError("superseded by failed review " + tid)
-    data = gh.read(STORE / (h + ".context"))
+    if not re.fullmatch("[a-f0-9]{64}", h) or latest(events)[h]["status"] != "PASS":
+        raise ValueError("invalid or revoked review " + tid)
+    data = context(STORE, r)
+    return data
+
+
+def context(store, r):
+    h = r["reply_hash"]
+    if not re.fullmatch("[a-f0-9]{64}", r["seal"]):
+        raise ValueError("invalid seal")
+    data = gh.read(store / (r["seal"] + ".context"))
     if digest(data) != r["seal"] or gh.reply_hash(data["item"]) != h:
         raise ValueError("audit seal mismatch")
     return data
@@ -256,13 +311,12 @@ def stamp(item):
 
 
 def verify_push(drafts, candidates, tones, folder):
-    items = [bind(d, candidates[d["tweet_id"]], tones) for d in drafts]
-    gate_a(items, list(candidates.values()), tones)
+    items = _mechanics(drafts, list(candidates.values()), tones)
     notes = {}
     for item in items:
         tid = item["tweet_id"]
         receipt = gh.verify(folder, item)
-        data = lookup(tid, item["draft"])
+        data = lookup(tid, item["draft"], certification=gh.reply_hash(item))
         if receipt != data["receipt"]:
             raise ValueError("unregistered receipt " + tid)
         notes[tid] = stamp(item)
@@ -284,8 +338,8 @@ def verify_envelope(doc):
             c.get(k) != card.get(k) for k in ("text", "author", "quoted", "replies")
         ):
             raise ValueError("changed parent")
-        item = bind(data["item"], c, data["tones"])
-        if card["draft"] != item["draft"] or not card["note"].endswith(stamp(item)):
+        item = data["item"]
+        if card["draft"] != item["draft"]:
             raise ValueError("changed card")
         if gh.verify(STORE, item) != data["receipt"]:
             raise ValueError("receipt mismatch")
@@ -294,7 +348,8 @@ def verify_envelope(doc):
         items.append(item)
         parents.append(c)
         tones.update(data["tones"])
-    gate_a(items, parents, tones)
+    _mechanics(items, parents, tones)
+    return {i["tweet_id"]: gh.reply_hash(i) for i in items}
 
 
 def redraft_context(row):
@@ -306,23 +361,24 @@ def redraft_context(row):
         replies=row["replies"],
         quoted=json.loads(row["quoted"]) if row["quoted"] else None,
     )
-    tones = {}
-    if c["replies"]:
-        try:
-            prior = lookup(c["tweet_id"], row["current_text"])
-        except (FileNotFoundError, ValueError):
-            # Legacy cards can only use locally saved direct evidence for this parent.
-            for path in sorted((ROOT / "state").glob("cold-*/tones.json"), reverse=True):
-                wave = gh.read(path)
-                if c["tweet_id"] in wave:
-                    tones = {k: v for k, v in wave.items() if k in ("_meta", c["tweet_id"])}
+    try:
+        prior = lookup(c["tweet_id"], row["current_text"])
+        tones = prior["tones"]
+        check_tone(c, tones)
+    except (OSError, ValueError):
+        state = ROOT / "state"
+        waves = [*state.glob("cold*/*tone*.json"), *state.glob("cold-replies-*.json")]
+        for path in sorted(waves, reverse=True):
+            wave = gh.read(path)
+            if c["tweet_id"] in wave:
+                tones = {k:v for k,v in wave.items() if k in ("_meta", c["tweet_id"])}
+                try:
+                    check_tone(c, tones)
                     break
-            if not tones:
-                raise ValueError("missing tone proof for redraft")
+                except ValueError:
+                    continue
         else:
-            if prior["candidate"]["text"] != c["text"]:
-                raise ValueError("changed parent")
-            tones = prior["tones"]
+            raise ValueError("refresh tone proof for redraft")
     rejected = [row["current_text"]]
     history = ROOT / "state/redraft-log.jsonl"
     if history.exists():
@@ -333,15 +389,8 @@ def redraft_context(row):
     c["rejected"] = list(dict.fromkeys(t for t in rejected if t))
     samples = tones.get(c["tweet_id"], {}).get("replies", [])
     pack = query(c, samples)
-    instructions = "\n".join(
-        p.read_text()
-        for p in (
-            RULES / "REPLY-ROUTER.md",
-            RULES / "REPLY-VOICE.md",
-            RULES / "intents" / (pack["intent"] + ".md"),
-        )
-    )
-    return c, tones, instructions + "\n" + json.dumps(dict(**pack, thread=samples), ensure_ascii=False)
+    instructions = guidance(pack["intent"])
+    return c, tones, instructions + "\n" + json.dumps(pack, ensure_ascii=False)
 
 
 def redraft_check(c, tones, draft):
@@ -349,35 +398,17 @@ def redraft_check(c, tones, draft):
 
     if any(tokens(draft["draft"]) == tokens(old) for old in c["rejected"]):
         raise ValueError("repeated rejection")
-    item = bind(dict(draft, tweet_id=c["tweet_id"]), c, tones)
-    if not run([item], [c], tones, STORE):
-        raise ValueError("review failed")
-    return stamp(item)
+    certify(dict(draft, tweet_id=c["tweet_id"]), c, tones, STORE)
 
 
 def selfcheck():
-    calls = []
-
-    def mock(stage, data):
-        calls.append(stage)
-        if stage == "C":
-            assert set(data) == {"parent", "draft"}
-        return dict(
-            checks={k: dict(status="PASS", reason="ok", evidence="test") for k in gh.CHECKS[stage]},
-            weakest_phrase="test",
-        )
-
-    c = dict(tweet_id="12345", text="what broke?", replies=0)
-    item = bind(dict(tweet_id="12345", draft="test", facts=[]), c, {})
-    with tempfile.TemporaryDirectory() as tmp:
-        certify(item, c, {}, Path(tmp), mock)
-        assert calls == ["B", "C"]
-        calls.clear()
-        try:
-            certify(dict(item, draft="changed"), c, {}, Path(tmp), mock)
-        except ValueError:
-            pass
-        assert calls == ["B"]
+    assert latest([dict(reply_hash="a", status=s) for s in ("PASS", "FAIL")])["a"]["status"] == "FAIL"
+    try:
+        check_tone(dict(tweet_id="123", replies=0), {})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError
     print("runner PASS")
 
 

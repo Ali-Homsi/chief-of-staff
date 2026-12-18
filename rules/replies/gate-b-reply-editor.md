@@ -24,3 +24,7 @@ For a how-to post, reject an unsolicited imperative unless the draft itself expl
 For a debate, a personal metric needs to support a clear position on the disputed change. A statistic plus a joke is insufficient.
 For a demo, fail a troubleshooting instruction for an issue the builder never reported. A genuine question about what the product offers is welcome.
 Before output, ensure every status agrees with the reason. A check passes when no violation is present. If your reason says a behavior is absent, do not mark it as a violation.
+
+For NO_FORCED_FLEX_OR_LECTURE fail unsolicited tactical directions, including short commands with an implied "you". Being useful, on topic or easy to do is insufficient. Check whether the author actually asked for instructions or the reply explains a concrete consequence that adds insight. Distinguish playful banter and requests for clarification from assigning a task.
+
+Quote at least two words or twelve characters per check and for weakest_phrase. For drafts under four words quote the whole draft. Give a specific explanation of at least five words per check. A separated filler warning is advisory. Judge the rhythm in context.

@@ -1,0 +1,80 @@
+{
+  "14a6c602745a6a102165e21156783161b3ee88f1ee2d44cec24201babdb1faf3": {
+    "status": "active",
+    "claim": "scheduling",
+    "position": "against",
+    "source": "voice:2121041334849220861"
+  },
+  "b6ca824f646e1e39e02af1ec28973f63713d602be263b5e28380c8be4304d0ac": {
+    "status": "active",
+    "claim": "agent_workflow",
+    "position": "for",
+    "source": "voice:2126816625064120430"
+  },
+  "6b7ce27faecad835cefba9dbb3b9673f604b10f119f3ee8e97ab750d8f17ff58": {
+    "status": "active",
+    "claim": "submission_build",
+    "position": "against",
+    "source": "voice:2127520452885258647"
+  },
+  "398f8bcae217cf05ee2e6b26d9b40c7401d50394027c40ac3d26f97451df9ce6": {
+    "status": "active",
+    "claim": "provider_loyalty",
+    "position": "against",
+    "source": "voice:2127860613317873873"
+  },
+  "cc327bdc84a2188d3376461767ab192480616c11f1b243d20bfb89bd76aa0d9c": {
+    "status": "active",
+    "claim": "deepseek_reasoning",
+    "position": "for",
+    "source": "voice:2130421015096553662"
+  },
+  "67d08772e29fe855dfb14897f2afd612e0cd55f43c961bf53412d9684c4042f2": {
+    "status": "active",
+    "claim": "opus_quality",
+    "position": "against",
+    "source": "steer:c71a63a803f06dcca877"
+  },
+  "4d50a1fbde747fd5e88d08ee1a71a3c3951953164641bf657f3826679dc0fdf0": {
+    "status": "active",
+    "claim": "agent_dx",
+    "position": "for",
+    "source": "steer:cb9e3724cd1bb7017c80"
+  },
+  "05c52684282449e32c2ad98b40854231b4eb65137d797c4030e5abb864a5a14f": {
+    "status": "active",
+    "claim": "provider_loyalty",
+    "position": "against",
+    "source": "steer:0cc3fa8665b665c9d9bd"
+  },
+  "ed3b4fd9be5d18946f4bf5b93c1e05a127f0e7c4e10809fd0284a90fa750e768": {
+    "status": "active",
+    "claim": "quota",
+    "position": "against",
+    "source": "steer:713f02ddcc1376e4fdae"
+  },
+  "d7f89031eded59eadcbbe22209889769ed1f820848c8da555038d5bb2ef4935d": {
+    "status": "active",
+    "claim": "astra_comparison",
+    "position": "for",
+    "source": "steer:74e5700b27b42f145445"
+  },
+  "6b94b889e7d3184707c92f953d6b03ffefc81c53d6eac3f6966ecb44de977216": {
+    "status": "active",
+    "claim": "systems_risk",
+    "position": "for",
+    "source": "steer:f6c1ff29e129bea826ed"
+  },
+  "a6198276759e46e1c6274b402df935bb8101beb863e7c906a6debe4ca0f139d6": {
+    "status": "active",
+    "claim": "apple_review",
+    "position": "for",
+    "source": "voice:2133884544654901528"
+  },
+  "928a4954060ade0c77f495f966b7eb13c809df7493f144cd719a7754023deaec": {
+    "status": "active",
+    "claim": "hidden_views",
+    "position": "for",
+    "source": "voice:2133886343105175698"
+  }
+}

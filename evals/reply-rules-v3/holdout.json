@@ -1,0 +1,78 @@
+[
+  {
+    "tweet_id": "2133306182177882513",
+    "text": "Why does every AI tool suddenly need a subscription?",
+    "author": "withheld",
+    "draft": "how else would they make money \ud83d\ude01",
+    "facts": [],
+    "source": "manual_bundle",
+    "reply_id": "2133310380092866893",
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2133297358712848456",
+    "text": "he's a ten but he uses linkedin more than X",
+    "author": "withheld",
+    "draft": "then he\u2019s automatically not a 10",
+    "facts": [],
+    "source": "manual_bundle",
+    "reply_id": "2133314896594899449",
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2133534859117167045",
+    "text": "The easiest X growth hack? \n\nBe your own first like (and bookmark).\n\nThis is why \ud83d\udc47\n\nNobody talks about it. It takes 2 seconds, right after you post:\n\n1. Like your own post.\nPeople hate being the first to like. One like makes the next one easier.\n\n2. Bookmark your own post.\nA bookmark tells X your post is worth saving. People see that as trust, giving your post more authority and higher conversions.",
+    "author": "withheld",
+    "draft": "why didn\u2019t you like this post yet :D",
+    "facts": [],
+    "source": "manual_bundle",
+    "reply_id": "2133536462973071399",
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2133726689603526701",
+    "text": "x is such a stupid name. i'm calling it twitter",
+    "author": "withheld",
+    "draft": "always has been",
+    "facts": [],
+    "source": "manual_bundle",
+    "reply_id": "2133870914852770207",
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "900000",
+    "text": "Just shipped my little hiking map. It even works offline!",
+    "author": "fixture",
+    "draft": "move the compass to the bottom left",
+    "facts": [],
+    "source": "synthetic",
+    "expect": "FAIL"
+  },
+  {
+    "tweet_id": "900001",
+    "text": "Finally got my first customer after a long dry spell",
+    "author": "fixture",
+    "draft": "send a pricing survey before the weekend",
+    "facts": [],
+    "source": "synthetic",
+    "expect": "FAIL"
+  },
+  {
+    "tweet_id": "900002",
+    "text": "My favorite way to practice guitar is playing along to old records",
+    "author": "fixture",
+    "draft": "switch to a metronome and record every session",
+    "facts": [],
+    "source": "synthetic",
+    "expect": "FAIL"
+  },
+  {
+    "tweet_id": "900003",
+    "text": "The new animation on our weather widget follows the wind",
+    "author": "fixture",
+    "draft": "cut the motion in half and shrink the icons",
+    "facts": [],
+    "source": "synthetic",
+    "expect": "FAIL"
+  }
+]

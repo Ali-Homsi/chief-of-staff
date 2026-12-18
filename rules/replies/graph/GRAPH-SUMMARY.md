@@ -4,35 +4,49 @@
 
 Observed replies 1344
 
-{'OFF_DASHBOARD_MANUAL': 274, 'EDITED_SUBSTANTIVE': 352, 'UNCHANGED_APPROVAL': 449, 'UNCERTAIN': 269, 'EXPLICIT_STEER': 58}
+{'OFF_DASHBOARD_MANUAL': 274, 'EDITED_SUBSTANTIVE': 360, 'UNCHANGED_APPROVAL': 441, 'UNCERTAIN': 269, 'EXPLICIT_STEER': 58}
 
 UNCHANGED_APPROVAL is quarantined. UNCERTAIN has no parent or no usable evidence.
 
 Missing observation days 2026-12-12
 
+Filtered items none
+
+Pending stance review 13
+
+Voice provenance {'cardless_unconfirmed': 208, 'dashboard_edit': 360, 'manual_bundle': 66}
+
 ## Topic distribution
 
-{'other': 324, 'reach': 32, 'growth': 29, 'content': 44, 'hosting': 3, 'products': 54, 'verification': 24, 'models': 53, 'grok': 15, 'coding': 61, 'review': 13, 'agents': 40, 'limits': 14, 'claude': 25, 'work': 10, 'mobile': 12, 'deepseek': 10, 'systems': 1, 'games': 8, 'codex': 8, 't3': 9, 'benchmarks': 2}
+{'other': 306, 'reach': 33, 'growth': 30, 'content': 45, 'hosting': 4, 'products': 55, 'verification': 26, 'models': 61, 'review': 21, 'grok': 16, 'coding': 66, 'agents': 50, 'limits': 18, 'claude': 27, 'work': 10, 'mobile': 12, 'deepseek': 12, 'systems': 1, 'games': 9, 'codex': 11, 't3': 11, 'benchmarks': 2}
 
-## Active voice_sample (625)
+## Active voice_sample (634)
 
-## Active stance (8)
+## Active stance (12)
 
 *  reach just schedule them.. i think this kills your reach
+
+*  agents true.. but shifting focus is stressful.. I hate to say it but it looks like humans are the bottleneck now
+
+*  review I don't think ASC allows you to submit a dev build .. it needs to be a prod build to be submittable for review
 
 *  deepseek,models I think it depeds on the model you're working with .. with deepseek 4.1 low is very good because it tends to overthink simple stuff
 
 *  claude argue that opus has been nerfed and Neon is way better
 
-*  agents go for this angle: i think DX is a thing of the past now .. code and tools should now be more agent friendly rather than dev friendly
+*  agents,coding go for this angle: i think DX is a thing of the past now .. code and tools should now be more agent friendly rather than dev friendly
 
-*  models go with this angle: picking a side is now a bad strat because of new model releases and how anthropic is nerfing their models and shitting on their customers .
+*  claude,models go with this angle: picking a side is now a bad strat because of new model releases and how anthropic is nerfing their models and shitting on their customers .
 
 *  limits talk more about how the req/day limits are too harsh
 
-*  claude astra it still better than claude
+*  codex,claude astra it still better than claude
 
 *  systems OS DBs and compilers etc are way more complicated and cost more when they fail than simple dashboards
+
+*  review,products I think they're intentionally doing this to filter out app devs .. appealing with enough evidence about originality tends to be accepted by apple .. they're just putting a hurdle ... process to reduce the amount of slop being pushed rn
+
+*  reach nah I disagree .. it gives small creators a chance at getting scene without getting judged for low views
 
 ## Active rule (64)
 
@@ -68,9 +82,9 @@ Missing observation days 2026-12-12
 
 * topic parent:2127067077483606491 clear AI tone
 
-* topic parent:2127038018364018763 stop it with the “i’d do x” replies the are garbage
+* global global stop it with the “i’d do x” replies the are garbage
 
-* topic parent:2126955289291162055 don’t use “i’d do x” ever, unless I explicitly said that i would do it before
+* global global don’t use “i’d do x” ever, unless I explicitly said that i would do it before
 
 * global global “x is a smart move” is a clear AI slop sign
 
@@ -110,7 +124,7 @@ Missing observation days 2026-12-12
 
 * topic parent:2132514813746000358 give him advice from my recent article
 
-* topic deepseek stop saying "Flash" .. always mention its full name  "DeepSeek V4.1 Flash "
+* global global stop saying "Flash" .. always mention its full name  "DeepSeek V4.1 Flash "
 
 * topic parent:2132503516879200389 feels like we repeated this a lot, say it but add more context
 
@@ -130,7 +144,7 @@ Missing observation days 2026-12-12
 
 * topic parent:2132532901606773191 very excited about this .. don't ask a random question of what it can or can't do .. he's just sharing news
 
-* topic parent:2132528007252464036 this guy is just sharing news .. why are you asking him specific questions about grok bot design? he has nothing to do with it.. can you always avoid such meaningless drafts where you direct a question to the wrong person who doesn't have the answer to it?
+* global global this guy is just sharing news .. why are you asking him specific questions about grok bot design? he has nothing to do with it.. can you always avoid such meaningless drafts where you direct a question to the wrong person who doesn't have the answer to it?
 
 * topic parent:2132526543398228365 go for this angle: i think DX is a thing of the past now .. code and tools should now be more agent friendly rather than dev friendly
 
@@ -162,6 +176,6 @@ Missing observation days 2026-12-12
 
 * topic parent:2133871488369668561 OS DBs and compilers etc are way more complicated and cost more when they fail than simple dashboards
 
-* topic parent:2133864856663080977 never ask a very general question about how a model behaves .. "does it push back on the architecture or catch edge cases?" the answer to this is always case by case, which makes it a stupid question and sound clearly AI generated
+* global global never ask a very general question about how a model behaves .. "does it push back on the architecture or catch edge cases?" the answer to this is always case by case, which makes it a stupid question and sound clearly AI generated
 
 ## Active fact (48)
