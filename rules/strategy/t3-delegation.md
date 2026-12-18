@@ -87,6 +87,8 @@ Put that command and the output paths in the brief. After the PNG is back on the
 
 ## Reply drafting
 
+For Chief of Staff cold reply redrafts, follow RULES.md section 9. Pin each rewrite and retry to Pi with `commandcode/deepseek/deepseek-v4.1-flash`. Hold a failed redraft. The in-bot fallback below does not apply to these rewrites.
+
 Mandatory first step, every time, before starting a T3 reply-draft thread: run the box script that rebuilds the rule pack and copies it to xvps if the source hash changed.
 
     /workspace/x-growth/reply-bot/sync-rules-to-xvps.sh

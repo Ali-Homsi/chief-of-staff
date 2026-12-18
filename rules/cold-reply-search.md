@@ -80,7 +80,7 @@ The other 38 lanes (including `topup-2026-11-29`, `claude-code-codex-gemini-cli`
 
 **Fresh discovery, Ali, Dec 17 Damascus.** For cold hunts, exclude previously fetched posts before requesting thread reads, even if they never made the dashboard. Collect post IDs from successful local results covering the whole search window, including discarded candidates, plus posted, answered and dashboard IDs. Supply the union as `--extra-exclude` for both request and unpack. Check again before delivery. Search pages can overlap, so discard repeats by ID. No repeat parent lookups for missing evidence unless Ali asks. This overrides earlier carryover instructions. Keep checking Ali's recent replies for newly answered parents. For broader discovery, add distinct, relevant searches within the existing topics in the same request. Keep the one-request limit and all quality gates.
 
-- **Author exclusion, Ali, Dec 16 Damascus.** Never suggest cold replies to @AI_Screening. Ali explicitly excluded this author in a dashboard dismissal. Apply this across every source, including watchlist, discovery lanes and carried candidates.
+- **Excluded authors, Ali, Dec 18 Damascus.** Never suggest a reply to @ChadAppDev or @AI_Screening. Match the parent author's handle case-insensitively, with or without a leading @. Skip those authors before thread reads, drafting, redrafting and delivery, including direct links, watchlists, discovery lanes and previously saved candidates. A mention or a quote by someone else is fine.
 
 - Skip model showcase previews, including side-by-side demo renders, per Ali's Dec 14 dismissal. See replies/REPLY-ROUTER.md.
 
@@ -99,6 +99,8 @@ The other 38 lanes (including `topup-2026-11-29`, `claude-code-codex-gemini-cli`
 ## 6. Drafting side (what changes what is suggested)
 
 Before each wave, load [the reply router](replies/REPLY-ROUTER.md), voice, one intent leaf and each candidate pack. Check prior waves for repetitive moves.
+
+**Chief of Staff cold redrafts.** Pi with Command Code DeepSeek V4.1 Flash (`commandcode/deepseek/deepseek-v4.1-flash`) writes the replacement. Send the original, rejected attempts, thread context and Ali's steering to that writer. A blank note rejects the whole angle. Return review findings to the same writer for any retry. Hold failed items. Initial drafting stays unchanged. The dashboard's Chief of Staff route uses the cold caller in `x-creation/scripts/cos_redraft.py` for both writing attempts.
 
 Use the six dashboard types, tone evidence and public bank facts as directed by the router.
 

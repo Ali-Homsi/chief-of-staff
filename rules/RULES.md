@@ -67,6 +67,8 @@ Show other ad-hoc drafts one by one and wait for Ali's explicit approval before 
 
 ## 9. Grok Bot reads and VPS writing responsibilities
 
+**Chief of Staff cold redrafts, Dec 18 Damascus.** Use Pi with Command Code DeepSeek V4.1 Flash (`pi`, `commandcode/deepseek/deepseek-v4.1-flash`) to write the replacement and every retry, including the dashboard's Chief of Staff Redraft button. Keep initial drafting and the selected chat model unchanged. A passing review alone does not establish who wrote the text. Hold the redraft if this writer fails. See [cold reply search section 6](cold-reply-search.md#6-drafting-side-what-changes-what-is-suggested).
+
 Use the connected Grok Bot first to retrieve X data under section 19. This read-only exception leaves VPS analysis, drafting, image creation and publication rules unchanged. **Global redraft rule (Ali, Dec 7):** always use `pi` DeepSeek agents (`providerInstanceId: "pi"`, `model: "commandcode/deepseek/deepseek-v4.1-flash"`) for redrafting, with a full `rules/INDEX.md` section 1 brief, then re-run the gates yourself before pushing.
 
 **Images, by side (do not flip these when this file syncs):**
@@ -77,6 +79,8 @@ Use the connected Grok Bot first to retrieve X data under section 19. This read-
 Current truth lives in `ali-facts.md` (1,312 followers, Hamburg, Pura launched Nov 14, no public revenue or install figures). It overrides any number about Ali in mirror docs, memory or old drafts. A reply may state a fact about Ali only if it is a `reply-bot/numbers-bank.md` bullet (ids F01+), worded no stronger than the bullet, with the ids in the draft's `facts` field. Dated facts are said as past facts ("pre-launch", "on Nov 9"). Run `reply-bot/fact-check-drafts.py` on every reply batch next to `lint-drafts.py`.
 
 ## 11. Existing-replies check is mandatory for cold replies (Dec 6 audit)
+
+Exclude @ChadAppDev and @AI_Screening as reply targets across all cold sources and redrafts, including saved candidates. Match the author only. See [cold reply exclusions](cold-reply-search.md).
 
 Before any cold search or follow-up read, apply the permanent repo and tool roundup exclusion in [cold-reply-search.md section 1](cold-reply-search.md). No lists of GitHub repos or tools from any lane, watchlist, breakout list or cached pool. Reject incidental search matches before reading the thread or drafting. Ali, Dec 14 Damascus.
 Before any cold reply is drafted, read the replies already on the post, find the direction and tone people use, match that register, add something new and never copy or echo a reply. Read the actual conversation through the Grok bridge first and record the evidence under cold-reply-search.md section 13. Only for unresolved posts after bridge failure, use `python3 ~/cos-agent/state/cold_hunt_helper.py replies <candidates.json>` (saves `state/cold-replies-<date>.json`). The drafter gets each post's replies and writes `tone: read` plus a one-line tone note in the draft's `note`. A draft whose note says `tone: not read` is not pushed (`push-cold` refuses it) unless Ali allows it for that batch. Posts with 0 replies are marked `tone: no replies`. Details: `cold-reply-search.md` section 13.

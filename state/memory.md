@@ -249,3 +249,12 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **How** All 11 selfchecks and 24 unit tests passed. One fresh two-worker Pi run starting at 20:08 Damascus exited 0 with 14/14 matches, 11/11 negatives, 3/3 positives, 5/5 audit pairs and both required independent cold findings. All 23 reads completed without retries. D23 passed with the original sheet punctuation. See evals/post-rules-v3/report.md.
 
 **Follow-up** This verifies the isolated C candidate only. Manual approval remains active and Option B stays paused. The release operator owns both projects' release checks and deployment.
+- 2026-12-18: Ali wants Pi with Command Code DeepSeek V4.1 Flash for Chief of Staff cold redrafts only. Do not suggest @ChadAppDev as a reply target.
+
+## 2026-12-18 - Cold reply redrafts and excluded authors
+
+**What** The dashboard Chief of Staff Redraft action and its lint retry use Pi with commandcode/deepseek/deepseek-v4.1-flash. Leave the initial writer, other redrafts and manual T3 selections alone. Skip @ChadAppDev as the parent author across all cold sources, including cached candidates.
+
+**How** x-creation a36a92a2 selects the cold caller in scripts/cos_redraft.py and refuses excluded cold redrafts. Chief of Staff ae3b37f filters at the bridge, selection and final submission. See rules/RULES.md section 9 and rules/cold-reply-search.md sections 5 and 6. Both independent reviews passed. Python compilation only, no test suite or live redraft.
+
+**Follow-up** A normal cold Redraft click will record the served model in state/redraft-log.jsonl. Existing drafts stay in place.
