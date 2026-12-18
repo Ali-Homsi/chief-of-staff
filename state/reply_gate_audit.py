@@ -9,10 +9,10 @@ import importlib.util
 def audit(cards, events, start, store=STORE):
     events = list(events)
     states = latest(events)
-    passes = {}
-    for event in events:
-        if event["status"] == "PASS":
-            passes.setdefault(event["reply_hash"], []).append(event)
+    history = {}
+    # Stable order preserves append order for equal timestamps.
+    for event in sorted(events, key=lambda e: e["at"]):
+        history.setdefault(event["reply_hash"], []).append(event)
     for c in cards:
         if c["kind"] != "cold" or c.get("ingress") == "verified_ssh":
             continue
@@ -27,17 +27,17 @@ def audit(cards, events, start, store=STORE):
             h = c["certification"]
             if states[h]["status"] != "PASS":
                 raise ValueError("revoked")
-            event = next(e for e in reversed(passes[h]) if int(e["at"]) <= posted)
+            event = next(e for e in reversed(history[h]) if e["at"] <= posted)
             if (not re.fullmatch("[a-f0-9]{64}", h) or event["status"] != "PASS"
                     or event["tweet_id"] != tid or event["draft_hash"] != digest(c["draft_text"])
-                    or not 0 <= posted - int(event["at"]) <= 86400):
+                    or not 0 <= posted - event["at"] <= 86400):
                 raise ValueError("unverified import")
             ctx = context(store, event)
             item = ctx["item"]
             if (digest(ctx) != event["seal"] or gh.reply_hash(item) != h
                     or item["tweet_id"] != tid or item["draft"] != c["draft_text"]):
                 raise ValueError("audit mismatch")
-            gh.check_receipt(ctx["receipt"], item, posted + 0.999999)
+            gh.check_receipt(ctx["receipt"], item, posted)
         except (ValueError, TypeError, KeyError, OSError, StopIteration):
             yield tid
 

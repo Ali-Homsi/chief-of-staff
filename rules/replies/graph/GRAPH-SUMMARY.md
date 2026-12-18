@@ -16,6 +16,10 @@ Pending stance review 13
 
 Voice provenance {'cardless_unconfirmed': 208, 'dashboard_edit': 360, 'manual_bundle': 66}
 
+Off dashboard 274, verified bundle 66, parent context 66, both 65.
+
+Stances reviewed in stance-reviews.json retain their reviewed status independently of voice eligibility.
+
 ## Topic distribution
 
 {'other': 306, 'reach': 33, 'growth': 30, 'content': 45, 'hosting': 4, 'products': 55, 'verification': 26, 'models': 61, 'review': 21, 'grok': 16, 'coding': 66, 'agents': 50, 'limits': 18, 'claude': 27, 'work': 10, 'mobile': 12, 'deepseek': 12, 'systems': 1, 'games': 9, 'codex': 11, 't3': 11, 'benchmarks': 2}
@@ -124,7 +128,7 @@ Voice provenance {'cardless_unconfirmed': 208, 'dashboard_edit': 360, 'manual_bu
 
 * topic parent:2132514813746000358 give him advice from my recent article
 
-* global global stop saying "Flash" .. always mention its full name  "DeepSeek V4.1 Flash "
+* topic deepseek stop saying "Flash" .. always mention its full name  "DeepSeek V4.1 Flash "
 
 * topic parent:2132503516879200389 feels like we repeated this a lot, say it but add more context
 

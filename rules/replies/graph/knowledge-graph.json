@@ -11754,10 +11754,10 @@
    "type": "rule",
    "text": "stop saying \"Flash\" .. always mention its full name  \"DeepSeek V4.1 Flash \"",
    "topics": [
-    "global"
+    "deepseek"
    ],
    "status": "active",
-   "scope": "global",
+   "scope": "topic",
    "parent": "2132504012784386559"
   },
   {
@@ -17823,7 +17823,7 @@
   [
    "steer:3ea3d223125c77e03d66",
    "APPLIES_TO",
-   "global"
+   "deepseek"
   ],
   [
    "steer:5b435dc1b65c23acd426",

@@ -96,6 +96,17 @@ def index(path, mtime):
     return g["nodes"], links
 
 
+def fragment(text):
+    return bool(re.search(r"\b(?:of|in|to|with|for|from|on|at|by|the|and|or)\W*$", text, re.I)
+                or re.fullmatch(r"(?:in|of|to|with|for|from|on|at|by)\s+(?:those|these|that|this|the)\s+\w+\W*", text, re.I))
+
+
+def active_context(result, guide=None):
+    if guide is None:
+        guide = guidance(result["intent"])
+    return guide + "\n" + json.dumps(result, ensure_ascii=False)
+
+
 def query(c, thread=None, path=GRAPH):
     nodes, links = index(path, path.stat().st_mtime_ns)
     text = c.get("text") or (c.get("parent") or {}).get("text", "")
@@ -122,6 +133,7 @@ def query(c, thread=None, path=GRAPH):
     for _ in range(2):
         near.update(set().union(*(links.get(k, set()) for k in list(near))))
     pack = dict(topics=direct, stances=[], rules=[], facts={}, voice=[])
+    global_rules = []
     samples = []
     facts = []
     words = set(re.findall(r"\w{4,}", text.lower()))
@@ -139,7 +151,8 @@ def query(c, thread=None, path=GRAPH):
                 or (n["scope"] == "intent" and intent in targets)
                 or (n["scope"] == "topic" and match)
             ):
-                pack["rules"].append(n["text"])
+                bucket = global_rules if n["scope"] == "global" else pack["rules"]
+                bucket.append(n["text"])
         elif kind == "stance" and match:
             pack["stances"].append(n["text"])
         elif kind == "fact" and match and not any(n["flags"].values()):
@@ -159,6 +172,7 @@ def query(c, thread=None, path=GRAPH):
             and (targets & near or n["intent"] == intent)
             and len(n["text"]) <= 160
             and " ... " not in n["text"]
+            and not fragment(n["text"])
             and not re.search(r"\bi(?:['’]d| would)\b", n["text"], re.I)
         ):
             samples.append(
@@ -172,43 +186,44 @@ def query(c, thread=None, path=GRAPH):
                     n["text"],
                 )
             )
-    # One byte per token is a conservative upper bound for byte BPE,
-    # including non-ASCII text, JSON escaping, fields and separators.
+    # Include the full serialized wrapper and guidance in the byte budget.
     guide = guidance(intent)
+
     def result():
         return dict(intent=intent, context_pack=pack, graph_pack_hash=digest(pack))
 
     def fits():
-        return len((guide + "\n" + json.dumps(result(), ensure_ascii=False)).encode()) <= 2500
+        raw = active_context(result(), guide).encode()
+        # Charge non-ASCII bytes individually so dense Unicode cannot use
+        # the prose allowance. Verify tokenization separately in evaluation.
+        return len(raw) <= 7500 and len(raw) + 2 * sum(b >= 128 for b in raw) <= 7500
 
     rules, stances = pack["rules"], pack["stances"]
     pack.update(rules=[], stances=[])
     if not fits():
         raise ValueError("reply guidance exceeds budget")
+
     def include(field, text):
         pack[field].append(text)
         if not fits():
             pack[field].pop()
 
-    # Reserve room for each source before filling with additional corrections.
-    voice = list(dict.fromkeys(t for _, t in sorted(samples, reverse=True)))[:3]
-    for sample in voice:
-        include("voice", sample)
-    if stances:
-        include("stances", stances.pop())
-    if rules:
-        include("rules", rules.pop())
-
+    for rule in reversed(rules):
+        include("rules", rule)
+    for stance in reversed(stances):
+        include("stances", stance)
     for _, _, fid, claim in sorted(facts, reverse=True):
         pack["facts"][fid] = claim
         if not fits():
             del pack["facts"][fid]
         elif len(pack["facts"]) >= 2:
             break
-    for stance in reversed(stances):
-        include("stances", stance)
-    for rule in reversed(rules):
+    for rule in reversed(global_rules):
         include("rules", rule)
+    for sample in dict.fromkeys(t for _, t in sorted(samples, reverse=True)):
+        include("voice", sample)
+        if len(pack["voice"]) == 3:
+            break
     return result()
 
 

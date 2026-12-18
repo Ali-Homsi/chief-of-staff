@@ -1189,6 +1189,7 @@ def record_hand_tone(tid: str, direction: str, out_path: Path | None = None,
     try:
         entry = dict(replies_on_post=replies_on_post, found=len(evidence["replies"]),
                      reader=evidence["reader"], direction=direction, replies=evidence["replies"])
+        reply_v3.check_hand_read(entry)
         doc[tid] = reply_v3.capture(evidence["candidate"], entry, "authorized_hand_read", stamp)
         reply_v3.check_tone(evidence["candidate"], doc)
     except (ValueError, KeyError, TypeError, AttributeError) as exc:

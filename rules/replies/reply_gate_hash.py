@@ -49,6 +49,7 @@ def validate(stage, review, draft):
 
     if stage == "C":
         quote(review["weakest_phrase"])
+    reasons = set()
     for name in CHECKS[stage]:
         c = checks[name]
         if set(c) != {"status", "reason", "evidence"}:
@@ -59,6 +60,10 @@ def validate(stage, review, draft):
                                 r"passed|meets|requirements|criteria|is|fine|no|issues|are|found|here|"
                                 r"as|expected|everything|satisfied|valid|ok)\b[ .,!]*)+", c["reason"].strip())):
             raise ValueError("missing reason")
+        reason = " ".join(c["reason"].casefold().split())
+        if reason in reasons:
+            raise ValueError(stage + " repeated explanation")
+        reasons.add(reason)
         if c["status"] != "PASS":
             raise ValueError(name + " " + c["reason"])
 

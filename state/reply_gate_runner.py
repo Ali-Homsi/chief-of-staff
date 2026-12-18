@@ -3,7 +3,7 @@
 import datetime as dt
 import argparse, concurrent.futures, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
-from reply_graph import ROOT, RULES, query, digest, guidance
+from reply_graph import ROOT, RULES, query, digest, active_context
 
 sys.path.insert(0, str(RULES))
 import reply_gate_hash as gh
@@ -76,7 +76,7 @@ def payload(stage, item, c, tones):
 def review(stage, data):
     shape = {
         "checks": {
-            k: dict(status="PASS or FAIL", evidence="exact draft excerpt", reason="why")
+            k: dict(status="PASS or FAIL", evidence="exact draft excerpt", reason="distinct explanation specific to this check")
             for k in gh.CHECKS[stage]
         }
     }
@@ -100,6 +100,24 @@ def capture(c, entry, kind, when, bundle=None):
     return gh.signed("tone", dict(body, snapshot_hash=digest(body)))
 
 
+def check_hand_read(tone):
+    def meaningful(value, minimum):
+        if not isinstance(value, str):
+            return False
+        letters = "".join(ch for ch in value.casefold() if ch.isalnum())
+        return (len(letters) >= minimum and len(set(letters)) > 1
+                and letters not in {"unknown", "placeholder", "test", "tbd", "none", "na"})
+
+    samples = tone.get("replies")
+    count = tone.get("replies_on_post")
+    direction = tone.get("direction")
+    if (type(count) is not int or not isinstance(samples, list) or not 0 < len(samples) <= count
+            or not meaningful(tone.get("reader"), 2) or not meaningful(direction, 6)
+            or len(re.findall(r"[^\W\d_]{2,}", direction)) < 2
+            or any(not isinstance(r, dict) or not meaningful(r.get("text"), 3) for r in samples)):
+        raise ValueError("incomplete hand read")
+
+
 def check_tone(c, tones):
     tid = c["tweet_id"]
     tone = gh.authenticate("tone", tones.get(tid, {}))
@@ -115,9 +133,8 @@ def check_tone(c, tones):
                 or tone["read_at"] != meta.get("fetched_at")):
             raise ValueError("wrong tone bundle")
     elif kind == "authorized_hand_read":
-        if (not isinstance(tone.get("reader"), str) or not tone["reader"].strip()
-                or len(tone.get("direction", "").split()) < 2
-                or not c["replies"] or meta.get("bundle_id")):
+        check_hand_read(tone)
+        if meta.get("bundle_id"):
             raise ValueError("incomplete hand read")
     elif kind != "search" or meta.get("bundle_id"):
         raise ValueError("unknown thread source")
@@ -389,8 +406,7 @@ def redraft_context(row):
     c["rejected"] = list(dict.fromkeys(t for t in rejected if t))
     samples = tones.get(c["tweet_id"], {}).get("replies", [])
     pack = query(c, samples)
-    instructions = guidance(pack["intent"])
-    return c, tones, instructions + "\n" + json.dumps(pack, ensure_ascii=False)
+    return c, tones, active_context(pack)
 
 
 def redraft_check(c, tones, draft):

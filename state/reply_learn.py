@@ -253,6 +253,9 @@ def sync(data, since):
         s = clean(s)
         if "launch post" in s.lower():
             scope, target = "intent", LEAVES[1]
+        elif (re.search(r"\b(?:full name|call it|refer to|name it)\b", s, re.I)
+              and (products := [t for t in topics(s) if t in ("codex", "claude", "grok", "deepseek", "t3", "pura")])):
+            target = products[0]
         elif GLOBAL.search(s):
             scope, target = "global", "global"
         if not any(n["id"] == target for n in nodes):
@@ -308,6 +311,7 @@ def sync(data, since):
         for i in range((end - start).days + 1)
         if str(start + dt.timedelta(days=i)) not in days
     ]
+    manual = [n for n in nodes if n.get("bucket") == "OFF_DASHBOARD_MANUAL"]
     lines = [
         "# Reply graph",
         f"{since} through {end} UTC",
@@ -318,6 +322,10 @@ def sync(data, since):
         "Filtered items " + (str(filtered) if filtered else "none"),
         "Pending stance review " + str(sum(n["status"] == "candidate" for n in nodes)),
         "Voice provenance " + str(dict(collections.Counter(n["provenance"] for n in nodes if n["type"] == "voice_sample"))),
+        f"Off dashboard {len(manual)}, verified bundle {sum(n['verified'] for n in manual)}, "
+        f"parent context {sum(n['parent_context'] for n in manual)}, "
+        f"both {sum(n['verified'] and n['parent_context'] for n in manual)}.",
+        "Stances reviewed in stance-reviews.json retain their reviewed status independently of voice eligibility.",
         "## Topic distribution",
         str(
             dict(

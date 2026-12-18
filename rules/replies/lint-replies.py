@@ -155,11 +155,11 @@ def main(a):
         f.extend(tells)
         if not t.strip() or "--" in t:
             f.append("empty draft or double hyphen")
-        if type(it.get("thoughts_explored")) is int and it["thoughts_explored"] >= 3:
-            if not str(it.get("pick_why") or "").strip():
+        if (it.get("cold") is True or args.candidates) and it.get("kind") not in ("own", "own_reply"):
+            if type(it.get("thoughts_explored")) is not int or it["thoughts_explored"] < 3:
+                f.append("explore three thoughts")
+            if not isinstance(it.get("pick_why"), str) or not it["pick_why"].strip():
                 f.append("missing pick_why")
-        elif it.get("cold") or args.candidates:
-            f.append("explore three thoughts")
         else:
             f.extend(_cbm.process_fails(it, "reply"))
         if re.search(

@@ -15,9 +15,11 @@ position. Changes require fresh review. For a common reviewed claim, a later pos
 supersedes the earlier one. Opposite positions also create a contradiction edge.
 
 Storage has no cap. The router, voice, intent leaf, separators and serialized retrieval
-result together take at most 2,500 UTF-8 bytes. That bounds tokens for byte BPE even
-with no merges. The raw parent, thread, media and model framing are separate.
-Lower priority entries may be omitted. Never truncate inside a fact.
+result together have a budget of 2,500 tokens and a ceiling of 7,500 UTF-8 bytes.
+Check exact token counts on the evaluation corpus. The raw parent, thread, media
+and model framing are separate. Pack matching rules, active stances, up to two
+ranked eligible facts and global rules before up to three voice samples.
+Never truncate inside a fact.
 
 ## Evidence and gate order
 
@@ -32,22 +34,25 @@ python3 -B state/cold_hunt_helper.py tone-read ID "direction in words" --replies
 
 Supply a positive count and a JSON file with candidate, reader and replies. Each
 direct reply needs a unique numeric string ID, text and a true direct flag.
-The reader records direction separately. Treat manual reads as operator testimony.
+The sample count cannot exceed the reported total. Record the reader and a descriptive direction separately. Treat manual reads as operator testimony.
 Restrict capture to the trusted reader. A digest alone cannot authenticate a source.
 
 Use the router, voice, one intent and the candidate pack. Check eligibility, context
 and duplicates including manual replies. Explore three distinct thoughts. Gate A
 checks the batch. B checks fit and facts. C sees the parent, draft and any rhythm
 warning. A dry run cannot issue receipts. A failure revokes the same hash until
-a new pass. Audit append order breaks timestamp ties. A redraft gets three attempts
+a new pass. Audit both current status and the latest event at import. A later pass
+cannot clear an earlier violation. Append order breaks timestamp ties. A redraft gets three attempts
 with prior findings and fresh certification. A hold never submits.
 
 ## Deployment boundary
 
 The patch covers grok_drop, grok_import, grok_export and cos_redraft. Apply together
 only after review. Local cold submissions require certification at drop and import.
-The importer checks kind again before inserting redrafts. It writes the verified
-hash and ingress to cold_provenance in the draft transaction. Keep steering separate.
+Both intake and import check the target kind for every redraft, including SSH.
+Intake fails closed if the target lookup is unavailable. The importer records
+the hash, ingress and precise insertion time in cold_provenance in the draft
+transaction. Keep steering separate.
 Run state/reply_gate_audit.py after rollout to check every cold draft version in the
 last day by draft ID. Pre-migration drafts with missing provenance are flagged.
 Bot names never grant privileges.

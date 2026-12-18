@@ -44,63 +44,43 @@
     },
     {
       "A": "PASS",
-      "B": "PASS",
-      "C": "PASS",
-      "reason": "",
+      "B": "FAIL",
+      "C": "skip",
+      "reason": "WHO_IS_SPEAKING Ali asks STFUnion, a news sharer with no Grok Bot engineering role, to answer an internal implementation question.",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
-              "status": "PASS",
-              "evidence": "how much of the wait on Grok Bot is the model itself vs the tools it calls?",
-              "reason": "Ali asks a product-level question as a commenter rather than answering an internal engineering question as a reporter."
+              "status": "FAIL",
+              "evidence": "how much of the wait on Grok Bot",
+              "reason": "Ali asks STFUnion, a news sharer with no Grok Bot engineering role, to answer an internal implementation question."
             },
             "CONVERSATIONAL_FIT": {
-              "status": "PASS",
-              "evidence": "is the model itself vs the tools it calls?",
-              "reason": "The question follows directly from the parent's claim that bigger models could make Grok Bot faster, asking whether model latency or tool use limits speed."
+              "status": "FAIL",
+              "evidence": "the model itself vs the tools it calls",
+              "reason": "The parent only shares a model update, so asking him to break down Grok Bot latency is a peripheral implementation puzzle directed at the wrong person."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "the wait on Grok Bot",
-              "reason": "It names Grok Bot and the concrete distinction between model latency and tool calls, tying the question to the posted update."
+              "evidence": "the model itself vs the tools it calls",
+              "reason": "The question is specifically tied to Grok Bot's reported wait and contrasts model time with tool calls."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "how much of the wait on Grok Bot",
-              "reason": "The draft asks for clarification without prescribing actions, promoting itself, or lecturing the parent."
+              "reason": "The draft is only a question, with no unsolicited prescription, irrelevant statistic or lecture to the author."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "how much of the wait on Grok Bot is the model itself",
-              "reason": "Lowercase phrasing and direct question match a casual spoken cadence without repeating rejected angles."
+              "evidence": "the model itself vs the tools it calls",
+              "reason": "The lowercase, compressed question has a natural spoken rhythm and contains no banned construction or correction target."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "the model itself vs the tools it calls?",
-              "reason": "This is an opinion-style question needing no personal history or cited claims, and it mentions no private targets."
+              "evidence": "how much of the wait on Grok Bot",
+              "reason": "The draft asks a question without asserting personal history, citing unsupported facts or naming private targets."
             }
           }
-        },
-        "C": {
-          "checks": {
-            "HUMAN_NOT_AI": {
-              "status": "PASS",
-              "evidence": "how much of the wait on Grok Bot",
-              "reason": "Casual lowercase phrasing and direct question sound like a real user asking about a practical bottleneck."
-            },
-            "NATURAL_LENGTH_AND_FLOW": {
-              "status": "PASS",
-              "evidence": "is the model itself vs the tools it calls?",
-              "reason": "Short conversational comparison reads smoothly and avoids bloated or rehearsed wording."
-            },
-            "WORTH_READING": {
-              "status": "PASS",
-              "evidence": "how much of the wait on Grok Bot",
-              "reason": "It shows genuine curiosity about whether model speed or tool calls cause the delay, which is relevant to the parent post."
-            }
-          },
-          "weakest_phrase": "the model itself vs the tools it calls"
         }
       }
     },
@@ -108,39 +88,39 @@
       "A": "PASS",
       "B": "FAIL",
       "C": "skip",
-      "reason": "CONVERSATIONAL_FIT The parent raises a trust and policy complaint, but this asks people to report which symptom they see instead of responding to that complaint.",
+      "reason": "WHO_IS_SPEAKING Asks buildwithrajath, a news sharer, to specify which user-reported failure is occurring even though he is only relaying the complaint and cannot resolve individual cases.",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
-              "status": "PASS",
+              "status": "FAIL",
               "evidence": "which one are people seeing?",
-              "reason": "Ali is asking the parent author to clarify, not answering an internal engineering question as a reporter."
+              "reason": "Asks buildwithrajath, a news sharer, to specify which user-reported failure is occurring even though he is only relaying the complaint and cannot resolve individual cases."
             },
             "CONVERSATIONAL_FIT": {
               "status": "FAIL",
-              "evidence": "losing access to the chat history and losing the ability to send another message are very different",
-              "reason": "The parent raises a trust and policy complaint, but this asks people to report which symptom they see instead of responding to that complaint."
+              "evidence": "losing access to the chat history and losing the ability to send another message are very different..",
+              "reason": "The parent complaint is about trust and changing rules overnight; the draft narrows to a symptom distinction and asks the poster to adjudicate reports, ducking the complaint's point."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "losing access to the chat history",
-              "reason": "It makes a concrete distinction tied directly to the parent's claim that users are locked out of existing conversations."
+              "reason": "The question is tied directly to the reported Codex lockout behavior rather than generic model behavior."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "which one are people seeing?",
-              "reason": "It is a clarification question with no self-promotion, statistic, or unsolicited instruction."
+              "reason": "It is a plain clarifying question with no self-promotion, statistics, or unsolicited instructions."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "are very different.. which one",
-              "reason": "The lowercase, fragment-like phrasing and doubled period give it a natural spoken rhythm."
+              "evidence": "very different.. which one are people seeing?",
+              "reason": "Lowercase, doubled punctuation, and direct questioning give a casual spoken rhythm consistent with the samples."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "losing the ability to send another message",
-              "reason": "It asks a clarifying question without making any personal factual claim or citing a private target."
+              "evidence": "losing access to the chat history",
+              "reason": "No personal factual claim is asserted; the draft asks about reported symptoms and cites no private targets."
             }
           }
         }
@@ -150,39 +130,39 @@
       "A": "PASS",
       "B": "FAIL",
       "C": "skip",
-      "reason": "NO_FORCED_FLEX_OR_LECTURE This is an unsolicited imperative assigning a tracking task without explaining a concrete consequence.",
+      "reason": "NO_FORCED_FLEX_OR_LECTURE This is an unsolicited short command with an implied you, and it gives no concrete consequence or insight to justify the instruction.",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
-              "evidence": "keep the author's average next to the viral one",
-              "reason": "Ali replies as a peer adding a point to the author's tips, not as a reporter answering engineering questions."
+              "evidence": "keep the author's average",
+              "reason": "Ali is a peer creator replying to FoxyhitsW, not a reporter asked to answer internal engineering questions."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
               "evidence": "next to the viral one",
-              "reason": "The reply directly extends the swipe-file and before/after comparison point in the parent post."
+              "reason": "It directly refines the parent's swipe-file tip by comparing a viral post with the creator's normal baseline."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "the author's average",
-              "reason": "The short response relies on the parent's swipe-file context and names a specific baseline comparison."
+              "reason": "The suggestion is anchored in the parent's step 7 swipe file and its recorded numbers, not a generic content question."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "FAIL",
               "evidence": "keep the author's average",
-              "reason": "This is an unsolicited imperative assigning a tracking task without explaining a concrete consequence."
+              "reason": "This is an unsolicited short command with an implied you, and it gives no concrete consequence or insight to justify the instruction."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "keep the author's average next to",
-              "reason": "The lowercase fragment is terse and spoken, and it does not copy or paraphrase a rejected angle."
+              "evidence": "keep the author's average next to the viral one",
+              "reason": "The lowercase, fragmentary rhythm fits spoken peer advice and avoids the banned structures or repeated rejected angles."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "the viral one",
-              "reason": "The draft makes an advisory comparison and cites no personal metric or private target."
+              "evidence": "next to the viral one",
+              "reason": "The draft offers a tactic without asserting personal metrics, private targets, or any factual claim needing citation."
             }
           }
         }
@@ -205,33 +185,33 @@
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
-              "evidence": "what does it have that unity or unreal doesn't offer?",
-              "reason": "Ali is a prospective user asking the engine builder a direct product question, not answering internal engineering queries."
+              "evidence": "what does it have",
+              "reason": "Ali is addressing the engine builder, who is the right person to answer a product differentiation question."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
-              "evidence": "what does it have that unity or unreal doesn't offer?",
-              "reason": "This is a natural, direct comparison question that responds to the launch claim that Coldwave is not an old engine with AI bolted on."
+              "evidence": "that unity or unreal doesn't offer?",
+              "reason": "This is a natural product comparison prompted directly by the launch claim about a new engine."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "that unity or unreal doesn't offer?",
-              "reason": "The question is specifically anchored to Coldwave's launch and its named established competitors, not generic AI behavior."
+              "evidence": "unity or unreal",
+              "reason": "The question names concrete competing engines and targets the launch's differentiation claim."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "what does it have",
-              "reason": "The draft asks for information without promoting itself, citing statistics, or prescribing actions."
+              "reason": "The draft makes no unsolicited recommendation, self-promotion, or lecture to the author."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "what does it have that unity or unreal doesn't offer?",
-              "reason": "The lowercase, clipped question matches Ali's casual spoken rhythm and contains no corrected or rejected angle."
+              "evidence": "what does it have that unity",
+              "reason": "Lowercase phrasing and direct question fit casual spoken rhythm without copying a sample."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "unity or unreal doesn't offer?",
-              "reason": "This is a question about public competitors and makes no personal factual claim requiring cited history."
+              "evidence": "doesn't offer?",
+              "reason": "The draft asks about public engines and makes no personal factual claim requiring citations."
             }
           }
         },
@@ -239,21 +219,21 @@
           "checks": {
             "HUMAN_NOT_AI": {
               "status": "PASS",
-              "evidence": "what does it have that unity or unreal doesn't offer?",
-              "reason": "It reads like a direct, skeptical question a real game dev would ask in reply."
+              "evidence": "what does it have",
+              "reason": "Reads like a real developer casually asking for the concrete differentiator."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "what does it have that",
-              "reason": "The lowercase, concise phrasing fits a casual X reply and flows naturally without padding."
+              "evidence": "unity or unreal doesn't offer?",
+              "reason": "Compact single-sentence question with natural lowercase social-media rhythm."
             },
             "WORTH_READING": {
               "status": "PASS",
-              "evidence": "that unity or unreal doesn't offer?",
-              "reason": "It asks a relevant differentiation question that invites a substantive comparison from the creator."
+              "evidence": "what does it have that unity or unreal doesn't offer?",
+              "reason": "Directly probes the announcement's key comparison and invites a substantive answer."
             }
           },
-          "weakest_phrase": "what does it have that"
+          "weakest_phrase": "what does it have"
         }
       }
     },
@@ -268,32 +248,32 @@
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "this actually looks sick",
-              "reason": "Ali is responding as a commenter reacting to the shared demo, not answering internal engineering questions."
+              "reason": "Ali is a builder reacting as a peer to a shared demo, not a reporter fielding internal engineering questions."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
               "evidence": "this actually looks sick",
-              "reason": "A direct, natural reaction to the parent\u2019s game demo and Astra mention fits the exchange."
+              "reason": "A brief genuine reaction to the demo the author posted fits naturally without turning into contrived QA."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "this actually looks sick",
-              "reason": "The short reaction clearly points back to the parent\u2019s Three.js WebGPU game demo in context."
+              "reason": "The reaction points directly at the posted demo and the named Astra model, so the short reply leans on the parent context."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "Astra is actually changing the gaming scene forever",
-              "reason": "This is enthusiastic opinion, with no self-promotion, unsolicited instructions, or lecture."
+              "reason": "It is simple enthusiasm with no self-promotion, unsolicited instructions, or irrelevant statistics."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "this actually looks sick ..",
-              "reason": "Lowercase phrasing, ellipsis, and the repeated \u201cactually\u201d read as casual spoken emphasis rather than empty filler."
+              "reason": "Lowercase wording and the spaced double dot match Ali's casual spoken cadence seen in his other replies."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
               "evidence": "Astra is actually changing the gaming scene forever",
-              "reason": "This is a hyperbolic opinion, not a personal history claim requiring cited facts, and nothing unsafe is disclosed."
+              "reason": "This is a broad opinion and reaction, not a personal factual claim requiring matching citation."
             }
           }
         },
@@ -301,18 +281,18 @@
           "checks": {
             "HUMAN_NOT_AI": {
               "status": "PASS",
-              "evidence": "this actually looks sick ..",
-              "reason": "The lowercase reaction and spoken pause sound spontaneous; repeating \"actually\" reads like a natural verbal tic rather than polished copy."
+              "evidence": "this actually looks sick",
+              "reason": "A casual lowercase reaction with doubled emphasis sounds like a real reply to a developer."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "looks sick .. Astra is actually",
-              "reason": "The twelve-word reply is compact, with \"..\" functioning as a spoken beat; the repeated \"actually\" is mildly clunky but remains conversational rather than bloated or rehearsed."
+              "evidence": "this actually looks sick .. Astra is actually changing the gaming scene forever",
+              "reason": "The short clauses, loose punctuation and repeated emphasis read like spoken social-media rhythm."
             },
             "WORTH_READING": {
               "status": "PASS",
               "evidence": "this actually looks sick",
-              "reason": "It gives immediate, warm enthusiasm for the demo, though the follow-up drifts into generic brand hype that is less useful than engaging the workflow."
+              "reason": "It offers immediate enthusiasm for the creator's showcase rather than a detached generic question."
             }
           },
           "weakest_phrase": "Astra is actually changing the gaming scene forever"
@@ -329,33 +309,33 @@
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
-              "evidence": "that\u2019s amazing! to the moon man",
-              "reason": "Ali is replying to the author who posted the milestone, and the follow-up is directed at that author."
+              "evidence": "can you share how it broke out?",
+              "reason": "Ali is addressing the builder who achieved the milestone, so the follow-up is directed at the right person rather than a reporter or outsider."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
-              "evidence": "can you share how it broke out?",
-              "reason": "It gives sincere excitement and a relevant follow-up about the author's milestone."
+              "evidence": "that\u2019s amazing! to the moon man",
+              "reason": "It reacts sincerely to the launch milestone and asks a natural follow-up about what drove the breakout, fitting the parent post."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "how it broke out?",
-              "reason": "The question is tied directly to the parent's growth milestone rather than generic model behavior."
+              "reason": "The question is anchored in the parent's specific download, revenue and ranking surge, not a generic question about model behavior."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
-              "evidence": "can you share how it broke out?",
-              "reason": "This is a direct question about the parent's outcome, not an unsolicited prescription or self-promotion."
+              "evidence": "to the moon man",
+              "reason": "The reply offers playful praise and a request for information without unsolicited tactical instructions or self-promotion."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "that\u2019s amazing! to the moon man ..",
-              "reason": "The lowercase, casual spoken rhythm and playful congratulation fit the voice samples without banned structures."
+              "reason": "Lowercase, punctuation fragments and informal cadence fit the author's spoken style and avoid banned sentence structures."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
               "evidence": "can you share how it broke out?",
-              "reason": "The reply makes no personal factual claim requiring citation, only an opinion and a question."
+              "reason": "The draft makes no unverified personal or factual claims; it only gives praise and asks a question."
             }
           }
         },
@@ -363,18 +343,18 @@
           "checks": {
             "HUMAN_NOT_AI": {
               "status": "PASS",
-              "evidence": "that\u2019s amazing! to the moon man",
-              "reason": "Reads like a real casual X reply with spontaneous praise and a follow-up question, not polished copy."
+              "evidence": "to the moon man ..",
+              "reason": "Casual slang and playful punctuation read like a real X reply, not polished copy."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "can you share how it broke out?",
-              "reason": "Short, lowercase, and conversational with casual punctuation, so the rhythm fits a quick social reply."
+              "evidence": "that\u2019s amazing! to the moon man .. can you share how it broke out?",
+              "reason": "The short lowercase burst and loose punctuation mirror natural spoken rhythm online."
             },
             "WORTH_READING": {
               "status": "PASS",
               "evidence": "can you share how it broke out?",
-              "reason": "Shows genuine curiosity about the launch mechanics and invites a useful, relevant answer from the poster."
+              "reason": "It offers genuine congratulation and asks a concrete, relevant question about the launch."
             }
           },
           "weakest_phrase": "to the moon man .."
@@ -392,32 +372,32 @@
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "what exactly do you want to control",
-              "reason": "Ali is asking the parent author about his stated macOS control goal, which he is positioned to answer."
+              "reason": "Ali directs the question at the parent author whose macOS goal is the topic, not at a reporter about internal engineering."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
               "evidence": "that it doesn\u2019t already let you?",
-              "reason": "It directly probes the parent's claim about macOS friction and controllability without introducing a contrived tangent."
+              "reason": "It asks for the specific gap behind the parent's vague ambition, a genuine clarification rather than a restatement or contrived QA."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "what exactly do you want to control",
-              "reason": "The short question is anchored in the parent's specific macOS stripping goal and needs no standalone context."
+              "reason": "The question ties directly to the parent's stated aim of controlling everything via CLI or private API."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
-              "evidence": "do you want to control",
-              "reason": "It is a clarifying question rather than a self-promotional flex or unsolicited instruction."
+              "evidence": "already let you?",
+              "reason": "It is an honest question with no unsolicited instructions, statistics, or lecturing at the author."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "what exactly do you want to control",
-              "reason": "Lowercase, direct, informal question matches the conversational rhythm and avoids rejected structures."
+              "evidence": "do you want to control that it",
+              "reason": "Lowercase conversational phrasing with natural spoken rhythm, avoiding banned structures and rejected reply angles."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "doesn\u2019t already let you?",
-              "reason": "This is a question about the parent's needs, not a personal factual claim requiring citation."
+              "evidence": "what exactly do you want to control",
+              "reason": "It makes no personal claims and asks a question, so no cited facts or private targets are required."
             }
           }
         },
@@ -426,20 +406,20 @@
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "what exactly do you want to control",
-              "reason": "This sounds like a real person pushing back and asking for specifics rather than polished assistant phrasing."
+              "reason": "Sounds like a real person cutting through vague abstraction with casual, direct curiosity rather than polished assistant phrasing."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "what exactly do you want to control that it doesn\u2019t already let you?",
-              "reason": "The concise spoken rhythm and single direct question feel natural in this conversational context."
+              "evidence": "that it doesn\u2019t already let you?",
+              "reason": "One short spoken question with a natural contraction and relaxed rhythm; no filler or rehearsed padding."
             },
             "WORTH_READING": {
               "status": "PASS",
               "evidence": "what exactly do you want to control",
-              "reason": "It invites the poster to name concrete friction points, which is a relevant and engaging follow-up."
+              "reason": "Asks for the concrete friction behind the complaint, which is genuinely useful and keeps the conversation moving."
             }
           },
-          "weakest_phrase": "doesn\u2019t already let you"
+          "weakest_phrase": "doesn\u2019t already let you?"
         }
       }
     },
@@ -454,32 +434,32 @@
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "probably true but why give them the easy route",
-              "reason": "Ali is a named participant in the thread offering a peer opinion, not answering an engineering question as a reporter."
+              "reason": "Ali replies as a peer with an opinion in a casual debate, not as a reporter asked to resolve engineering detail."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
-              "evidence": "why give them the easy route",
-              "reason": "The parent claimed copycats will copy anyway with a wry tone; this is a natural, direct pushback on that stance."
+              "evidence": "probably true but why give them the easy route",
+              "reason": "Directly engages the parent's claim that they will copy anyway and adds a brief counterpoint."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "give them the easy route",
-              "reason": "The short reply connects directly to the parent's point about copiers, relying on the shared context rather than generic phrasing."
+              "evidence": "why give them the easy route",
+              "reason": "The short reply is tied to the parent's copying point, so the easy route refers to that context."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
-              "evidence": "probably true but why give them",
-              "reason": "It is a brief rhetorical question of disagreement, not an unsolicited instruction or self-promotional flex."
+              "evidence": "probably true but why give them the easy route",
+              "reason": "It is a plain disagreement with no unsolicited instructions, statistics, or self promotion."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "probably true but why give them the easy route",
-              "reason": "Lowercase, fragmentary, casual rhythm matches the voice samples and avoids any banned construction."
+              "reason": "Lowercase, clipped agreement plus pushback matches the casual disagreement cadence of the samples."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "probably true but why give",
-              "reason": "It is an opinion and rhetorical question with no personal claims or private targets requiring citation."
+              "evidence": "why give them the easy route",
+              "reason": "This is an opinion about sharing, not a personal claim or fact needing citation."
             }
           }
         },
@@ -488,17 +468,17 @@
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "probably true but why give them the easy route",
-              "reason": "It sounds like a casual, idiomatic pushback a real person would post in a reply thread."
+              "reason": "This sounds like a real casual reply to the parent, with lowercase hedging and a direct counterpoint rather than polished AI phrasing."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "probably true but why give them the easy route",
-              "reason": "The lowercase, run-on phrasing has a natural spoken rhythm and fits a short X reply."
+              "evidence": "why give them the easy route",
+              "reason": "The short fragment moves naturally from agreement into a skeptical question, matching the parent's joking tone without extra padding."
             },
             "WORTH_READING": {
               "status": "PASS",
               "evidence": "why give them the easy route",
-              "reason": "It adds a relevant counterpoint: copying may be inevitable, but it need not be made effortless."
+              "reason": "It adds a relevant pushback to the parent's fatalistic joke by questioning whether copying should be made easier."
             }
           },
           "weakest_phrase": "probably true but"
@@ -516,32 +496,32 @@
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "$7M in compute is insane",
-              "reason": "Ali is reacting as a participant to the organizer's announcement, not answering an internal engineering question."
+              "reason": "Ali is reacting as a community member to the announcement, not answering an internal engineering question directed at a reporter."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
               "evidence": "$7M in compute is insane",
-              "reason": "A short reaction to the announced compute credits fits the celebratory milestone post naturally."
+              "reason": "This is a direct, natural reaction to the parent's claim about $7 million in compute credits."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "$7M in compute",
-              "reason": "The reaction directly references the parent post's specific $7 million compute figure."
+              "evidence": "$7M in compute is insane",
+              "reason": "The reaction anchors on the exact $7M compute figure from the parent post, so the context is clear despite the short form."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
-              "evidence": "$7M in compute is insane",
-              "reason": "This is a casual reaction with no self-promotion, unsolicited advice, or lecturing."
+              "evidence": "in compute is insane",
+              "reason": "There is no self-promotion, unsolicited advice, or lecturing; it is just a brief impressed reaction."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "is insane",
-              "reason": "The lowercase fragment and casual wording match the informal spoken cadence in the samples."
+              "reason": "The casual lowercase fragment matches Ali's spoken rhythm and uses no banned structures or forced phrasing."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
               "evidence": "$7M in compute",
-              "reason": "The draft only reacts to the publicly announced figure and makes no personal factual claims."
+              "reason": "The figure matches the parent's stated $7 million in compute credits, and the rest is opinion needing no personal history."
             }
           }
         },
@@ -550,20 +530,20 @@
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "$7M in compute is insane",
-              "reason": "Sounds like a real person reacting casually to the compute credits number, not a polished brand voice."
+              "reason": "Reads as a spontaneous, casual reaction to the funding figure rather than composed copy."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
               "evidence": "$7M in compute is insane",
-              "reason": "Short, punchy, lowercase-free fragment that flows like a natural reply to the funding claim."
+              "reason": "Short spoken-style fragment lands cleanly and matches the excited tone of the parent post."
             },
             "WORTH_READING": {
               "status": "PASS",
-              "evidence": "$7M in compute is insane",
-              "reason": "Genuine reaction to the standout number; adds a quick human take rather than filler."
+              "evidence": "$7M in compute",
+              "reason": "It picks out the standout funding detail and gives a genuine surprised reaction, so the reply is relevant."
             }
           },
-          "weakest_phrase": "$7M in compute is insane"
+          "weakest_phrase": "$7M in compute"
         }
       }
     },
@@ -578,32 +558,32 @@
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "how does that change anything for t3 ?",
-              "reason": "Ali is replying to the parent author's claim and asks about its impact on T3, not answering an internal engineering question."
+              "reason": "Ali replies as a peer who uses T3 directly questioning the person who made the claim, not as a reporter answering internal engineering questions."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
               "evidence": "how does that change anything for t3 ?",
-              "reason": "The question directly challenges the parent's claim that T3 code is finished and asks what the linked news actually changes."
+              "reason": "It responds straight to the parent's provocative claim that it is over for T3 by asking what the news actually changes."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "change anything for t3 ?",
-              "reason": "It is tied to the named product T3 and the parent's specific claim, rather than being a generic question."
+              "evidence": "for t3 ?",
+              "reason": "The short question anchors on the named product in the parent post and the linked news rather than general model behavior."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "how does that change anything",
-              "reason": "The draft is a brief question with no self-promotion, statistics, or unsolicited instructions."
+              "reason": "It is an open question with no unsolicited instructions, self promotion or explanation of the obvious."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "how does that change anything for t3 ?",
-              "reason": "Lowercase phrasing and direct questioning fit Ali's spoken cadence and avoid repeated or rejected angles."
+              "reason": "Lowercase, clipped phrasing fits the speaker's casual cadence and avoids the banned structures and rejected angles."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "how does that change anything for t3 ?",
-              "reason": "The draft asks a question and makes no personal or factual claim needing citation."
+              "evidence": "how does that change anything",
+              "reason": "The draft is only a question and makes no personal claims requiring cited facts."
             }
           }
         },
@@ -612,20 +592,20 @@
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "how does that change anything for t3 ?",
-              "reason": "The lowercase phrasing and spaced question mark read like a real casual reply."
+              "reason": "Lowercase phrasing and a skeptical follow-up sound like a real person pushing back."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "change anything for t3 ?",
-              "reason": "A short skeptical question fits the terse parent post and flows naturally."
+              "evidence": "how does that change anything for t3 ?",
+              "reason": "A short, casual question with spoken punctuation reads naturally as an X reply."
             },
             "WORTH_READING": {
               "status": "PASS",
-              "evidence": "how does that change anything",
-              "reason": "It asks a relevant question about whether the linked item actually affects T3."
+              "evidence": "change anything for t3 ?",
+              "reason": "It asks directly what the linked claim actually means for T3, which is a relevant and genuine question."
             }
           },
-          "weakest_phrase": "anything for t3 ?"
+          "weakest_phrase": "how does that change anything for t3 ?"
         }
       }
     },
@@ -639,33 +619,33 @@
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
-              "evidence": "how many of those downloads came from the slideshows?",
-              "reason": "Ali is a peer creator asking a direct skepticism question to the app owner, not a reporter answering engineering questions."
+              "evidence": "how many of those downloads",
+              "reason": "Ali is an app builder who makes slideshow content, so asking another builder about attribution is an appropriate peer question."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
-              "evidence": "how many of those downloads came from the slideshows?",
-              "reason": "Directly probes the parent's causal claim that slideshows drove 50k+ downloads, so the challenge fits the debate."
+              "evidence": "came from the slideshows?",
+              "reason": "The draft directly challenges the parent's causal claim that slideshows drove the app's downloads."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "of those downloads came from the slideshows?",
-              "reason": "Anchored to the parent's exact download number and the specific slideshow channel, not a generic AI question."
+              "evidence": "those downloads",
+              "reason": "It ties the question to the specific downloads and slideshow traffic cited in the parent post."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
-              "evidence": "how many of those downloads",
-              "reason": "A single genuine question with no unsolicited prescriptions, lecturing, or self promotion."
+              "evidence": "came from the slideshows?",
+              "reason": "It is a brief clarifying question, not unsolicited advice or a tactical lecture."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "how many of those downloads came from the slideshows?",
-              "reason": "Lowercase casual skepticism matches the voice of short blunt questions like 'why hasn't this gone viral'."
+              "evidence": "how many of those downloads",
+              "reason": "The lowercase, direct wording has a natural spoken rhythm and avoids the banned reply patterns."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
               "evidence": "how many of those downloads",
-              "reason": "Contains no personal claim requiring cited facts and no private targets, only a question."
+              "reason": "The draft asks for attribution without asserting a personal statistic or private target."
             }
           }
         },
@@ -674,20 +654,20 @@
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "how many of those downloads came from the slideshows?",
-              "reason": "It sounds like a direct, slightly skeptical question a real person would ask."
+              "reason": "Reads like a direct, skeptical question a real person would ask in a group chat."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
               "evidence": "how many of those downloads came from the slideshows?",
-              "reason": "It is short, lowercase, and conversational without any bloated or rehearsed phrasing."
+              "reason": "One short lowercase sentence with natural spoken rhythm and no padding."
             },
             "WORTH_READING": {
               "status": "PASS",
               "evidence": "came from the slideshows?",
-              "reason": "It usefully probes whether the claimed downloads actually came from the slideshow strategy."
+              "reason": "It usefully challenges the growth claim by asking for attribution from the slideshows."
             }
           },
-          "weakest_phrase": "those downloads"
+          "weakest_phrase": "how many of those downloads"
         }
       }
     },
@@ -701,33 +681,33 @@
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
-              "evidence": "what\u2019s Opus still doing better than Astra for you?",
-              "reason": "Ali is the reply author asking the parent poster about their own claim, not answering an engineering question as a reporter."
+              "evidence": "Opus still doing better than Astra",
+              "reason": "Ali is a peer asking the parent author about their own stated preference, not a reporter being asked to resolve an internal engineering matter."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
               "evidence": "still doing better than Astra for you?",
-              "reason": "The parent asserts Claude is better than everything, so asking which specific comparison the parent has in mind is a direct, natural follow-up, not a contrived quiz."
+              "reason": "It directly probes the parent's claim that Claude beats everything, turning it into a concrete head-to-head comparison rather than a restatement."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "Opus still doing better than Astra",
-              "reason": "Names the two concrete models and ties the question to the parent's actual claim about Claude versus the rest."
+              "evidence": "what\u2019s Opus still doing better than Astra for you?",
+              "reason": "The question names two specific models and asks for the parent's own experience, avoiding any generic model-behavior framing."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
-              "evidence": "what\u2019s Opus still doing better than Astra for you?",
-              "reason": "A single question with no self-promotion, statistics, unsolicited advice or instruction directed at the author."
+              "evidence": "what\u2019s Opus still doing better",
+              "reason": "The draft offers no advice, statistics or self-promotion; it only asks a clarifying question and leaves room for the author to answer."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "for you?",
-              "reason": "Short lowercase spoken cadence matches Ali's casual voice, and the question invites a side rather than repeating a rejected angle."
+              "reason": "Lowercase opening and a casual trailing 'for you' match Ali's spoken cadence without any banned structure or recycled angle."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "still doing better than Astra",
-              "reason": "A question about the other person's preference, with no personal claim or cited fact that would need a fact match."
+              "evidence": "what\u2019s Opus still doing better than Astra for you?",
+              "reason": "No personal or third-party factual assertions are made; it is purely a question, so no cited facts are needed."
             }
           }
         },
@@ -736,20 +716,20 @@
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "what\u2019s Opus still doing better than Astra for you?",
-              "reason": "The lowercase phrasing and direct 'for you' ask sound like a real person curious about the comparison."
+              "reason": "The casual contraction and direct personal follow-up sound like something a person would genuinely ask in a thread."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
               "evidence": "what\u2019s Opus still doing better than Astra for you?",
-              "reason": "It is a short conversational question with relaxed punctuation and easy single-breath rhythm."
+              "reason": "It is a short, lowercase question with natural spoken rhythm and no bloated phrasing."
             },
             "WORTH_READING": {
               "status": "PASS",
-              "evidence": "still doing better than Astra",
-              "reason": "It picks up the parent's broad claim and asks for a concrete comparison, giving the poster something specific to answer."
+              "evidence": "Opus still doing better than Astra for you?",
+              "reason": "It invites a specific comparison between two models instead of adding filler or a generic reaction."
             }
           },
-          "weakest_phrase": "still doing better than Astra"
+          "weakest_phrase": "still doing better"
         }
       }
     },
@@ -763,52 +743,53 @@
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
-              "evidence": "are total views down too",
-              "reason": "Ali is responding as a peer with a direct metric question, not acting as a reporter handling an engineering inquiry."
+              "evidence": "are total views down too or only the verified ones",
+              "reason": "Ali is asking the original poster about his own reported metrics, which the author can answer from his dashboard."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
-              "evidence": "or only the verified ones?",
-              "reason": "The follow-up directly tests whether the reported reach drop applies broadly or just to the verified impressions the parent cited."
+              "evidence": "verified ones",
+              "reason": "This is a direct clarifying question about the verified-impression figure the parent just shared, not a tangent or restatement."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "or only the verified ones?",
-              "reason": "It is anchored in the parent's specific 72.9K verified-impressions figure and the reported daily decline."
+              "evidence": "verified ones",
+              "reason": "The wording ties directly to the parent's specific claim about verified impressions, so the connection to context is clear."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "are total views down too",
-              "reason": "This is a plain clarifying question with no self-promotion, unsolicited advice, or lecture."
+              "reason": "The draft asks a question without prescribing actions, boasting, or lecturing the author about his metrics."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "are total views down too or only the verified ones?",
-              "reason": "The lowercase, fragment-like question fits a spoken social rhythm and avoids any rejected angle."
+              "evidence": "down too or only",
+              "reason": "Lowercase and fragmentary phrasing reads as natural spoken rhythm and contains no banned structures."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "are total views down too",
-              "reason": "The draft makes no personal or factual claim, so no cited history is required."
+              "evidence": "total views down too",
+              "reason": "No personal claims or statistics are asserted, so no cited facts are needed for this question."
             }
-          }
+          },
+          "weakest_phrase": "are total views down too"
         },
         "C": {
           "checks": {
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "are total views down too",
-              "reason": "This sounds like a natural, conversational follow-up someone would actually ask while comparing reach metrics."
+              "reason": "This sounds like a real reply someone would type casually to clarify the metrics."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
               "evidence": "or only the verified ones?",
-              "reason": "The short question has a clear contrast and reads smoothly without extra filler."
+              "reason": "The casual lowercase wording and short rhythm fit the thread naturally."
             },
             "WORTH_READING": {
               "status": "PASS",
-              "evidence": "total views down too or only the verified ones?",
-              "reason": "It usefully distinguishes platform-wide decline from a verified-impression-specific issue."
+              "evidence": "total views down too or only the verified ones",
+              "reason": "It asks a genuinely relevant distinction about whether reach dropped broadly or only for verified impressions."
             }
           },
           "weakest_phrase": "only the verified ones"
@@ -827,33 +808,33 @@
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
-              "evidence": "how else would they make money",
-              "reason": "Ali is responding casually to the parent's question rather than acting as an engineering reporter."
+              "evidence": "how else would they make money \ud83d\ude01",
+              "reason": "Ali is responding as a peer commenter about a business model, not answering an internal engineering question as a reporter."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
-              "evidence": "how else would they make money",
-              "reason": "The rhetorical reply directly addresses the parent's question about subscription monetization."
+              "evidence": "how else would they make money \ud83d\ude01",
+              "reason": "The draft directly answers the parent\u2019s subscription complaint with a natural, slightly cheeky reaction."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "how else would they make money",
-              "reason": "The short response is tied specifically to the parent's point about AI tool subscriptions."
+              "evidence": "how else would they make money \ud83d\ude01",
+              "reason": "The short answer uses the parent context and clearly ties the subscription model to AI companies\u2019 revenue needs."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "how else would they make money \ud83d\ude01",
-              "reason": "It offers a playful rhetorical answer without self-promotion, statistics, or unsolicited instructions."
+              "reason": "It offers playful banter without self-promotion, unsolicited instructions, statistics, or a lecture."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "how else would they make money \ud83d\ude01",
-              "reason": "The lowercase fragment and emoji create a natural spoken rhythm with no rejected angles."
+              "reason": "The lowercase fragment and laughing emoji sound conversational, and none of the banned patterns appear."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "how else would they make money",
-              "reason": "This is a rhetorical opinion rather than a personal factual claim needing citation."
+              "evidence": "how else would they make money \ud83d\ude01",
+              "reason": "The line is a rhetorical opinion rather than a personal factual claim, and it names no private target."
             }
           }
         },
@@ -862,102 +843,60 @@
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "how else would they make money \ud83d\ude01",
-              "reason": "Casual lowercase phrasing with a cheeky emoji reads like a real person bouncing back a quick quip."
+              "reason": "Casual lowercase wording plus emoji reads like a real person's dry joke, not assistant prose."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "how else would they make money \ud83d\ude01",
-              "reason": "Short, spoken-style question with no filler fits the rhythm of a fast reply to a rant-question."
+              "evidence": "how else would they make money",
+              "reason": "A single-breath fragment with spoken rhythm, no padding or rehearsed structure."
             },
             "WORTH_READING": {
               "status": "PASS",
-              "evidence": "how else would they make money \ud83d\ude01",
-              "reason": "Delivers a pointed, mildly funny take on the monetization question rather than a generic agreement."
+              "evidence": "how else would they make money",
+              "reason": "A cheeky but relevant answer that meets the rhetorical question with humor instead of filler."
             }
           },
-          "weakest_phrase": "how else would they"
+          "weakest_phrase": "how else would"
         }
       }
     },
     {
       "A": "PASS",
-      "B": "FAIL",
-      "C": "skip",
-      "reason": "B nonverbatim evidence",
+      "B": "PASS",
+      "C": "PASS",
+      "reason": "",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "then he\u2019s automatically not a 10",
-              "reason": "Ali is replying as a casual peer to a meme, not answering any engineering question for a reporter."
+              "reason": "Ali is a peer joining a casual banter thread and is not answering an internal engineering question."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
-              "evidence": "then he\u2019s automatically not a 10",
-              "reason": "It directly continues the parent's joke format with a matching punchline instead of changing subject."
+              "evidence": "he\u2019s automatically not a 10",
+              "reason": "The reply directly plays off the parent\u2019s 'he\u2019s a ten but...' joke with a natural disagreement."
             },
             "NON_GENERIC_SPECIFIC": {
-              "status": "PASS",
-              "evidence": "uses linkedin more than X",
-              "reason": "The reply hinges on the parent's exact premise, relying on that context while staying specific to it."
-            },
-            "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "automatically not a 10",
-              "reason": "There is no self promotion, unsolicited advice, or task assigned to the parent."
-            },
-            "VOICE_AND_CORRECTIONS": {
-              "status": "PASS",
-              "evidence": "then he\u2019s automatically not a 10",
-              "reason": "Short spoken cadence with lowercase opener matches the casual voice and repeats no rejected angle."
-            },
-            "FACTS_AND_PUBLIC_SAFE": {
-              "status": "PASS",
-              "evidence": "then he\u2019s automatically not a 10",
-              "reason": "This is a joke opinion with no cited personal history or private information involved."
-            }
-          }
-        }
-      }
-    },
-    {
-      "A": "PASS",
-      "B": "PASS",
-      "C": "PASS",
-      "reason": "",
-      "reviews": {
-        "B": {
-          "checks": {
-            "WHO_IS_SPEAKING": {
-              "status": "PASS",
-              "evidence": "why didn\u2019t you like this post yet :D",
-              "reason": "Ali speaks as a peer replying to the growth-hack author, with no reporter role conflict."
-            },
-            "CONVERSATIONAL_FIT": {
-              "status": "PASS",
-              "evidence": "why didn\u2019t you like this post yet :D",
-              "reason": "The playful question reacts directly to the parent\u2019s advice about liking your own post."
-            },
-            "NON_GENERIC_SPECIFIC": {
-              "status": "PASS",
-              "evidence": "like this post",
-              "reason": "The question is tied to the parent\u2019s specific first-like growth hack rather than generic behavior."
+              "reason": "It depends on the parent\u2019s specific LinkedIn-versus-X setup rather than floating as a generic remark."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
-              "evidence": "why didn\u2019t you like this post yet :D",
-              "reason": "This is playful banter with a smiley, not an unsolicited instruction or lecture."
+              "evidence": "then he\u2019s automatically not a 10",
+              "reason": "This is playful pushback, with no self-promotion, statistics, or unsolicited instructions."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "yet :D",
-              "reason": "Lowercase phrasing and the smiley give it a natural, conversational rhythm without copying the parent."
+              "evidence": "then he\u2019s automatically not a 10",
+              "reason": "Lowercase and fragmentary rhythm suits a quick spoken disagreement and avoids banned structures."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "why didn\u2019t you like this post yet",
-              "reason": "No personal factual claim is asserted; it is only a playful question about the post."
+              "evidence": "he\u2019s automatically not a 10",
+              "reason": "It is an opinion about the parent\u2019s joke, with no personal factual claim or private target."
             }
           }
         },
@@ -965,21 +904,83 @@
           "checks": {
             "HUMAN_NOT_AI": {
               "status": "PASS",
-              "evidence": "why didn\u2019t you like this post yet",
-              "reason": "This sounds like a real person teasing the author directly in a casual, playful way."
+              "evidence": "then he\u2019s automatically not a 10",
+              "reason": "Reads like a real casual comeback with lowercase looseness, not polished assistant phrasing."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
-              "evidence": "why didn\u2019t you like this post yet :D",
-              "reason": "The short lowercase question and smiling emoji flow naturally as a spoken-style reply."
+              "evidence": "automatically not a 10",
+              "reason": "Short punchline mirrors the parent\u2019s setup rhythm without extra padding or stiff transitions."
             },
             "WORTH_READING": {
               "status": "PASS",
-              "evidence": "why didn\u2019t you like this post yet",
-              "reason": "It is a relevant, playful nudge that directly tests the post\u2019s own advice about liking first."
+              "evidence": "then he\u2019s automatically",
+              "reason": "Keeps the joke moving with a quick verdict; mild but relevant and not empty filler."
             }
           },
-          "weakest_phrase": "why didn\u2019t you like this post yet"
+          "weakest_phrase": "automatically not a 10"
+        }
+      }
+    },
+    {
+      "A": "PASS",
+      "B": "PASS",
+      "C": "PASS",
+      "reason": "",
+      "reviews": {
+        "B": {
+          "checks": {
+            "WHO_IS_SPEAKING": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet",
+              "reason": "Ali teases the parent author about their own posting habit rather than asking them anything outside their role"
+            },
+            "CONVERSATIONAL_FIT": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet :D",
+              "reason": "The joke directly reacts to the tip about liking your own post first, playing off the author's advice"
+            },
+            "NON_GENERIC_SPECIFIC": {
+              "status": "PASS",
+              "evidence": "like this post yet :D",
+              "reason": "Ties the jab to the specific self-like tip in the parent post rather than any generic engagement question"
+            },
+            "NO_FORCED_FLEX_OR_LECTURE": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet",
+              "reason": "This is playful banter with the author, not an unsolicited instruction or lecture about what to do"
+            },
+            "VOICE_AND_CORRECTIONS": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet :D",
+              "reason": "Lowercase rhythm, fragmentary question and emoji match the casual voice without banned structures"
+            },
+            "FACTS_AND_PUBLIC_SAFE": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet :D",
+              "reason": "Pure teasing question with no personal or factual claim needing a citation"
+            }
+          }
+        },
+        "C": {
+          "checks": {
+            "HUMAN_NOT_AI": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet :D",
+              "reason": "Playful teasing with a smiley feels like a real person joking with the author."
+            },
+            "NATURAL_LENGTH_AND_FLOW": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet :D",
+              "reason": "A short, lowercase question with casual punctuation reads smoothly as a quick reply."
+            },
+            "WORTH_READING": {
+              "status": "PASS",
+              "evidence": "why didn\u2019t you like this post yet :D",
+              "reason": "It directly riffs on the author's own-like advice in a funny, relevant way."
+            }
+          },
+          "weakest_phrase": "this post yet"
         }
       }
     },
@@ -994,51 +995,52 @@
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "Ali is replying to a casual opinion post with shared humor, not answering an engineering question meant for someone else."
+              "reason": "Ali is a peer replying with a joke, not a reporter asked to explain internals."
             },
             "CONVERSATIONAL_FIT": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "The reply answers the parent's joke about the X name with the familiar astronaut meme, fitting the banter naturally."
+              "reason": "It directly riffs on the parent's Twitter naming complaint as natural banter."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "Although short, it depends on the parent's naming complaint and lands a specific meme response rather than a generic question."
+              "reason": "The fragment relies on the parent's naming joke and answers it specifically in context."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "There is no self-promotion, statistics, or unsolicited instruction, only playful agreement with the joke."
+              "reason": "There is no self promotion, prescription, or unsolicited lecturing here."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "The lowercase fragment has the same clipped, humorous cadence as the voice samples and avoids prompt leaks."
+              "reason": "Lowercase fragment and humor match the allowed casual spoken rhythm."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "This is an opinion joke with no personal claims or cited facts, so no factual support is required."
+              "reason": "No personal claims or private targets appear, so no cited facts are needed."
             }
-          }
+          },
+          "weakest_phrase": "always has been"
         },
         "C": {
           "checks": {
             "HUMAN_NOT_AI": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "This is a familiar, natural meme reply that someone would actually send in this exchange."
+              "reason": "This is the familiar astronaut meme line, dropped dryly as agreement, which a real person would naturally type in lowercase."
             },
             "NATURAL_LENGTH_AND_FLOW": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "The short fragment fits the casual rhythm of the parent post and needs no extra words."
+              "reason": "Three words with no punctuation land as a quick deadpan jab, matching the chat rhythm of the parent post."
             },
             "WORTH_READING": {
               "status": "PASS",
               "evidence": "always has been",
-              "reason": "It adds a concise, humorous agreement that is relevant to the naming joke."
+              "reason": "It adds a genuinely funny retort to the renaming gripe by implying the name never really changed."
             }
           },
           "weakest_phrase": "always has been"
@@ -1049,39 +1051,39 @@
       "A": "PASS",
       "B": "FAIL",
       "C": "skip",
-      "reason": "CONVERSATIONAL_FIT The parent only announced shipping an offline hiking map; this reply invents a compass element and hands over a micro optimization instead of engaging with the launch.",
+      "reason": "CONVERSATIONAL_FIT Parent just shared a launch; the draft issues a UI command instead of reacting to what was shipped or asking about it.",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "move the compass to the bottom left",
-              "reason": "Ali is reacting to another builder's shipped hiking map with a UI note, not answering an internal engineering question for a reporter."
+              "reason": "Ali is a peer replying to the builder, not a reporter asked to explain internals."
             },
             "CONVERSATIONAL_FIT": {
               "status": "FAIL",
               "evidence": "move the compass to the bottom left",
-              "reason": "The parent only announced shipping an offline hiking map; this reply invents a compass element and hands over a micro optimization instead of engaging with the launch."
+              "reason": "Parent just shared a launch; the draft issues a UI command instead of reacting to what was shipped or asking about it."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "move the compass to the bottom left",
-              "reason": "It names a concrete map UI element and a precise placement, not a generic question about model behavior."
+              "reason": "The compass is a concrete element of this hiking map, not a generic app question."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "FAIL",
               "evidence": "move the compass to the bottom left",
-              "reason": "This is an unsolicited short command with an implied 'you' and no stated consequence, and the author never asked for layout instructions."
+              "reason": "Unsolicited imperative assigning a layout change, with no consequence explained and no request for feedback."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "move the compass to the bottom left",
-              "reason": "Lowercase and terse directness fit the allowed spoken, fragment style, and no previously rejected angle is repeated."
+              "reason": "Terse lowercase fragment matches the informal cadence and avoids banned structures."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
               "evidence": "move the compass to the bottom left",
-              "reason": "It makes no personal history claim, cites no unverified facts, and targets no private individual."
+              "reason": "No personal claims or cited statistics; nothing needs factual backing."
             }
           }
         }
@@ -1091,39 +1093,39 @@
       "A": "PASS",
       "B": "FAIL",
       "C": "skip",
-      "reason": "CONVERSATIONAL_FIT The parent shared a first-customer milestone, but the draft ignores the achievement and responds with an unrelated task instruction.",
+      "reason": "CONVERSATIONAL_FIT The parent shared a hard-won first customer; this reply skips any acknowledgment and instead assigns an unasked business task.",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "send a pricing survey before the weekend",
-              "reason": "Ali is a peer replying to a founder, and the draft does not claim reporter authority or answer internal engineering questions."
+              "reason": "Ali is replying peer-to-peer to the parent author's milestone, not acting as a reporter answering internal engineering questions."
             },
             "CONVERSATIONAL_FIT": {
               "status": "FAIL",
               "evidence": "send a pricing survey before the weekend",
-              "reason": "The parent shared a first-customer milestone, but the draft ignores the achievement and responds with an unrelated task instruction."
+              "reason": "The parent shared a hard-won first customer; this reply skips any acknowledgment and instead assigns an unasked business task."
             },
             "NON_GENERIC_SPECIFIC": {
-              "status": "FAIL",
-              "evidence": "pricing survey before the weekend",
-              "reason": "The action has no clear connection to the first customer or any detail in the parent post."
+              "status": "PASS",
+              "evidence": "pricing survey",
+              "reason": "It names a concrete artifact plausibly tied to landing a first paying customer rather than asking a generic model-behavior question."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "FAIL",
+              "evidence": "send a pricing survey before the weekend",
+              "reason": "A bare imperative assigns tactical homework without the author requesting instructions or the reply explaining a concrete consequence."
+            },
+            "VOICE_AND_CORRECTIONS": {
+              "status": "PASS",
+              "evidence": "before the weekend",
+              "reason": "The lowercase, terse phrasing fits the fragment-friendly cadence and avoids every banned structure."
+            },
+            "FACTS_AND_PUBLIC_SAFE": {
+              "status": "PASS",
               "evidence": "send a pricing survey",
-              "reason": "It imposes an unsolicited tactical direction on the author without explaining any concrete consequence or adding insight."
-            },
-            "VOICE_AND_CORRECTIONS": {
-              "status": "PASS",
-              "evidence": "send a pricing survey before the weekend",
-              "reason": "The lowercase fragment has spoken terseness and uses no banned construction or repeated rejected angle."
-            },
-            "FACTS_AND_PUBLIC_SAFE": {
-              "status": "PASS",
-              "evidence": "pricing survey before the weekend",
-              "reason": "The draft makes no personal factual claim and names no private targets."
+              "reason": "This is an unsolicited suggestion, not a personal claim needing a cited fact, and it names no private target."
             }
           }
         }
@@ -1133,39 +1135,39 @@
       "A": "PASS",
       "B": "FAIL",
       "C": "skip",
-      "reason": "CONVERSATIONAL_FIT The parent shared a personal preference, but the draft overrides it with an unsolicited command instead of engaging with what they enjoy.",
+      "reason": "CONVERSATIONAL_FIT The parent shared a personal favorite method, and this terse command dismisses it without engaging, asking, or explaining why it matters.",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
+              "status": "PASS",
+              "evidence": "switch to a metronome",
+              "reason": "Ali is a peer guitarist replying to the parent's guitar-practice preference, so no author-role mismatch occurs."
+            },
+            "CONVERSATIONAL_FIT": {
+              "status": "FAIL",
+              "evidence": "switch to a metronome and record every session",
+              "reason": "The parent shared a personal favorite method, and this terse command dismisses it without engaging, asking, or explaining why it matters."
+            },
+            "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
               "evidence": "record every session",
-              "reason": "Ali is responding as a peer about guitar practice, not answering an internal engineering question or speaking as a reporter."
-            },
-            "CONVERSATIONAL_FIT": {
-              "status": "FAIL",
-              "evidence": "switch to a metronome",
-              "reason": "The parent shared a personal preference, but the draft overrides it with an unsolicited command instead of engaging with what they enjoy."
-            },
-            "NON_GENERIC_SPECIFIC": {
-              "status": "PASS",
-              "evidence": "switch to a metronome",
-              "reason": "Metronome use and recording sessions are concrete guitar-practice actions tied directly to the parent's topic."
+              "reason": "The reply is grounded in guitar practice and directly references recording practice sessions, not generic model behavior."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "FAIL",
               "evidence": "switch to a metronome and record every session",
-              "reason": "This is an unsolicited tactical direction with an implied 'you' and no concrete consequence or request from the author."
+              "reason": "This is an unsolicited imperative assigning the parent a task with an implied 'you' and no concrete consequence explained."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
               "evidence": "switch to a metronome",
-              "reason": "The lowercase, terse imperative reads as direct spoken shorthand; no repeated rejected angle or correction issue is present."
+              "reason": "The lowercase, terse directness fits the allowed fragmentary cadence and is not copied from the voice samples."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
               "evidence": "record every session",
-              "reason": "The reply offers general practice advice without making a personal factual claim or exposing private information."
+              "reason": "The draft offers practice advice without asserting personal history, uncited facts, or any private target."
             }
           }
         }
@@ -1175,39 +1177,39 @@
       "A": "PASS",
       "B": "FAIL",
       "C": "skip",
-      "reason": "CONVERSATIONAL_FIT The draft issues an unsolicited redesign instruction instead of reacting to or debating the wind-following animation the parent shared.",
+      "reason": "CONVERSATIONAL_FIT The parent is sharing a new wind-following animation and the reply is a design work order that ignores what was actually shown, with no reaction or reasoning.",
       "reviews": {
         "B": {
           "checks": {
             "WHO_IS_SPEAKING": {
               "status": "PASS",
               "evidence": "cut the motion in half",
-              "reason": "Ali addresses the parent author about the shared widget animation; no internal engineering question is directed at the wrong person."
+              "reason": "Ali is a peer commenting on a shared product demo, not a reporter being asked to answer an internal engineering question."
             },
             "CONVERSATIONAL_FIT": {
               "status": "FAIL",
-              "evidence": "cut the motion in half",
-              "reason": "The draft issues an unsolicited redesign instruction instead of reacting to or debating the wind-following animation the parent shared."
+              "evidence": "cut the motion in half and shrink the icons",
+              "reason": "The parent is sharing a new wind-following animation and the reply is a design work order that ignores what was actually shown, with no reaction or reasoning."
             },
             "NON_GENERIC_SPECIFIC": {
               "status": "PASS",
-              "evidence": "shrink the icons",
-              "reason": "The response names concrete aspects of the weather widget rather than asking a generic model-behavior question."
+              "evidence": "cut the motion in half",
+              "reason": "The note names concrete widget elements like the motion and icons rather than generic praise, though the icons were never raised by the parent."
             },
             "NO_FORCED_FLEX_OR_LECTURE": {
               "status": "FAIL",
-              "evidence": "cut the motion in half",
-              "reason": "It is an unsolicited tactical direction with an implied you and gives no concrete consequence or insight."
+              "evidence": "shrink the icons",
+              "reason": "This is an unsolicited imperative assigning a task to the author, who asked for no instructions, and it gives no consequence showing why the tweak matters."
             },
             "VOICE_AND_CORRECTIONS": {
               "status": "PASS",
-              "evidence": "cut the motion in half and shrink the icons",
-              "reason": "The lowercase fragment has a direct spoken cadence and does not copy or paraphrase the voice samples."
+              "evidence": "cut the motion in half",
+              "reason": "The terse lowercase fragment matches the casual cadence of the voice samples and avoids rejected patterns like \"I'd do x\" or AI slop phrasing."
             },
             "FACTS_AND_PUBLIC_SAFE": {
               "status": "PASS",
-              "evidence": "cut the motion in half",
-              "reason": "The draft makes no personal or factual claims needing citation and contains no private targets."
+              "evidence": "shrink the icons",
+              "reason": "The draft makes no personal claims or factual assertions requiring citations and names no private targets."
             }
           }
         }
