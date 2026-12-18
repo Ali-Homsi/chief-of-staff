@@ -461,7 +461,7 @@ def content_fails(it, ld, path=None):
         parts = re.split(r"(?m)^---\r?$", text)
         if len(parts) < 2 or not all(p.strip() for p in parts):
             f.append("thread requires distinct posts separated by a standalone separator")
-    f.extend(_lp.number_fails(text + "\n" + img, *_backed_ok(it)))
+    f.extend(_lp.number_fails(text, *_backed_ok(it), image_text=img))
     if re.search(r'["\u201c][^"\u201d]{1,400}["\u201d]', text + "\n" + img) and not _quote_sourced(it):
         f.append("quoted words in the text need sources (never invent a quote)")
     return f
@@ -501,7 +501,7 @@ def check_legacy_saved(it, ld, path=None):
             f.append("how-cooked frame already used (career, attention span, dad, relationships)")
         if BANNED_SUBJECT.search(text):
             f.append("how-cooked object or mortality subject is banned")
-    f.extend(_lp.number_fails(text + "\n" + str(it.get("image_text") or ""), *_backed_ok(it)))
+    f.extend(_lp.number_fails(text, *_backed_ok(it), image_text=str(it.get("image_text") or "")))
     is_repurpose = why.lower().startswith(("repurpose of", "quote of"))
     if not is_repurpose and not COOKED.search(text) and fmt in {"text", "graphic", "article"} and it.get("hook") is None:
         f.append("original post idea needs a Ryan hook # (hooks/ryan-50-hooks.md) and must pass writer/lint-posts.py")
@@ -891,6 +891,24 @@ def selfcheck():
                         add(f"reject {key} bad {field}", True)
                     else:
                         add(f"reject {key} bad {field}", False)
+
+        # A line break can continue a claim. An image label cannot.
+        bank, algo = _bank_algo()
+        for body, label, expected in (
+                ("Playback 10x", "Reach chart", "10x speed"),
+                ("Playback 10x", "Study results", "10x speed"),
+                ("10x\nyour reach", "Study results", "10x reach"),
+                ("Try one growth experiment.", "10x\u00a0your\u202freach", "10x reach")):
+            for field in ("facts", "sources"):
+                for value in ("10x speed", "10x reach"):
+                    card = mut(v2v, text=base_text + "\n" + body, image_text=label)
+                    card[field] = [f"num:{value}|https://example.org/study"]
+                    name = f"claim boundary {body!r} {label!r} {field} {value}"
+                    issues = check(card, ld)
+                    add(name, issues == [] if value == expected else has(issues, "unbacked"))
+                    for path, errors in (("legacy", check_legacy_saved(card, ld)),
+                                         ("post", _lp.check(card, bank, algo, ld))):
+                        add(f"{name} {path}", has(errors, "unbacked") == (value != expected))
 
         # Visual metadata, file and ngram overlap
         add("visual missing image_path fails", bad(drop(v2v, "image_path"), "requires image_path"))

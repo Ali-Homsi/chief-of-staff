@@ -258,3 +258,11 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **How** x-creation a36a92a2 selects the cold caller in scripts/cos_redraft.py and refuses excluded cold redrafts. Chief of Staff ae3b37f filters at the bridge, selection and final submission. See rules/RULES.md section 9 and rules/cold-reply-search.md sections 5 and 6. Both independent reviews passed. Python compilation only, no test suite or live redraft.
 
 **Follow-up** A normal cold Redraft click will record the served model in state/redraft-log.jsonl. Existing drafts stay in place.
+
+## 2026-12-18 Damascus | Review follow-up for signed post evidence
+
+**What** The reviewer signs the facts it checked. Changing a citation makes prior receipts stale. Source units must match the stated outcome. Text and image claims are parsed separately. The dashboard preserves an exact rejected CoS idea file's refusal across interrupted moves.
+
+**How** Added tests for interrupted fact edits, stale reservations, metric spacing, reply wording, field boundaries and rejection replay. Corrected the quoted-author selfcheck fixture to use the normalized handle required by the dashboard. No cold delivery changes. The first isolated follow-up held on D49 malformed reviewer JSON. The rebased candidate and the final parser revision each passed an independent complete 14/14 evaluation. The final candidate passed 11 CoS selfchecks and 25 unit tests. The dashboard passed seven selfchecks, typecheck, build and eight browser test groups.
+
+**Follow-up** Manual review remains active. Gate saved cards again before delivery, because old receipts omit signed facts. Option B remains paused. The native Outliers Quote path is still open as task T3.

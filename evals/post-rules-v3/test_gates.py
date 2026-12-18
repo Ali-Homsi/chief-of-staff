@@ -184,6 +184,16 @@ class Gates(unittest.TestCase):
                     card = dict(self.d, **attrs)
                     card[field] = [ref]
                     self.assertIn('unbacked',' '.join(lint['check'](card, ld)))
+        for phrase in v.UNKNOWN_RESULTS:
+            for field in ('facts', 'sources'):
+                refs = [f'num:{value}|{source}' for value in ('10x speed', '10x', '10', phrase)]
+                for attrs in [dict(text=self.d['text']+'\n'+phrase),
+                              dict(format='graphic',image_path=str(image),image_text=phrase,alt='Study',source_line=source)]:
+                    card = dict(self.d, **attrs)
+                    card[field] = refs
+                    for errors in (lint['check'](card, ld), lint['check_legacy_saved'](card, ld),
+                                   lp.check(card, bank, algo, ld)):
+                        self.assertIn('unbacked', ' '.join(errors), phrase)
         for phrase, good, wrong in v.CLAIM_CASES:
             self.assertTrue(vague(phrase))
             self.assertFalse(vague(phrase, {good}))
@@ -288,6 +298,42 @@ class Gates(unittest.TestCase):
         self.assertNotEqual(before, gh.draft_hash(card))
         for k in gh.FIELDS:
             self.assertNotEqual(h, gh.draft_hash(dict(self.d, **{k:'changed'})))
+
+    def test_interrupted_fact_edit(self):
+        cos = cosctl.cos
+        folder = self.path / 'state/gate'
+        folder.mkdir(parents=True)
+        db = folder.parent / 'drafts.json'
+        d = dict(self.d, text=self.d['text']+'\n\nThe sample shows 5 minutes.',
+                 facts=['num:5 minutes|https://example.org/first'])
+        edit = self.path / 'edit.json'
+        change = dict(facts=['num:5 minutes|https://example.org/second'])
+        edit.write_text(json.dumps(change))
+        db.write_text(json.dumps([d]))
+        for card in (d, dict(d, **change)):
+            self.assertEqual(lint['check'](card, lint['lint_mod']()), [])
+        with patch.object(runner, 'live', side_effect=runner.mock):
+            self.assertTrue(runner.run(d, folder))
+        gh.verify(d, folder, marker=True)
+        with patch.object(gh, 'FIELDS', tuple(k for k in gh.FIELDS if k != 'facts')):
+            legacy = gh.receipt(d)
+        with self.assertRaisesRegex(ValueError, 'stale'):
+            gh.validate(d, 'a', legacy)
+        with contextlib.ExitStack() as stack:
+            for field, value in dict(DIR=self.path, DRAFTS=db, RDIR=self.path/'locks',
+                                     DRAFTS_LOCK=self.path/'.lock').items():
+                stack.enter_context(patch.object(cos, field, value))
+            with patch.object(cosctl, '_invalidate_receipt', side_effect=OSError):
+                self.assertEqual(cosctl.update_draft_cmd('D123', edit)[0], 1)
+            saved, = json.loads(db.read_text())
+            self.assertEqual(saved['facts'], change['facts'])
+            self.assertEqual((folder/'D123.ok').read_text(), gh.draft_hash(d)+'\n')
+            for stage in 'abc':
+                with self.assertRaisesRegex(ValueError, 'stale'):
+                    gh.verify(saved, folder, stages=stage)
+            with patch.object(cos, '_deliver_draft') as send:
+                self.assertEqual(cosctl.push_cmd('D123', approved_by_ali=True)[0], 1)
+                send.assert_not_called()
 
     def test_offline_key_safety(self):
         path = self.path / 'test.key'
@@ -504,6 +550,23 @@ class Gates(unittest.TestCase):
             response, exit_code = b'', 0
             self.assertIs(cos._deliver_draft('D123'),cos.Delivery.PENDING)
             self.assertEqual(cos.reservation(d).stat().st_mode & 0o777,0o600)
+            # A pre-upgrade reservation cannot be reconciled or replaced using a new hash.
+            path = cos.reservation(d)
+            original = path.read_bytes()
+            attempt = json.loads(original)
+            with patch.object(gh, 'FIELDS', tuple(k for k in gh.FIELDS if k != 'facts')):
+                attempt['reviewed'] = gh.draft_hash(d)
+            del attempt['checksum']
+            attempt['checksum'] = cos._checksum(attempt)
+            path.write_text(json.dumps(attempt))
+            reserved = path.read_bytes()
+            with patch.object(cos, '_lookup') as lookup:
+                self.assertEqual(cosctl.delivery_status_cmd('D123')[0], 1)
+                self.assertEqual(cosctl.push_cmd('D123', approved_by_ali=True)[0], 1)
+                lookup.assert_not_called()
+            self.assertEqual(path.read_bytes(), reserved)
+            self.assertEqual(len(sends), 1)
+            path.write_bytes(original)
             change = root/'edit'
             change.write_text(json.dumps({'text':'late edit'}))
             self.assertEqual(cosctl.update_draft_cmd('D123',change)[0],1)

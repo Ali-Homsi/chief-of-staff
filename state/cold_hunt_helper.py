@@ -4478,7 +4478,7 @@ expectation raises AssertionError.
         mention_cand = dict(base_cand, text="a parent mentioning @ChadAppDev is fine")
         mention_item, why_mention = build_cold_item(draft_c, mention_cand, node_c, defs_c)
         assert mention_item is not None and why_mention is None, why_mention
-        quoted_chad = dict(base_cand, quoted={"author": "@ChadAppDev", "text": "quoted text",
+        quoted_chad = dict(base_cand, quoted={"author": "ChadAppDev", "text": "quoted text",
                                              "url": "https://x.com/ChadAppDev/status/82002"})
         quoted_item, why_quoted_chad = build_cold_item(draft_c, quoted_chad, node_c, defs_c)
         assert quoted_item is not None and why_quoted_chad is None, why_quoted_chad

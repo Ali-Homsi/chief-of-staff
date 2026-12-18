@@ -195,6 +195,6 @@ The pushed record in ignored state/drafts.json had only the 30% fact. This recon
 
 ## V3.2.1 live run
 
-2026-12-18T17:08:55.229447+00:00 Matched 14/14. Negative 11/11. Audit pairs 5/5. Positive 3/3. Required diagnostic clarity 1/1. Required diagnostic tone 1/1. Unexpected outcomes 0. See [evidence](report.md).
+2026-12-18T17:59:03.381455+00:00 Matched 14/14. Negative 11/11. Audit pairs 5/5. Positive 3/3. Required diagnostic clarity 1/1. Required diagnostic tone 1/1. Unexpected outcomes 0. See [evidence](report.md).
 
 The pushed record in ignored state/drafts.json had only the 30% fact. This reconstruction adds the source excerpt and num:2x speed|https://x.com/bot/status/2132945446033133958. No retroactive gate credit.

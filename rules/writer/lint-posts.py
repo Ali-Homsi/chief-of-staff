@@ -109,13 +109,10 @@ def backed_numbers(facts, bank, algo):
     return ok
 
 
-def number_fails(text, ok, algo, backing):
-    fails = []
-    both = re.sub(r'https?://\S+', '', text, flags=re.I)
-    both = re.sub(r'(?m)^([ \t]*)\d+[.)][ \t]+', r'\1', both)
-    typed, issues = _vcm.analyze(both, backing)
-    fails.extend(why for _, why in issues)
-    for m in NUM.finditer(both):
+def _field_number_fails(text, ok, backing):
+    typed, issues = _vcm.analyze(text, backing)
+    fails = [why for _, why in issues]
+    for m in NUM.finditer(text):
         if any(c.start < m.end() and c.end > m.start() for c in typed):
             continue
         n = norm(m.group())
@@ -124,6 +121,20 @@ def number_fails(text, ok, algo, backing):
         key = _vcm.evidence(m.group())
         if not key or key[0] not in ok:
             fails.append(f"number without a source in facts/sources: {m.group().strip()!r}")
+    return fails
+
+
+def number_fails(text, ok, algo, backing, *, image_text=""):
+    # Parse each field independently, but retain the card-wide algorithm checks.
+    fields, fails = [], []
+    for field in (text, image_text):
+        if not field:
+            continue
+        field = re.sub(r'https?://\S+', '', field, flags=re.I)
+        field = re.sub(r'(?m)^([ \t]*)\d+[.)][ \t]+', r'\1', field)
+        fields.append(field)
+        fails.extend(_field_number_fails(field, ok, backing))
+    both = "\n".join(fields)
     if CONVERSION.search(both):
         fails.append(f"derived conversion the source does not state: {CONVERSION.search(both).group(0)!r}")
     if ALGO_WORDS.search(both):
@@ -184,7 +195,7 @@ def check(it, bank, algo, lint, path=None):
     refs = [ref for field in ("facts", "sources") if isinstance(it.get(field), list)
             for ref in it[field]]
     backing = claim_backing(refs, bank, algo)
-    fails.extend(number_fails(both, backed_numbers(refs, bank, algo), algo, backing))
+    fails.extend(number_fails(text, backed_numbers(refs, bank, algo), algo, backing, image_text=img))
     if IMAGE_FMT.search(fmt):
         ip = it.get("image_path")
         if not ip or not Path(str(ip)).expanduser().exists():

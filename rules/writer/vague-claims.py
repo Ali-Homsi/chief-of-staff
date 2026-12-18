@@ -95,22 +95,25 @@ RESULTS = {unit: unit + " " + unit + "s" for unit in (
     "subscriber install sale signup user customer click download view like follower impression bookmark "
     "attempt lead client repost quote comment").split()}
 RESULTS.update(reply="reply replies", dollar="usd dollar dollars", revenue="revenue", mrr="mrr", arr="arr")
+RATIO_ONLY = ["reach", "engagement", "growth"]
 ALIASES = {alias: key for key, names in {**DURATIONS, **RESULTS, 'percent':'% percent', 'time':'time times'}.items()
            for alias in names.split()}
 UNIT = "|".join(sorted(ALIASES, key=len, reverse=True))
 QUALIFIER = r'(?:(?:more|new|paying|verified|total)\s+){0,2}'
-RESULT = '|'.join(alias for alias, unit in ALIASES.items() if unit in RESULTS)
+RESULT = '|'.join([alias for alias, unit in ALIASES.items() if unit in RESULTS] + RATIO_ONLY)
 SPELLED = (r'(?:(?:' + '|'.join(TENS) + r')(?:[- ](?:one|two|three|four|five|six|seven|eight|nine))?|'
            + '|'.join(w for w in WORDS if w not in ('half', 'twice', 'thrice')) + ')')
 DIGITS = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?'
 OPERAND = rf'(?:{DIGITS}|{SPELLED}(?=[- ]))'
 FACTOR = rf'(?:twice|thrice|{OPERAND}(?:(?<=\d)\s*x|\s+times))'
 SPEED = re.compile(rf'(?:(?P<half>half)\s+the\s+time|(?:(?P<special>twice|thrice)|'
-                   rf'(?P<operand>{OPERAND})(?:(?<=\d)\s*x|\s+times))\s+(?:as fast|as quick|faster|quicker|speed))', re.I | re.ASCII)
+                   rf'(?P<operand>{OPERAND})(?:(?<=\d)\s*x|\s+times))\s+(?:as\s+(?:fast|quick)|faster|quicker|(?:your\s+)?speed))', re.I | re.ASCII)
 # Ordered alternatives consume a whole factor before a shorter count can match.
 MATCH = re.compile(
     rf'(?<![\w.])(?:{SPEED.pattern}|'
-    rf'(?P<factor>{FACTOR})\s+(?:(?:as many|your)\s+)?(?P<metric>{QUALIFIER}(?:{RESULT}))|'
+    rf'(?P<factor>{FACTOR})(?:\s+(?:(?:as\s+many|your)\s+)?(?P<metric>{QUALIFIER}(?:{RESULT}))|'
+    # Unknown outcomes are ratios with no usable unit. Only bare x retains speed shorthand.
+    rf'(?<=x)(?:\s+|[-/])\w+|\s+(?:your|as\s+many|more))|'
     rf'(?P<plain_factor>{DIGITS})\s*x|'
     rf'(?:(?P<number>{OPERAND})[- ]*)?(?P<scale>hundreds?|thousands?|millions?)'
     rf'(?:[- ]+(?P<scaled_unit>{QUALIFIER}(?:{UNIT})))?|'
@@ -131,15 +134,20 @@ def number(word, scale=''):
     return raw.rstrip('0').rstrip('.') if '.' in raw else raw
 
 
+def _claim_spaces(text):
+    # Keep the ASCII token grammar and a one-to-one mapping to the original offsets.
+    return re.sub(r'[^\S\r\n]', ' ', text)
+
+
 def speed_value(span):
-    m = SPEED.fullmatch(span.strip())
+    m = SPEED.fullmatch(_claim_spaces(span.strip()))
     if not m:
         raise ValueError('invalid speed factor')
     return number(m['operand'] or m['special'] or m['half'])
 
 
 def claims(text):
-    for m in MATCH.finditer(text):
+    for m in MATCH.finditer(_claim_spaces(text)):
         unit = ''
         if m['operand'] or m['special'] or m['half'] or m['plain_factor']:
             value = number(m['plain_factor']) if m['plain_factor'] else speed_value(m.group())
@@ -155,7 +163,7 @@ def claims(text):
         raw = m['metric'] or m['unit'] or m['scaled_unit']
         if raw:
             *qualifiers, last = raw.lower().split()
-            canonical = ALIASES[last]
+            canonical = last if last in RATIO_ONLY else ALIASES[last]
             unit = ' '.join([q for q in qualifiers if q not in ('more', 'total')] + [canonical])
             if canonical in DURATIONS:
                 kind = 'duration'
@@ -172,7 +180,7 @@ def claims(text):
             if re.search(r'\b(?:last|past|next|previous)\s+$', text[:m.start()], re.I) and (
                     kind == 'duration' and operand.isdigit() and Decimal(operand) <= 10):
                 continue
-        yield Claim(m.start(), m.end(), m.group(), value, kind, unit)
+        yield Claim(m.start(), m.end(), text[m.start():m.end()], value, kind, unit)
 
 
 def evidence(raw):
@@ -184,7 +192,7 @@ def evidence(raw):
     if bare:
         return number(*bare.groups()), 'bare', ''
     parsed = next(claims(raw), None)
-    if parsed and parsed.span == raw:
+    if parsed and parsed.span == raw and (parsed.kind != 'ratio' or parsed.unit):
         return parsed.key
     return None
 
@@ -232,6 +240,16 @@ CLAIM_CASES = [
     ('twenty paying users', '20 paying users', ('20 installs', '20 users', '20')),
     ('20 paying users', '20 paying users', ('20 installs', '20 users', '20')),
     ('twice as many installs', '2x installs', ('2 installs', '2x speed', '2x users', '2')),
+    ('10x your reach', '10x reach', ('10x speed', '10x', '10', '10 reach', '10x views')),
+    ('10x\u00a0your\u202freach', '10x reach', ('10x speed', '10x', '10x engagement')),
+    ('10x\u2009your\tspeed', '10x speed', ('10x reach', '10')),
+    ('10x as\u202f many installs', '10x installs', ('10x speed', '10 installs')),
+    ('10x as\t fast', '10x speed', ('10x reach',)),
+    ('10x growth', '10x growth', ('10x speed', '10x engagement')),
+    ('10x engagement', '10x engagement', ('10x speed', '10x reach')),
+    ('10x more views', '10x views', ('10x speed', '10 views')),
+    ('10x your speed', '10x', ('10x reach', '10')),
+    ('10x', '10x speed', ('10x reach', '10')),
     ('twice as fast', '2x speed', ('2 customers', '2')),
     ('ten times faster', '10x', ('10 users',)),
     ('3x faster', '3x speed', ('3 users',)),
@@ -246,8 +264,25 @@ CLAIM_CASES = [
 ]
 
 
+UNKNOWN_RESULTS = ('10x\u00a0your\u202fpipeline',
+                   '10x your pipeline', '10x conversions', '10x more deals', 'ten times your impact')
+
+
 def selfcheck():
     assert speed_value("six times faster") == "6"
+    for gap in ('\t', '\u00a0', '\u2009', '\u202f', '\u3000', '  ', '\n'):
+        phrase = f'10x{gap}your{gap}reach'
+        assert list(claims('See ' + phrase + '.')) == [Claim(4, 4 + len(phrase), phrase, '10', 'ratio', 'reach')]
+        assert not find_vague_claims(phrase, {'10x reach'})
+        assert find_vague_claims(phrase, {'10x speed'})
+        assert evidence(f'10x{gap}reach') == ('10', 'ratio', 'reach')
+    for prose in ('Try one growth experiment.', 'Choose one engagement tactic.', 'Use one reach estimate.'):
+        assert not find_vague_claims(prose), prose
+    assert find_vague_claims('one subscriber')
+    assert not find_vague_claims('one subscriber', {'1'})
+    for phrase in UNKNOWN_RESULTS:
+        assert not evidence(phrase), phrase
+        assert find_vague_claims(phrase, {'10x speed', '10x', '10', phrase}), phrase
     for phrase, good, wrong in CLAIM_CASES:
         assert find_vague_claims(phrase), phrase
         assert not find_vague_claims(phrase, {good}), (phrase, good)

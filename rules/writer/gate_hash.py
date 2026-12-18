@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 FIELDS = ('text', 'image_text', 'image_path', 'format', 'dashboard_format', 'hook', 'quote_url',
-          'why', 'sources', 'source_excerpt')
+          'why', 'facts', 'sources', 'source_excerpt')
 MODEL = 'commandcode/deepseek/deepseek-v4.1-flash'
 CHECKS = {
     'b': 'RYAN_HOOK_MATCH HOOK_PAYOFF ONE_POINT_CONCRETE_EXAMPLE ORIGINAL_VALUE_ADD VOICE_AND_CORRECTIONS NATURAL_CLOSER PUBLIC_SAFE'.split(),
