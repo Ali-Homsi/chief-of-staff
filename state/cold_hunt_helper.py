@@ -71,8 +71,18 @@ GROK_EXPORT = REPO / "scripts/grok_export.py"
 SCHEMAS_PATH = REPO / "docs/grok/schemas.v1.json"
 
 ALI_FOLLOWERS = 1312
-OFF_NICHE_HANDLES = {"ai_screening", "jbfinancebull", "armandaspuckus", "offxaii", "ali_homsi"}
+OFF_NICHE_HANDLES = {"ai_screening", "jbfinancebull", "armandaspuckus", "offxaii", "ali_homsi", "chadappdev"}
 COS_BOT = "vps-cos"
+
+
+def _handle_key(value) -> str:
+    """Comparable parent-author handle: trimmed, optional leading @ removed, lowercased."""
+    text = str(value or "").strip()
+    if text.startswith("@"):
+        text = text[1:].strip()
+    return text.lower()
+
+
 # Ali works in Damascus (UTC+3) and the burner day rolls over there, so the daily filenames must use that date,
 # never the server's local date (CET), or a wave that straddles midnight lands in two different files.
 DAMASCUS = datetime.timezone(datetime.timedelta(hours=3))
@@ -535,7 +545,7 @@ def run_search_and_filter(
                 stats["leaked"] += 1
                 continue
 
-        if tid in excl_ids or al in OFF_NICHE_HANDLES:
+        if tid in excl_ids or _handle_key(author) in OFF_NICHE_HANDLES:
             stats["excluded"] += 1
             continue
         if tid in seen_ids:
@@ -992,6 +1002,8 @@ def build_cold_item(draft: dict, cand: dict, node: dict, defs: dict):
     tid = str(cand.get("tweet_id") or draft.get("tweet_id") or "")
     author = (cand.get("author") or draft.get("author") or "").lstrip("@")
     who = f"{tid or '?'} @{author or '?'}"
+    if _handle_key(author) in OFF_NICHE_HANDLES:
+        return None, f"{who}: the parent author is excluded, held (Ali cannot reply to this account)"
     opt_node = node.get("opt") or {}
     text_cap = int(node["req"]["text"]["max"])
     parent_text = cand.get("text")
@@ -2116,12 +2128,12 @@ def parse_cold_bundle(doc, now, exclude_ids, max_age_h):
     kept, held, held_ids = [], 0, []
     for tid in order:
         e = by_tid[tid]
-        al = str(e.get("author") or "").lower()
+        al = _handle_key(e.get("author"))
         if tid in exclude:
             drops["excluded"] += 1
             continue
         if al and al in OFF_NICHE_HANDLES:
-            drops["excluded"] += 1          # Ali and the off-niche handles, case-insensitively
+            drops["excluded"] += 1          # Ali and the off-niche handles, normalized and case-insensitive
             continue
         if e.get("reply_settings") not in REPLY_SETTINGS_OK:
             drops["reply_settings"] += 1
@@ -3308,7 +3320,7 @@ def select_candidates(
         if not tid:
             continue
         author = str(c.get("author") or "").lstrip("@")
-        if tid in excl or author.lower() in OFF_NICHE_HANDLES:
+        if tid in excl or _handle_key(author) in OFF_NICHE_HANDLES:
             drops["dropped_excluded"] += 1
             continue
         if tid in seen_tids:
@@ -3802,6 +3814,22 @@ expectation raises AssertionError.
             ["90011", "90010"]
         assert tone_doc["70002"]["unread"] is True and tone_doc["70003"]["unread"] is True
         assert cand_doc["candidates"][1]["reply_samples"], "a read thread must reach the candidate"
+        # Excluded parent authors match case-insensitively with an optional @ and spaces, and only the parent
+        # author is filtered: a mention or a quoted author is never a reason to drop a post.
+        chad_rows = [
+            _bp(80, author="@ChadAppDev", replies=0),
+            _bp(81, author="chadappdev", replies=0),
+            _bp(82, author=" @ChadAppDev ", replies=0),
+            _bp(83, author="reader", replies=0, text="a parent mentioning @ChadAppDev is allowed"),
+            _bp(84, author="reader", replies=0, quoted={
+                "author": "@ChadAppDev", "text": "quoted text",
+                "url": "https://x.com/ChadAppDev/status/70085"}),
+            _bp(85, author="chadappdev_fan", replies=0),
+        ]
+        chad_doc, _chad_tone, chad_rep = parse_cold_bundle(_bundle(chad_rows), now_b, set(), 12.0)
+        assert {c["tweet_id"] for c in chad_doc["candidates"]} == {"70083", "70084", "70085"}, \
+            chad_doc["candidates"]
+        assert chad_rep["drops"]["excluded"] == 3, chad_rep["drops"]
         tone_file_b = tmp / "tone-b.json"
         _atomic_write_json(tone_file_b, tone_doc)
         assert load_tone_doc(tone_file_b)[0] is not None
@@ -4443,6 +4471,17 @@ expectation raises AssertionError.
         ok_item, why_none = build_cold_item(draft_c, base_cand, node_c, defs_c)
         assert ok_item is not None and why_none is None
         assert ok_item["draft"] == draft_c["draft"]
+        for excluded_author in ("@ChadAppDev", "chadappdev", " @ChadAppDev "):
+            blocked_item, why_blocked = build_cold_item(
+                draft_c, dict(base_cand, author=excluded_author), node_c, defs_c)
+            assert blocked_item is None and "excluded" in why_blocked, (excluded_author, why_blocked)
+        mention_cand = dict(base_cand, text="a parent mentioning @ChadAppDev is fine")
+        mention_item, why_mention = build_cold_item(draft_c, mention_cand, node_c, defs_c)
+        assert mention_item is not None and why_mention is None, why_mention
+        quoted_chad = dict(base_cand, quoted={"author": "@ChadAppDev", "text": "quoted text",
+                                             "url": "https://x.com/ChadAppDev/status/82002"})
+        quoted_item, why_quoted_chad = build_cold_item(draft_c, quoted_chad, node_c, defs_c)
+        assert quoted_item is not None and why_quoted_chad is None, why_quoted_chad
         assert build_cold_item(dict(draft_c, draft="Try this\x0bstep"), base_cand, node_c, defs_c)[0] is None
         assert build_cold_item(draft_c, dict(base_cand, text="x" * 30001), node_c, defs_c)[0] is None
         many_media = dict(base_cand, media=[{"kind": "photo", "src": f"https://pbs.twimg.com/media/{i}.jpg"}

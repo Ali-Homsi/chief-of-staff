@@ -51,6 +51,7 @@ COLD_BREAKOUT_LIST_ID = "2126784361575899343"  # rules/reply-bot/breakout-list.m
 COLD_MANUAL_QUERY = "from:Ali_Homsi is:reply"
 COLD_ALI_HANDLE = "Ali_Homsi"
 COLD_OFF_NICHE_HANDLES = ["ai_screening", "ali_homsi", "armandaspuckus", "jbfinancebull", "offxaii"]
+COLD_EXTRA_OFF_NICHE_HANDLES = ["chadappdev"]  # cold-only: idea_roster keeps its existing eligibility
 COLD_WATCHLIST = DIR / "rules" / "competitors" / "watchlist.md"
 COLD_LANES = DIR / "rules" / "reply-bot" / "lanes.json"
 COLD_SNAPSHOT = DIR / "rules" / "reply-bot" / "cold-reply-exclusions-2026-12-06.json"
@@ -935,7 +936,7 @@ def build_cold_bundle(rid, watchlist, lanes, exclude_ids, options, followup=None
         raise ValueError("two discovery specs share one key")
     gate1 = {"max_age_h": opts["max_age_h"], "fresh_h": 3, "min_vph": 100, "min_eng": 2, "ratio": 0.3,
              "ratio_window_h": 6, "dead_age_h": 1, "dead_views": 100, "ali_handle": COLD_ALI_HANDLE,
-             "off_niche_handles": list(COLD_OFF_NICHE_HANDLES),
+             "off_niche_handles": list(COLD_OFF_NICHE_HANDLES) + list(COLD_EXTRA_OFF_NICHE_HANDLES),
              "max_thread_candidates": opts["max_thread_candidates"],
              "replies_per_thread": opts["replies_per_thread"],
              "max_api_reads": opts["max_api_reads"], "require_full_expansions": True}
@@ -2059,7 +2060,9 @@ def _cold_bundle_selfcheck():
     manual = [d for d in payload["discovery"] if d["key"] == "manual"][0]
     assert manual["query"] == COLD_MANUAL_QUERY
     g = payload["gate1"]
-    assert g["ali_handle"] == COLD_ALI_HANDLE and g["off_niche_handles"] == COLD_OFF_NICHE_HANDLES
+    assert g["ali_handle"] == COLD_ALI_HANDLE and g["off_niche_handles"] == \
+        list(COLD_OFF_NICHE_HANDLES) + list(COLD_EXTRA_OFF_NICHE_HANDLES)
+    assert "chadappdev" in g["off_niche_handles"] and "chadappdev" not in COLD_OFF_NICHE_HANDLES
     assert g["max_age_h"] == 12 and g["require_full_expansions"] is True and g["replies_per_thread"] == 6
     assert g["max_api_reads"] == 50
     assert "target" not in g and "target" not in payload  # local progress metadata only
