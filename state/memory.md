@@ -220,3 +220,12 @@ X reads now go through Monid first and the burner lane only as a fallback. One e
 **How** v3.1 signs live gate receipts, binds reviewed image bytes and sources, rechecks all modes and requires explicit approval at push. Tightened claims, quotes and Ryan hooks. Added isolated live diagnostics and dashboard draft IDs for new cards and replacements.
 
 **Follow-up** Keep manual review active pending green checks, independent reviews and Ali lifting the pause.
+- 2026-12-18: Ali approved merging Cold Replies v3 after reviewing the dashboard batch.
+
+## 2026-12-18 - Cold Replies v3
+
+**What** Cold replies use topic-specific context, verified writing and explicit feedback. The reply helper requires thread evidence and passing A, B and C receipts before submission. Unedited approvals stay out of voice learning.
+
+**How** Rebased t3/8a73637d from 5aa3417 onto 7ee3fc1. The rebased changes are 7cd55a3, 24d32a5 and dc260b2. Start at rules/replies/REPLY-ROUTER.md and use the certification commands in rules/cold-reply-search.md. Batch vps-cos-cold-20261218T155426-a34a-p1 contained 11 verified dashboard drafts. The positive batch feedback does not mark those drafts as Ali-authored.
+
+**Follow-up** The separate x-creation importer patch remains unapplied. The test recovered 109 unassigned replies from direct parent IDs in a local copy. The bridge still needs that mapping fix.
