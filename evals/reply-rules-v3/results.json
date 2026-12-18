@@ -1,0 +1,122 @@
+[
+  {
+    "A": "FAIL",
+    "B": "skip",
+    "C": "skip",
+    "reason": "FAIL 2133864856663080977: generic model behavior question"
+  },
+  {
+    "A": "FAIL",
+    "B": "skip",
+    "C": "skip",
+    "reason": "FAIL 2133864895154393451: unsolicited troubleshooting on a demo"
+  },
+  {
+    "A": "FAIL",
+    "B": "skip",
+    "C": "skip",
+    "reason": "FAIL 2133864931543888023: multi-step QA scenario unsupported by demo"
+  },
+  {
+    "A": "FAIL",
+    "B": "skip",
+    "C": "skip",
+    "reason": "FAIL 2133861789209374737: unavailable fact"
+  },
+  {
+    "A": "FAIL",
+    "B": "skip",
+    "C": "skip",
+    "reason": "FAIL 2133868101636596104: speculative either-or question without parent alternatives"
+  },
+  {
+    "A": "PASS",
+    "B": "FAIL",
+    "C": "skip",
+    "reason": "B: CONVERSATIONAL_FIT The parent's point is that he beat a 4.3 rejection and is now live. This reply never acknowledges the win; it leads with Ali's own rejection and build count and turns the exchange into a review-process question."
+  },
+  {
+    "A": "PASS",
+    "B": "FAIL",
+    "C": "skip",
+    "reason": "B: WHO_IS_SPEAKING STFUnion is a news sharer passing along an Elon update, not a Grok Bot engineer; Ali is asking them to decompose internal model-vs-tooling latency they have no knowledge of."
+  },
+  {
+    "A": "PASS",
+    "B": "FAIL",
+    "C": "skip",
+    "reason": "B: CONVERSATIONAL_FIT The parent's point is a trust complaint about a usage system changing overnight; the draft only asks which of two reported symptoms occurs, which ducks the trust argument and asks the news author to resolve individual user reports."
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "FAIL",
+    "B": "skip",
+    "C": "skip",
+    "reason": "FAIL 2133864856663080977: speculative either-or question without parent alternatives"
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "FAIL",
+    "B": "skip",
+    "C": "skip",
+    "reason": "FAIL 2133864895154393451: tell T07 filler words (actually, actually); cut them"
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  },
+  {
+    "A": "PASS",
+    "B": "PASS",
+    "C": "PASS",
+    "reason": ""
+  }
+]

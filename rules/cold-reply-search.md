@@ -82,7 +82,7 @@ The other 38 lanes (including `topup-2026-11-29`, `claude-code-codex-gemini-cli`
 
 - **Author exclusion, Ali, Dec 16 Damascus.** Never suggest cold replies to @AI_Screening. Ali explicitly excluded this author in a dashboard dismissal. Apply this across every source, including watchlist, discovery lanes and carried candidates.
 
-- Skip model showcase previews, including side-by-side demo renders, per Ali's Dec 14 dismissal. See reply-bot/learned-preferences.md.
+- Skip model showcase previews, including side-by-side demo renders, per Ali's Dec 14 dismissal. See replies/REPLY-ROUTER.md.
 
 - **Gate 2, value-add only:** keep a post only if a reply can add real insight, a practical step, a number or an example. Drop generic cheerleading, congrats, simple agreement, sponsored or promo threads, "connect"/"who wants access" bait, memes, jokes, politics or misleading claims, news with no opening, off-niche posts (finance, GDP, stocks, ecommerce/tax: e.g. @jbfinancebull, @ArmandasPuckus, @offxaii were dropped).
 - **Mutuals/pod pattern:** drop posts whose engagement is mostly mutual replies (pod/connect-farming patterns).
@@ -94,21 +94,13 @@ The other 38 lanes (including `topup-2026-11-29`, `claude-code-codex-gemini-cli`
 - **Full parent posts, quotes and cards (Ali, Dec 14 Damascus).** Capture the complete post and quoted text from the same IDs. Prefer the full note over a shortened timeline excerpt, expand t.co links and include the quoted object and up to 4 media per card. The dashboard owns the Read me preview. Never trim a source to the old 1,000-character limit. Compare the source with the full sanitized item from build_cold_item, since dry-run only prints the first 4,000 characters of the envelope. Hold any clipped item. Check the actual encoded size of each envelope against 512 KiB and split oversized batches without shortening posts.
 - **Before every cold push, including Grok Bot searches (Ali, Dec 14 Damascus).** Verify attachments for every selected ID, even when note text omits the media link. Missing fields in a search response mean unknown. Batch-fetch the full posts, referenced quotes, author avatars, expanded URLs, link titles/descriptions and media via the connected Grok Bot X API first. Resolve gaps per RULES.md section 19. Keep the actual photos, GIFs and video posters, quote author/text/URL and link previews in the helper's media, quoted and card fields through selection. Check the rendered payload per ID with push-cold --dry-run and compare its rich count with the source before pushing. If any expected field is missing, hold or replace that candidate and fix the mapping. A bare t.co link is insufficient. Verify the import counts and report any display gaps. Duplicate imports skip existing cards and a redraft only changes draft text. The one-time Dec 14 database repair grants no standing access.
 - **Replies sent directly through X.** Review the existing bundle's `manual_replies` independently of dashboard cards. Match by reply ID and direct parent ID. Skip already answered parents even if a card remains open. Apply RULES.md section 5 before learning from a direct reply.
-- **Standing learning loop, Ali, Dec 16 Damascus.** Before every batch and between waves, check explicit steering, rejection reasons and verified manual contributions under RULES.md section 5. Match parent, sent text and all draft versions by ID. The bridge's `manual_replies` includes approved AI drafts. Never learn from approvals, unchanged redrafts, cosmetic differences or unverified text. Save only attributable new insights and direct feedback in `reply-bot/learned-preferences.md`. A topic skip applies to that topic alone. If history is incomplete, report the gap and skip uncertain samples. Continue the hunt.
+- **Standing learning loop, Ali, Dec 16 Damascus.** Before every batch and between waves, check explicit steering, rejection reasons and verified manual contributions under RULES.md section 5. Match parent, sent text and all draft versions by ID. The bridge's `manual_replies` includes approved AI drafts. Never learn from approvals, unchanged redrafts, cosmetic differences or unverified text. Save only attributable new insights and direct feedback through `state/reply_learn.py sync`. A topic skip applies to that topic alone. If history is incomplete, report the gap and skip uncertain samples. Continue the hunt.
 
 ## 6. Drafting side (what changes what is suggested)
 
-Before selecting and pushing each wave, run the [Monday reply quality check](replies/REPLY-RULES.md) across the entire hunt, including prior waves. If the post gives no natural opening after reading the thread, use another fresh qualifying parent. Do not spend another request or recycle a previous post to fill a slot.
+Before each wave, load [the reply router](replies/REPLY-ROUTER.md), voice, one intent leaf and each candidate pack. Check prior waves for repetitive moves.
 
-Full text in `rules/reply-bot/reply-rules.md`, `learned-preferences.md`, `numbers-bank.md`. Run `rules/reply-bot/lint-drafts.py` on every batch. Short version:
-
-- **Tone match:** before drafting on a post that already has replies, read those replies (one conversation search, about 1 X read), find the direction and register, match it, never echo or copy another reply, never recap the post. Keep the tone-match count in the batch log.
-- **The 6 reply types, tagged and mixed:** number, example, missing step, respectful disagree, question, one-liner. Put `type: <name>` in `note`. No more than about 40% of one type per batch. A question at most about 1 in 3 drafts.
-- **Numbers only from `reply-bot/numbers-bank.md`** for number and example types. If nothing there fits, switch type. Never invent or round up. Never quote current Pura / Superwall / RevenueCat / MRR / campaign download figures (private until Ali posts them).
-- **Banlist:** no hype opener with "!", no "people skim/skip/miss" frames, no "the X part/step/bit" frames, no "not X, it's Y", no "here's the thing", no hashtags, no self-promo links, no follow CTA, no private goals, no "<thing> tax" frames, no "step ... is the one that gets skipped".
-- **HARD BAN:** "I'd <verb>", "i'd", "I would", "I wouldn't", "if I were you", "I'd probably", "I'd argue". State the tip or observation directly.
-- **No em dashes or en dashes.** Use "..", a comma or a period. Casual, mostly lowercase openings, short, spoken.
-- Output item for `grok.cold.v1`: `tweet_id`, `author`, `text`, `created_at`, metrics, `followers`, `draft`, `note` = `<source> | outlier: <metrics> | tone: .. | type: ..`. Metrics shown compact (14.6k, 1.2M). Normally Copy Humanizer polishes before the drop; the VPS CoS drafts itself and never drops to the dashboard without Ali's `/push`.
+Use the six dashboard types, tone evidence and public bank facts as directed by the router.
 
 ## 7. How the VPS Chief of Staff can run the same search itself
 
@@ -134,7 +126,7 @@ Full text in `rules/reply-bot/reply-rules.md`, `learned-preferences.md`, `number
      --tone-file "$R/tones.json" --out-dir "$R/slices" --workers 4
    ```
    `slice-pool` filters to evidence-ready candidates, keeps same-author rows in the same slice so parallel workers never collide on an author, and writes `slice-1.json..slice-N.json`.
-4. **Parallel Gate 2 + draft + gate + push:** dispatch 3 to 4 parallel drafting workers (one slice each). Each worker applies Gate 2, drafts all qualifying posts (5 versions, `pick_why`, restored voice, full attachment & tone verification), runs `rules/replies/gate-replies.sh <drafts.json> <slice-k.json>`, and pushes immediately with `python3 -B state/cold_hunt_helper.py push-cold <slice-k.json> <drafts.json> --tone-file "$R/tones.json"` (`record_pushed_exclusions` is flock-locked for safe concurrent pushes). Keep all qualifying surplus. Run one final `grok_export.py` check after workers complete and report accepted counts and any shortfall.
+4. Apply Gate 2 to each author group. Run the v3 router and certification workflow below on each slice. Keep qualifying surplus. Verify accepted counts with the exporter.
 
 After 15 minutes or new manual activity, hold anything whose freshness and unanswered status cannot be established locally. No extra `grok-fetch`, teammate request or automatic new hunt to fill a gap. Carry eligible unresolved IDs into the next requested bundle when Ali asks. These instructions override the older wave and retry procedures for Option B.
 
@@ -215,9 +207,9 @@ On the VPS first use `cosctl.py grok-fetch --conversation-id <id>` or `--replies
 
 Fallback procedure, inside the burner budget (up to 12 reads per rolling 10 minutes with a 15s gap since Dec 7, 30 actions reserve, 100 a day; sections 13 and 14):
 1. After Gate 1 and Gate 2, run `python3 ~/cos-agent/state/cold_hunt_helper.py replies <candidates.json>`. It reads replies for up to 8 posts per read with the query `(conversation_id:A OR conversation_id:B ...) filter:replies` and saves the top replies per post (by likes) in `state/cold-replies-<date>.json`. 30 candidates need about 4 reads, and a wave of 10 needs 1 to 2. Posts with 0 replies need no read.
-2. Hand each post's saved replies to the drafter (the `pi` DeepSeek agents) together with the post. The drafter first writes a one-line tone note per post (what people say, how formal, how long, any shared joke or angle), then the reply, which must fit that register and differ from every sample reply.
+2. Give the drafter the saved direct replies with the post. Record tone and direction before drafting.
 3. Each draft's `note` must read `tone: read | <direction in 6 words>` or `tone: no replies`. `tone: not read` blocks the push.
-4. Human reply angles: from the saved replies, name which angles are already taken (praise, question, own story, disagreement) and draft a different one. Prefer a reply type none of the sampled replies used.
+4. Read other replies for room tone and general direction. Sharing their direction is fine. Give your own take or add something missed. Never copy or lightly paraphrase an existing reply.
 5. If the search operator returns nothing for a post that has replies (X may ignore `conversation_id:`), try once with `x tweet <id>` for that post, otherwise drop the post from the batch. Never fake a tone read. The helper marks such a post `unread` in `state/cold-replies-<date>.json` and `push-cold` refuses it. It retries an `unread` thread at most twice (batch 8 can crowd a busy thread out), then stops retrying and says so. **A post with replies needs positive proof of a read**: either a real entry in the tone file, or a hand read recorded with `python3 ~/cos-agent/state/cold_hunt_helper.py tone-read <tweet_id> "<direction>"`. A `tone: read` note inside the draft is NOT proof and is no longer accepted on its own, because anyone can type it without reading anything. `push-cold` also refuses a note of `tone: no replies` when the post actually has replies, refuses a tone file that is missing or is not a tone document (a candidates or pool file does not count), and takes `--tone-file FILE` when a wave's tone lives somewhere else. `--allow-no-tone` remains the deliberate, whole-batch override.
 6. Report per batch: posts with replies, replies read, "tone-matched N of M", reads spent, burner actions left.
 
@@ -225,7 +217,7 @@ Budget reality: the tone read is the biggest cost of a batch. At 8 posts per rea
 
 ## 14. Fast wave-of-10 VPS workflow (Dec 7, 2026)
 
-This section adds speed only. **Every rule above stays 100% intact and nothing here overrides it:** Gate 1 (`<3h` age, `views >= 0.3 * followers * min(age_h/6, 1)`, `100+ vph`, `2+ eng`, dead rule `>=1h and <100 views`), Gate 2 value-add, the `<15m` and 2x-10x boosts and the section 11.6 tier order, the mandatory existing-replies tone check (`tone: read`, `tone: not read` refused, and now `unread` refused too), the 6 reply types, `numbers-bank.md`, `lint-drafts.py`, `fact-check-drafts.py`, `REPLY-RULES.md`, Grok Bot X API first, Monid second, burners last (section 7), and `COS_BURNER_RESERVE=30`. The old 3-hour hunt was the limiter, not the rules, and this replaces only the limiter and the bookkeeping.
+This section adds speed only. **Every rule above stays 100% intact and nothing here overrides it:** Gate 1 (`<3h` age, `views >= 0.3 * followers * min(age_h/6, 1)`, `100+ vph`, `2+ eng`, dead rule `>=1h and <100 views`), Gate 2 value-add, the `<15m` and 2x-10x boosts and the section 11.6 tier order, the mandatory existing-replies tone check (`tone: read`, `tone: not read` refused, and now `unread` refused too), the 6 reply types, `numbers-bank.md`, `lint-drafts.py`, `fact-check-drafts.py`, `REPLY-ROUTER.md`, Grok Bot X API first, Monid second, burners last (section 7), and `COS_BURNER_RESERVE=30`. The old 3-hour hunt was the limiter, not the rules, and this replaces only the limiter and the bookkeeping.
 
 ### 14.1 What got faster
 1. **Paced burner cap (`cosctl.py`):** 12 reads per rolling 10 minutes with a 15s minimum gap, auto-slept, `x status` exempt. Still bounded by the 100/day shared cap and the 30-action reserve. A refuse is said up front, before a slot is spent, when the reserve is gone or a burner is not `ok`. Monid is not paced (no browser to serialise); its limit is the hourly cap and the balance floor, and `x status` shows both.
@@ -244,10 +236,16 @@ Start with the Grok bridge under sections 7 and 13. Network examples in this cad
 3. `python3 ~/cos-agent/state/cold_hunt_helper.py select --limit 10 --out state/wave1.json` and read the drop counts. An empty result is an error to explain, not a wave.
 4. Gate 2 by hand on the wave.
 5. `python3 ~/cos-agent/state/cold_hunt_helper.py replies state/wave1.json` for tone. If a post comes back `NOT READ`, read that one with `x tweet <id>`, record it with `tone-read <id> "<direction>"`, or drop it. Never draft a post whose tone was not read, and remember that a `tone: read` note in the draft is not accepted as proof.
-6. Draft, then `rules/replies/gate-replies.sh <drafts.json> <candidates.json>`.
+6. Follow [the router](replies/REPLY-ROUTER.md) and certify the final wave as described below.
 7. Ali's request for candidates is standing approval to `push-cold` with drafts after all gates pass (Dec 14 Damascus, rules/RULES.md). Do not ask again. The accepted IDs are recorded so wave 2 skips them.
 8. A pool that is not from this hour is not a pool. `select` on yesterday's file drops almost everything as stale and that is correct, so search and select belong in the same sitting.
 
-## Stanley copywriting bible (Ali, Dec 8, 2026, wins copywriting conflicts except Ali's stricter bans)
+## Certification
 
-Cold-reply drafts follow the bible: 5 versions per reply (`versions_n: 5`, `pick_why`), the 12 AI tells check, only details Ali gave, one concrete thing from the target post, no `[placeholder]` blanks, end on a plain fact. Gate: `replies/gate-replies.sh` (`lint-replies.py` calls `copybible.py`). Canonical rules: `archive/post-rules-v2/stanley-copywriting-bible.md` (also at `rules/archive/post-rules-v2/stanley-copywriting-bible.md` on the box and xvps); story bible: `rules/writer/story-bible.md`. Source: https://x.com/stanleybystan/status/2129954372952244384 .
+Run these commands on the same saved inputs. Only the final command submits an authorized wave.
+
+```sh
+python3 -B state/reply_gate_runner.py --drafts drafts.json --candidates slice.json --tone-file tones.json --gate-dir state/reply-receipts
+rules/replies/gate-replies.sh drafts.json slice.json --tone-file tones.json --gate-dir state/reply-receipts
+python3 -B state/cold_hunt_helper.py push-cold slice.json drafts.json --tone-file tones.json --gate-dir state/reply-receipts
+```

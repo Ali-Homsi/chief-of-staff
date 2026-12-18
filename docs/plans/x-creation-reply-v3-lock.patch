@@ -1,0 +1,58 @@
+--- a/scripts/grok_drop.py
++++ b/scripts/grok_drop.py
+@@ -109,4 +109,11 @@
+         raise Refused("not a JSON object")
+     schema = doc.get("schema")
++    if schema == "grok.cold.v1" and doc.get("bot") == "vps-cos":
++        try:
++            sys.path.insert(0, str(Path.home() / "cos-agent/state"))
++            import reply_gate_runner
++            reply_gate_runner.verify_envelope(doc)
++        except Exception as exc:
++            raise Refused("cold v3 certification refused: " + type(exc).__name__) from None
+     if not isinstance(schema, str) or not SCHEMA_RE.fullmatch(schema):
+         raise Refused("schema is not grok.<ideas|outliers|replies|cold|clips|episodes|pura_proposals>.v1")
+--- a/scripts/cos_redraft.py
++++ b/scripts/cos_redraft.py
+@@ -122,5 +122,5 @@
+     """(row, None) for an own or cold reply a redraft may rewrite, else (None, one-line refusal)."""
+     row, err = _ro_query(
+-        "SELECT c.tweet_id, c.kind, c.status, c.text, c.root_text, c.author, c.quoted, c.card, c.grok_item,"
++        "SELECT c.tweet_id, c.kind, c.status, c.text, c.root_text, c.author, c.replies, c.quoted, c.card, c.grok_item,"
+         " (SELECT d.text FROM drafts d WHERE d.tweet_id = c.tweet_id AND d.skip_reason IS NULL"
+         " AND d.error IS NULL AND d.text IS NOT NULL ORDER BY d.id DESC LIMIT 1) AS current_text"
+@@ -453,11 +453,28 @@
+     own = row["kind"] == "own_reply"
+     steer = (steer or "").strip()
+-    text, served, err = _generate(SYSTEM + _load_rules("reply", rules_dir), _reply_prompt(row, own, steer),
+-                                  MAX_REPLY_CHARS, rules_dir, caller)
+-    if text is None:
+-        return False, err
++    if own:
++        text, served, err = _generate(SYSTEM + _load_rules("reply", rules_dir), _reply_prompt(row, own, steer),
++                                      MAX_REPLY_CHARS, rules_dir, caller)
++        if text is None:
++            return False, err
++        note = steer[:MAX_NOTE_CHARS]
++    else:
++        try:
++            sys.path.insert(0, str(_rules_dir(rules_dir).parent / "state"))
++            import reply_gate_runner as gates
++            parent, tones, context = gates.redraft_context(row)
++            prompt = (context + "\nReturn only one JSON object with draft, type, facts, note, "
++                      "thoughts_explored and pick_why. Limit draft to 280 characters.")
++            draft = gates.pi_json(prompt, dict(parent=parent, rejected=row["current_text"], steer=steer))
++            text, served = draft["draft"], gates.gh.MODEL
++            if text.strip() == (row["current_text"] or "").strip():
++                return False, "cold v3 repeated the rejected draft"
++            stamp = gates.redraft_check(parent, tones, draft)
++            note = steer[:MAX_NOTE_CHARS - len(stamp) - 1] + " " + stamp
++        except Exception as exc:
++            return False, "cold v3 redraft refused: " + type(exc).__name__
+     item = {"id": _ext_id("reply"), "redraft": True, "tweet_id": str(tweet_id), "draft": text}
+-    if steer:
+-        item["note"] = steer[:MAX_NOTE_CHARS]  # a note over the schema limit would reject the whole item
++    if note:
++        item["note"] = note
+     ok, detail = _drop(_envelope("grok.replies.v1" if own else "grok.cold.v1", [item]), dropper)
+     if not ok:

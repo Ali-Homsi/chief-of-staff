@@ -15,7 +15,7 @@ and `push-cold` records every accepted tweet_id in state/cold-pushed-exclusions.
     python3 cold_hunt_helper.py select [--state FILE] [--limit 10] [--max-age-h 3.0] [--out FILE]
     python3 cold_hunt_helper.py replies <candidates.json> [--ids a,b,c] [--batch 8] [--out FILE]
     python3 cold_hunt_helper.py tone-read <tweet_id> "<direction>" [--replies N] [--out FILE]
-    python3 cold_hunt_helper.py push-cold <candidates.json> <drafts.json> [--dry-run] [--allow-no-tone] [--skip-fact-check] [--tone-file FILE]
+    python3 cold_hunt_helper.py push-cold <candidates.json> <drafts.json> [--dry-run] [--gate-dir DIR] [--tone-file FILE]
     python3 cold_hunt_helper.py unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE [--out-followup FILE] [--target 30] [--max-age-h 12] [--extra-exclude FILE]
     python3 cold_hunt_helper.py prep-exclude --out FILE [--window-h 48] [--inbox-dir DIR] [--since-days 3] [--skip-export]
     python3 cold_hunt_helper.py slice-pool <candidates.json> --out-dir DIR [--workers 4] [--tone-file FILE] [--include-unready]
@@ -25,9 +25,8 @@ replies (audit 2026-12-06): the existing-replies check. For every candidate with
 batch of up to 8 posts (query: (conversation_id:A OR conversation_id:B ...) filter:replies), groups the reply rows by
 the post they answer, and saves the top replies per post to state/cold-replies-<date>.json. The drafter reads that file
 to set the thread's tone ("tone: read"). It never posts anything and it stops when cosctl refuses a read.
-push-cold refuses a draft whose note says "tone: not read" (unless --allow-no-tone) and a draft that fails
-rules/reply-bot/fact-check-drafts.py (unless --skip-fact-check). A bundle wave (a candidates file with a
-bundle_id) refuses both overrides, because its own tone proof and fact check are what the bundle exists to prove.
+push-cold reruns Gate A and verifies registered B and C receipts before submission.
+Tone and fact overrides are disabled for all waves.
 
 push-cold builds grok.cold.v1 envelopes from the saved candidates + drafts and submits them through
 grok_drop.py --forced, in parts of at most the schema cap (50) and the 512 KiB wire size. It runs only when this
@@ -55,6 +54,8 @@ from pathlib import Path
 _ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(_ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(_ROOT_DIR))
+sys.path.insert(0, str(_ROOT_DIR / "state"))
+import reply_gate_runner as reply_v3
 from grok_bundle_adapter import adapt_cold_bundle, adapt_post_row, adapt_utc_iso
 
 STATE_DIR = Path("/home/xcreation/cos-agent/state")
@@ -707,7 +708,7 @@ def run_search_and_filter(
 
 # --- replies: the existing-replies (tone) check, one read per batch of up to 8 posts ---------------------
 
-FACTCHECK = Path("/home/xcreation/cos-agent/rules/reply-bot/fact-check-drafts.py")
+FACTCHECK = _ROOT_DIR / "rules/reply-bot/fact-check-drafts.py"
 
 
 def group_reply_rows(rows, roots):
@@ -2706,7 +2707,8 @@ def slice_pool(pool_doc: dict, *, workers: int = 4, tone_doc: dict | None = None
             if not ok_tone:
                 skipped_unread += 1
                 continue
-        eligible.append(c)
+        thread = (tone_doc or {}).get(tid, {}).get("replies", [])
+        eligible.append({**c, **reply_v3.query(c, thread)})
 
     # Group by author (case-insensitive) in first-seen ranked order so no author splits across two workers.
     groups: list[list[dict]] = []
@@ -2722,9 +2724,13 @@ def slice_pool(pool_doc: dict, *, workers: int = 4, tone_doc: dict | None = None
 
     n_slices = min(workers, len(groups)) if groups else 0
     buckets: list[list[dict]] = [[] for _ in range(n_slices)]
+    def cluster(c):
+        return c["intent"], tuple(c["context_pack"]["topics"][:1])
+
+    groups.sort(key=lambda grp: cluster(grp[0]))
     for grp in groups:
-        # Assign to the currently smallest bucket (tie-break by bucket index to keep rank striping even).
-        target_i = min(range(n_slices), key=lambda i: (len(buckets[i]), i))
+        target_i = min(range(n_slices), key=lambda i: (
+            len(buckets[i]) - (1 if buckets[i] and cluster(buckets[i][-1]) == cluster(grp[0]) else 0), i))
         buckets[target_i].extend(grp)
 
     base_meta = {k: v for k, v in pool_doc.items() if k != "candidates"}
@@ -2990,13 +2996,12 @@ def submit_cold_part(body, items, pushed_excl_path: Path = PUSHED_EXCL_PATH):
 
 def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, allow_no_tone: bool = False,
               skip_fact_check: bool = False, pushed_excl_path: Path = PUSHED_EXCL_PATH,
-              tone_path: Path | None = None) -> int:
+              tone_path: Path | None = None, gate_dir: Path | None = None) -> int:
     """Build grok.cold.v1 envelopes from the two saved files and submit them through grok_drop.py --forced.
 
     Every part is split and size-checked before the first submit. A part records its tweet ids as pushed only when
     grok_drop.py confirms it in full; anything short, rejected, duplicated, pending, ambiguous or unrecordable
-    stops the rest. A bundle candidates file (`bundle_id`) refuses `--allow-no-tone` and `--skip-fact-check`,
-    because its whole point is the tone proof and the fact check; a legacy candidates file keeps both.
+    stops the rest. All waves require tone evidence and verified facts.
     """
     cands = json.loads(Path(candidates_path).read_text())
     drafts = json.loads(Path(drafts_path).read_text())
@@ -3007,16 +3012,12 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
         return 1
     by_id = {str(c.get("tweet_id")): c for c in cand_list if isinstance(c, dict)}
     bundle_id = str(cands.get("bundle_id") or "").strip() if isinstance(cands, dict) else ""
-    if bundle_id:
-        # A bundle wave is proof-gated end to end: its own tone read and its fact check are exactly what the
-        # bundle exists to prove, so the legacy whole-batch overrides are refused here instead of silently
-        # skipping them. Non-bundle candidate files keep both flags unchanged.
-        for flag, name in ((allow_no_tone, "--allow-no-tone"), (skip_fact_check, "--skip-fact-check")):
-            if flag:
-                print(f"push-cold: {name} is not allowed on a bundle wave ({bundle_id}): its tone proof and fact "
-                      f"check are required, so nothing was sent. Use the matching `unpack-bundle --out-tones` "
-                      f"file and a fact-checked draft, or push a non-bundle candidate file.")
-                return 1
+    if allow_no_tone or skip_fact_check:
+        print("push-cold: v3 requires tone and facts")
+        return 1
+    if len(by_id) != len(cand_list):
+        print("push-cold: malformed or duplicate candidate")
+        return 1
     pre_problems = []
     held_keys = {}
     for d in draft_list:
@@ -3073,7 +3074,7 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
                 pre_problems.append(f"{key}: tone not read. Hold until the bundle has direct reply evidence.")
             elif "tone: not read" in note:
                 pre_problems.append(f"{d.get('id') or d.get('tweet_id')}: tone not read (run `replies` first"
-                                    f"{'' if bundle_id else ', or pass --allow-no-tone'}), not sent")
+                                    "), not sent")
             elif "tone: no replies" in note and _int(cand.get("replies")) >= 1:
                 pre_problems.append(f"{d.get('id') or d.get('tweet_id')}: the note claims no replies, but the post "
                                     f"has {_int(cand.get('replies'))}. Not sent: read the thread or drop the post")
@@ -3090,8 +3091,7 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
                 elif tone_doc is None:
                     pre_problems.append(f"{d.get('id') or d.get('tweet_id')}: {why_tone}, so it cannot be shown "
                                         f"to have been read ({tone_why}). Not sent. Run `replies` on this wave, "
-                                        f"pass `--tone-file FILE`"
-                                        f"{'' if bundle_id else ', or `--allow-no-tone` on purpose'}")
+                                        "pass the matching tone file")
                 else:
                     pre_problems.append(f"{d.get('id') or d.get('tweet_id')}: {why_tone}. Read it by hand with "
                                         f"`x tweet {key}` then run `tone-read {key} \"<direction>\"`, or drop "
@@ -3101,15 +3101,11 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
             print("push-cold: no eligible drafts. Resolve the holds and use the matching bundle tone file.")
         elif pre_problems and not draft_list:
             print("push-cold: nothing was tone-verified, so nothing was sent. Run `replies` on this wave and "
-                  "read any thread it marks unread"
-                  + (" (a bundle wave has no tone override)." if bundle_id
-                     else ", or pass `--allow-no-tone` for this batch on purpose."))
+                  "read any thread it marks unread.")
     if not skip_fact_check:
         bad, err = fact_check_failures([d for d in draft_list if isinstance(d, dict)], candidates_path)
         if err:
-            print(f"push-cold: {err}. Nothing sent. Fix the fact check"
-                  + (" (a bundle wave has no fact-check override)." if bundle_id
-                     else " or pass --skip-fact-check."))
+            print(f"push-cold: {err}. Nothing sent. Fix the fact check.")
             return 1
         kept = []
         for d in draft_list:
@@ -3121,6 +3117,17 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
             else:
                 kept.append(d)
         draft_list = kept
+    stamps = {}
+    if draft_list:
+        try:
+            if tone_doc is None and tone_path is not None:
+                tone_doc, error = load_tone_doc(tone_path)
+                if tone_doc is None:
+                    raise ValueError(error)
+            stamps = reply_v3.verify_push(draft_list, by_id, tone_doc or {}, gate_dir or reply_v3.STORE)
+        except Exception as error:
+            print(f"push-cold: v3 refused {error}")
+            return 1
     schemas = load_schemas()
     node = schemas["areas"]["cold"]["item"]
     defs = schemas["defs"]
@@ -3142,6 +3149,10 @@ def push_cold(candidates_path: str, drafts_path: str, dry_run: bool = False, all
         if item is None:
             problems.append(why)
             continue
+        if item["draft"] != d["draft"]:
+            problems.append(f"{tid}: changed after certification")
+            continue
+        item["note"] = (d.get("note", "") + " " + stamps[tid]).strip()
         seen.add(tid)
         items.append(item)
 
@@ -4260,6 +4271,7 @@ expectation raises AssertionError.
 
         calls16 = []
         real_sub16 = subprocess.run
+        real_review = reply_v3.verify_push
         real_split16 = globals()["split_cold_envelopes"]
         planned16 = {}
 
@@ -4293,6 +4305,7 @@ expectation raises AssertionError.
         pp_bad = tmp / "pushed-badwrite.json"
         pp_bad.write_text("null", encoding="utf-8")
         try:
+            reply_v3.verify_push = lambda drafts, *_: {d["tweet_id"]: "mock" for d in drafts}
             globals()["split_cold_envelopes"] = _capture_plan
             subprocess.run = _drop_stub
             with quiet16:
@@ -4397,6 +4410,7 @@ expectation raises AssertionError.
                                  skip_fact_check=True) == 1
             assert not calls16 and not bp2.exists(), "a bundle wave must refuse the legacy overrides"
         finally:
+            reply_v3.verify_push = real_review
             globals()["split_cold_envelopes"] = real_split16
             subprocess.run = real_sub16
 
@@ -4747,7 +4761,7 @@ expectation raises AssertionError.
                                                 "public_metrics": {"followers_count": 500}}]}},
             "threads": {},
         })
-        # Old bundle outside 24h TTL window — must be skipped!
+        # Old bundle outside 24h TTL window must be skipped.
         _atomic_write_json(inbox19 / "vps-20261215T080000-old1.json", {
             "id": "vps-20261215T080000-old1", "kind": BUNDLE_KIND, "ok": True,
             "fetched_at": "2026-12-15T08:00:00Z", "source": BUNDLE_SOURCE, "x_reads_used": 10,
@@ -5026,7 +5040,7 @@ if __name__ == "__main__":
             sys.exit(1)
         if len(sys.argv) < 4:
             print("usage: cold_hunt_helper.py push-cold <candidates.json> <drafts.json> "
-                  "[--dry-run] [--allow-no-tone] [--skip-fact-check] [--tone-file FILE]")
+                  "[--dry-run] [--gate-dir DIR] [--tone-file FILE]")
             sys.exit(1)
         else:
             rest = list(sys.argv[4:])
@@ -5034,10 +5048,14 @@ if __name__ == "__main__":
             if tone_present and not str(tone_raw or "").strip():
                 print("push-cold: --tone-file needs a file path")
                 sys.exit(1)
+            gate_raw, gate_present = _pop_flag(rest, "--gate-dir")
+            if gate_present and not str(gate_raw or "").strip():
+                sys.exit("push-cold: --gate-dir needs a path")
             flags = rest
             sys.exit(push_cold(sys.argv[2], sys.argv[3], "--dry-run" in flags, "--allow-no-tone" in flags,
                                "--skip-fact-check" in flags,
-                               tone_path=Path(tone_raw) if tone_present else None))
+                               tone_path=Path(tone_raw) if tone_present else None,
+                               gate_dir=Path(gate_raw) if gate_present else None))
     elif mode == "tone-read":
         rest = list(sys.argv[2:])
         out_raw, out_present = _pop_flag(rest, "--out")

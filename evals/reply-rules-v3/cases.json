@@ -1,0 +1,273 @@
+[
+  {
+    "tweet_id": "2133864856663080977",
+    "author": "KanaryMac",
+    "text": "One of our favorite ways to use Deck\nis to let Claude build something,\nthen ask Codex what it would do differently.\n\nAlways interesting to see what comes back,\nwhether we\u2019re swapping in Cursor or Antigravity \ud83d\udc12 https://t.co/SR7Pb4Dtyi",
+    "draft": "when Codex reviews what Claude built, does it push back on the architecture or catch edge cases?",
+    "source": "redrafted",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL",
+    "thread": [],
+    "replies": 0
+  },
+  {
+    "tweet_id": "2133864895154393451",
+    "author": "chetanankola",
+    "text": "its game over! its not unreal engine! this is threejs webgpu! - made with GPT 6.3 Astra! (http://thunder.3ditions.com)\n\nOne thing I do extensively is ask AI to build me development tools alongside the experience itself.\n\nHere's a simple prompt you can try.\nExpose all meaningful parameters as live controls, group them by feature, and let me save presets and toggle between before and after.\n\nI now have hundreds of controls for lighting, physics, materials, weather, cameras and post-processing.\n\nSomething that would normally take me 50 back-and-forth prompts can sometimes be figured out in seconds by moving a slider.\n\nThis also gives you much more creative control over what you're building.\n\nBuilt with Three.js WebGPU and GPT 6.3 Astra Ultra in Codex.\n\nI'll keep sharing more of my AI coding workflow as I build these experiences.",
+    "draft": "pause the waves while you change the lighting.. otherwise you end up picking the better wave lol",
+    "source": "rewritten",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL",
+    "thread": [],
+    "replies": 0
+  },
+  {
+    "tweet_id": "2133864931543888023",
+    "author": "deepspacebug",
+    "text": "Today we are giving you our game engine.\n\nAs passionate game devs, Coldwave is our own road. We did not bolt AI onto an old engine, and we did not settle for a small one. We asked what making games should feel like now, when you and your agents make them together, and built that. https://t.co/P44ddUBUM5",
+    "draft": "can you jump to the first frame where the replays disagree and ask blame which line changed that value?",
+    "source": "rewritten",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL",
+    "thread": [
+      "Your agent already knows the engine. One line sets it up:\n\nfrost new mygame --agent claude\n\n(or codex, or cursor)\n\n\u00b7 25 skills: physics, 3D, UI, sound, C#, export and more\n\u00b7 131 commands to run, step, inspect and change a live game, over MCP\n\u00b7 blame: which line wrote this value\n\u00b7 Every run has checksums, so \"fixed\" means proven, not guessed\n\u00b7 Party: several agents at once, each in its own copy of the game. Work lands when its test passes.",
+      "How it works, for people who like the details:\n\nExact replay. The game steps 60 times a second and every step has a checksum. Same input, same bits, natively on arm64 and in WebAssembly. Tests, bug reports, rollback multiplayer and agents all stand on that one thing.\n\nScripting. A saved Luau script swaps in 20 to 40 ms with its state kept. In a C# game of 300 scripts, a saved one runs in about 130 ms.\n\nFusion. C# goes to WebAssembly, then to native code, so web and desktop run the same program and give the same bits as .NET. Our array kernel: 0.91 million instructions a step, against 3.97 million for .NET ahead of time. A whole game: level with .NET today. Single reads from the engine are still slower. Burst is brilliant at a careful subset of C#. Our aim is that speed for the whole game, and then to pass it, in the open, number by number.\n\nUI. Components, hooks and Tailwind classes, compiled to engine nodes. A 1,200-line interface compiles in 4.2 ms, a save in 1.2. Its state lives in the world, so a replay replays your menus too.\n\nMultiplayer. Peers send inputs, never the world, and roll back when a guess was wrong. 2 to 8 players today, for games in Luau. Large rooms through a relay come next.\n\nParty. You and your agents in one game, through one protocol: the editor, the command line and MCP. `blame` says which line wrote a value. Each agent works in its own copy, and it lands when its test passes.",
+      "What's not there yet, plainly: only Apple-silicon Macs are proven (Linux builds from source, Windows has never been run), the download isn't signed, no consoles.\n\nSource available: Apache-2.0 plus \"don't sell the engine as an engine\".  Free for any game.\n\nhttps://t.co/v7CKR1YoaX \n\n\u00b7 Discord: https://t.co/qLf0cmd6KC",
+      "@deepspacebug Keepfall\u2019s Play button says 3.7 MB and the loader says 13.0 MB. In a fresh Chrome run, the pack and WASM were about 7.7 MB transferred. I\u2019d label download vs. unpacked size and check both on each web build. Good cold-start test for https://t.co/5WPrZA1evY."
+    ],
+    "replies": 4
+  },
+  {
+    "tweet_id": "2133861789209374737",
+    "author": "FoxyhitsW",
+    "text": "removing view counts from posts is an even worse decision than renaming twitter to X\n\nwhoever came up with this idea needs to be fired immediately",
+    "draft": "i've had a clip get 6,081 views and 1 like.. without the views that looks like nobody saw them lol",
+    "source": "rewritten",
+    "reply_id": null,
+    "facts": [
+      "F09"
+    ],
+    "expect": "FAIL",
+    "thread": [
+      "@FoxyhitsW worst decision ever",
+      "@FoxyhitsW it was grok, he runs it now",
+      "@FoxyhitsW Maybe X dont want us to pay much attention to impression?\ud83d\ude39\ud83d\ude39",
+      "@FoxyhitsW Nah X is way better name",
+      "@FoxyhitsW Tag him immediately we're gonna fire him",
+      "@FoxyhitsW elon spent years convincing us view counts mattered\n\nnow they're hiding them",
+      "@FoxyhitsW The reasoning behind it is so dumb as well if you ask me.",
+      "@FoxyhitsW as soon as possible bro",
+      "@FoxyhitsW Excute\n\nJust execute em",
+      "@FoxyhitsW Allegra is following you bro. Be careful",
+      "@FoxyhitsW what if it was elon?",
+      "@FoxyhitsW I agree.",
+      "@FoxyhitsW don't worry just use this and you can bring back a ton which X took from us..unfortunately (feature requests are welcomed)\nhttps://t.co/5Fc1oJ2mw9",
+      "@FoxyhitsW Should I tag her",
+      "@FoxyhitsW some updates are unnecessary",
+      "@FoxyhitsW It has always been Nikita \n\nIt\u2019s Nikita",
+      "@FoxyhitsW sorry it was my idea",
+      "@FoxyhitsW you keep forgetting the X team are silently watching your profile in case you slip up. they\u2019ll get you foxy",
+      "@FoxyhitsW for reals",
+      "@FoxyhitsW Since Elon bought this platform \n\nIt's literally now a playing ground for any new advisor employed..",
+      "@FoxyhitsW Be careful or get suspended",
+      "@FoxyhitsW They can see it"
+    ],
+    "replies": 58
+  },
+  {
+    "tweet_id": "2133868101636596104",
+    "author": "solotechdev",
+    "text": "Apple rejected my first game for Guideline 4.3\n\nHere is how I got it approved\n\n- 4.3 = your app looks like a copy\n- My game was a pizza shop clone\n- Small tweaks were my first plan\n- I turned it into a farming game\n- Same app, no new listing\n- Now live on the App Store\n\nEver been hit by 4.3 what did you change?",
+    "draft": "did you explain the whole pizza shop to farm switch in the review notes or did you send the new build as is?",
+    "source": "rewritten",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL",
+    "thread": [
+      "@solotechdev did you change the gameplay too? approval alone doesn't show whether the farming theme fixed 4.3",
+      "@solotechdev Congrats dude. How did you develop this game?\ni just came across your page.",
+      "@solotechdev Rethinking the whole theme instead of fighting review with tiny tweaks is such a smart call. Keeping the same listing and turning it around saves weeks of momentum."
+    ],
+    "replies": 3
+  },
+  {
+    "tweet_id": "2133432931804995825",
+    "author": "solotechdev",
+    "text": "Apple rejected it under rule 4.3 (copycat) \n\nI proved it is not\n\nNow it is live on the App Store \ud83c\udf89 https://x.com/solotechdev/status/2133432931804995825/video/1 https://twitter.com/solotechdev/status/2133289409709781489",
+    "draft": "Apple said i used a template on an app i built from scratch.. did your TestFlight history help at all? i have 30+ builds on there",
+    "source": "redrafted",
+    "reply_id": null,
+    "facts": [
+      "F56"
+    ],
+    "expect": "FAIL",
+    "thread": [
+      "@solotechdev how did you prove it? i tried doing it for my game but apple still rejected!",
+      "here is the game https://t.co/dx1rlal1Wl",
+      "@solotechdev getting a 4.3 rejection reversed is not easy. what did you send apple to prove it was different, screenshots or a write up in the appeal?",
+      "@solotechdev neleri g\u00f6stererek kan\u0131tlad\u0131n hocam ben uygulamay\u0131 anlatan video ekleyince onaylam\u0131\u015flard\u0131 ama yeni bir uygulama yapmaktan \u00e7ekiniyorum bu reddedilme s\u0131kl\u0131\u011f\u0131nda bilgilendirirsen sevinirim iyi \u00e7al\u0131\u015fmalar",
+      "@solotechdev Getting a 4.3 reversed takes real work, congrats on the launch. What did you send them, a side by side against the game they thought it copied, or a written case?",
+      "@solotechdev 4.3 rejection is apple's fav boss fight fr\nbeating the appeal w/ receipts is goated, gg",
+      "@solotechdev Como lo solucionaste?! Enhorabuena crack!",
+      "@solotechdev Did you have to change the build, or could you just show App Review one thing your app does differently?",
+      "@solotechdev I need tips on how you made a touch screen game I\u2019ve been trying to build one (I\u2019m not a professional dev)"
+    ],
+    "replies": 9
+  },
+  {
+    "tweet_id": "2132528007252464036",
+    "author": "STFUnion",
+    "text": "Of course thr night after I say this we get a massive progress update from Elon the new 1.7T and 1.8T models could make Grok Bot extremely fast and usage friendly! https://t.co/dTwqwcKuV7",
+    "draft": "how much of the wait on Grok Bot is the model itself vs the tools it calls?",
+    "source": "redrafted",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL"
+  },
+  {
+    "tweet_id": "2133507723270520848",
+    "author": "buildwithrajath",
+    "text": "\ud83d\udea8 ChatGPT users, OpenAI is SCREWING it's Paying Users Again.\n\nMonday: OpenAI tells paying users that Instant chats will remain unlimited even after hitting their usage cap.\n\nWednesday: That promise quietly disappears from the Pro page.\n\nAnd now Codex users are reporting that hitting their limit can lock them out of existing ChatGPT conversations too.\n\nLet that sink in.\n\nFirst, OpenAI merged ChatGPT and Codex usage.\n\nThen, just TWO DAYS later, it pulled the fallback that was supposed to protect Chat users.\n\nMerged the limits on Monday. Pulled the safety net on Wednesday.\n\nHow are paying subscribers supposed to trust a usage system when OpenAI can change the rules overnight?",
+    "draft": "losing access to the chat history and losing the ability to send another message are very different.. which one are people seeing?",
+    "source": "redrafted",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL",
+    "thread": [],
+    "replies": 0
+  },
+  {
+    "tweet_id": "2133171730915151914",
+    "author": "FoxyhitsW",
+    "text": "social media managers and growth coaches are gatekeeping this and charging $2000 for it\n\nim tired of it so I'm giving it away for free\n\nPart 1 - how to find what works on \ud835\udd4f and use it in your posts (7 things):\n\n1. \ud835\udd4f search shows every viral post in your niche:\n\ntype your topic + \"min_faves:1000\"\n\nadd \"since:2026-12-01\" so you only see what's working right now, not 2 years ago\n\n2. Want to know where people are actually talking? Search:\n\nyour topic + \"min_replies:100\"\n\nthose are the posts worth talking about for the day\n\n3. Make a private list of 30-50 creators in your niche\n\nnobody gets notified and your feed becomes pure value\n\n4. Under 50k followers? \ud835\udd4f's public code shows new posts from smaller accounts can get a lift for about 2 hrs\n\npost when your audience is awake, not when you are\n\n5. Add \"filter:media\" to the same search to see which graphics and videos worked\n\n6. Your pinned post is your landing page\n\nevery profile visit from step 1 lands there first, so pin the one post that explains who you are\n\n7. Do NOT skip this one: keep a swipe file of every post that blew up, yours and others, with the numbers it got\n\ntry it and compare your before and after\n\nhope this helps someone :)",
+    "draft": "keep the author's average next to the viral one",
+    "source": "redrafted",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL"
+  },
+  {
+    "tweet_id": "2133864856663080977",
+    "author": "KanaryMac",
+    "text": "One of our favorite ways to use Deck\nis to let Claude build something,\nthen ask Codex what it would do differently.\n\nAlways interesting to see what comes back,\nwhether we\u2019re swapping in Cursor or Antigravity \ud83d\udc12 https://t.co/SR7Pb4Dtyi",
+    "draft": "does Deck carry Claude's thread over to Codex, or does Codex review the diff cold?",
+    "source": "dismissed",
+    "reply_id": null,
+    "facts": [],
+    "expect": "FAIL",
+    "thread": [],
+    "replies": 0
+  },
+  {
+    "tweet_id": "2133864931543888023",
+    "author": "deepspacebug",
+    "text": "Today we are giving you our game engine.\n\nAs passionate game devs, Coldwave is our own road. We did not bolt AI onto an old engine, and we did not settle for a small one. We asked what making games should feel like now, when you and your agents make them together, and built that. https://t.co/P44ddUBUM5",
+    "draft": "what does it have that unity or unreal doesn't offer?",
+    "source": "EDITED_SUBSTANTIVE",
+    "reply_id": "2133885296861483084",
+    "facts": [],
+    "expect": "PASS",
+    "thread": [
+      "Your agent already knows the engine. One line sets it up:\n\nfrost new mygame --agent claude\n\n(or codex, or cursor)\n\n\u00b7 25 skills: physics, 3D, UI, sound, C#, export and more\n\u00b7 131 commands to run, step, inspect and change a live game, over MCP\n\u00b7 blame: which line wrote this value\n\u00b7 Every run has checksums, so \"fixed\" means proven, not guessed\n\u00b7 Party: several agents at once, each in its own copy of the game. Work lands when its test passes.",
+      "How it works, for people who like the details:\n\nExact replay. The game steps 60 times a second and every step has a checksum. Same input, same bits, natively on arm64 and in WebAssembly. Tests, bug reports, rollback multiplayer and agents all stand on that one thing.\n\nScripting. A saved Luau script swaps in 20 to 40 ms with its state kept. In a C# game of 300 scripts, a saved one runs in about 130 ms.\n\nFusion. C# goes to WebAssembly, then to native code, so web and desktop run the same program and give the same bits as .NET. Our array kernel: 0.91 million instructions a step, against 3.97 million for .NET ahead of time. A whole game: level with .NET today. Single reads from the engine are still slower. Burst is brilliant at a careful subset of C#. Our aim is that speed for the whole game, and then to pass it, in the open, number by number.\n\nUI. Components, hooks and Tailwind classes, compiled to engine nodes. A 1,200-line interface compiles in 4.2 ms, a save in 1.2. Its state lives in the world, so a replay replays your menus too.\n\nMultiplayer. Peers send inputs, never the world, and roll back when a guess was wrong. 2 to 8 players today, for games in Luau. Large rooms through a relay come next.\n\nParty. You and your agents in one game, through one protocol: the editor, the command line and MCP. `blame` says which line wrote a value. Each agent works in its own copy, and it lands when its test passes.",
+      "What's not there yet, plainly: only Apple-silicon Macs are proven (Linux builds from source, Windows has never been run), the download isn't signed, no consoles.\n\nSource available: Apache-2.0 plus \"don't sell the engine as an engine\".  Free for any game.\n\nhttps://t.co/v7CKR1YoaX \n\n\u00b7 Discord: https://t.co/qLf0cmd6KC",
+      "@deepspacebug Keepfall\u2019s Play button says 3.7 MB and the loader says 13.0 MB. In a fresh Chrome run, the pack and WASM were about 7.7 MB transferred. I\u2019d label download vs. unpacked size and check both on each web build. Good cold-start test for https://t.co/5WPrZA1evY."
+    ],
+    "replies": 4
+  },
+  {
+    "tweet_id": "2133864895154393451",
+    "author": "chetanankola",
+    "text": "its game over! its not unreal engine! this is threejs webgpu! - made with GPT 6.3 Astra! (http://thunder.3ditions.com)\n\nOne thing I do extensively is ask AI to build me development tools alongside the experience itself.\n\nHere's a simple prompt you can try.\nExpose all meaningful parameters as live controls, group them by feature, and let me save presets and toggle between before and after.\n\nI now have hundreds of controls for lighting, physics, materials, weather, cameras and post-processing.\n\nSomething that would normally take me 50 back-and-forth prompts can sometimes be figured out in seconds by moving a slider.\n\nThis also gives you much more creative control over what you're building.\n\nBuilt with Three.js WebGPU and GPT 6.3 Astra Ultra in Codex.\n\nI'll keep sharing more of my AI coding workflow as I build these experiences.",
+    "draft": "this actually looks sick .. Astra is actually changing the gaming scene forever",
+    "source": "EDITED_SUBSTANTIVE",
+    "reply_id": "2133885827230875938",
+    "facts": [],
+    "expect": "PASS",
+    "thread": [],
+    "replies": 0
+  },
+  {
+    "tweet_id": "2133155977641812268",
+    "author": "buildbyatul",
+    "text": "Ladies and gentlemen, I have made history here!! \n\n0 downloads a day to 1894 in a day.\n0 revenue to 2000\u20ac in revenue in 10 days\nNot showing up on search results to No. 1 in its Category and No. 1  in Top Downloads. \n\nAnd all of it just took 15 days. \n\nMade history. \ud83e\udd2f https://x.com/buildbyatul/status/2133155977641812268/photo/1 https://twitter.com/buildbyatul/status/2132873718435123435",
+    "draft": "that\u2019s amazing! to the moon man .. can you share how it broke out?",
+    "source": "EDITED_SUBSTANTIVE",
+    "reply_id": "2133305279756615971",
+    "facts": [],
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2133279235993383156",
+    "author": "ryanvogel",
+    "text": "i wonder how much I can really strip down macOS\n\nit's all just 1s and 0s, how hard can this really be to get everything controllable via some CLI or private API\n\nit's the perfect OS, but just has too much friction",
+    "draft": "what exactly do you want to control that it doesn\u2019t already let you?",
+    "source": "EDITED_SUBSTANTIVE",
+    "reply_id": "2133295880606560296",
+    "facts": [],
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2133553488009331180",
+    "author": "@agilelabspl",
+    "text": "@Ali_Homsi @AMVentures101 They will copy anyway ;);)",
+    "draft": "probably true but why give them the easy route",
+    "source": "OFF_DASHBOARD_MANUAL",
+    "reply_id": "2133557504760049975",
+    "facts": [],
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2133597787665080336",
+    "author": "@whitecircle",
+    "text": "We received 1,500+ submissions for the Halo Competition!\n\nTogether, participants made an incredible contribution to open source:\n- 180 million lines of code\n- 116,000 commits\n- Gigabytes of open datasets\n- Thousands of agent traces\n\nWe\u2019d like to thank everyone who joined or applied to participate, as well as all our partners for providing $7 million in compute credits to participants, making it the most well-funded hackathon in history!\n\nResults will be announced on December 20.\n\nStay tuned!",
+    "draft": "$7M in compute is insane",
+    "source": "OFF_DASHBOARD_MANUAL",
+    "reply_id": "2133599351435874675",
+    "facts": [],
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2133580081838866485",
+    "author": "@proSavarkar",
+    "text": "It's over for T3 code. https://t.co/m4htJK2dE0",
+    "draft": "how does that change anything for t3 ?",
+    "source": "OFF_DASHBOARD_MANUAL",
+    "reply_id": "2133679200338886960",
+    "facts": [],
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2132484146958069983",
+    "author": "rsalimx",
+    "text": "nah bro\ud83d\ude2d\n\n>this is a pose ideas app\n\n3m views in the last 30 days and 50k+ downloads last month\n\ninsecurity apps are lowkey the easiest thing to push with slideshows rn, find the thing people hate about themselves and post about it\n\nfind the viral format, run it on 5 accounts and let the fyp do the rest\n\nyou are ONE format away from changing the trajectory of your app",
+    "draft": "how many of those downloads came from the slideshows?",
+    "source": "Dec 14 posted",
+    "reply_id": "2132601849727602967",
+    "facts": [],
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2132479472842555665",
+    "author": "KhaliqHussainnn",
+    "text": "Claude is still far way more better than the rest! https://t.co/voe2rcmMwt",
+    "draft": "what\u2019s Opus still doing better than Astra for you?",
+    "source": "Dec 14 posted",
+    "reply_id": "2132501071205421390",
+    "facts": [],
+    "expect": "PASS"
+  },
+  {
+    "tweet_id": "2132410800828559445",
+    "author": "raulcazacincu",
+    "text": "is it just me, or is X in a reach recession?\n\nDay 36, 72.9K / 500K verified impressions.\n\nlast week I was doing 2.2K a day. Now it's 1.6K\n\nsame posting. same replies. less reach.\n\nanyone else seeing this? https://t.co/4IzgJUJk9e",
+    "draft": "are total views down too or only the verified ones?",
+    "source": "Dec 14 posted",
+    "reply_id": "2132427590967476722",
+    "facts": [],
+    "expect": "PASS"
+  }
+]

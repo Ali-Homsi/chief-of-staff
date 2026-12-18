@@ -36,7 +36,9 @@ def norm(tok):
 
 def numbers_in(text):
     out = set()
-    for m in NUM.finditer(text or ""):
+    text = re.sub(r"(?i)\b(\d+(?:\.\d+)?)\s+(million|thousand)\b",
+                  lambda m: m[1] + ("M" if m[2].lower() == "million" else "k"), text or "")
+    for m in NUM.finditer(text):
         t = norm(m.group(0))
         out.add(t)
     return out
