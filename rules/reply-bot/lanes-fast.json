@@ -1,0 +1,336 @@
+[
+ {
+  "id": "indie-saas-growth",
+  "name": "Indie SaaS growth",
+  "queries": [
+   "\"indie saas\" -is:retweet -is:reply lang:en",
+   "\"saas growth\" -is:retweet -is:reply lang:en",
+   "\"bootstrapped saas\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "shipping-ai-tools",
+  "name": "Shipping AI tools",
+  "queries": [
+   "\"shipped\" \"ai tool\" -is:retweet -is:reply lang:en",
+   "\"launched\" \"ai app\" -is:retweet -is:reply lang:en",
+   "\"built an ai\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "coding-agents",
+  "name": "Coding agents",
+  "queries": [
+   "\"coding agent\" -is:retweet -is:reply lang:en",
+   "\"ai coding agent\" -is:retweet -is:reply lang:en",
+   "\"agentic coding\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 5,
+  "keepers": 2,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "x-creator-growth",
+  "name": "X creator growth",
+  "queries": [
+   "\"grow on X\" -is:retweet -is:reply lang:en",
+   "\"growing on X\" -is:retweet -is:reply lang:en",
+   "\"X payouts\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "app-launches",
+  "name": "App launches",
+  "queries": [
+   "\"launched my app\" -is:retweet -is:reply lang:en",
+   "\"just launched\" app -is:retweet -is:reply lang:en",
+   "\"app launch\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 2,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "solo-founder-lessons",
+  "name": "Solo founder lessons",
+  "queries": [
+   "\"solo founder\" -is:retweet -is:reply lang:en",
+   "\"indie hacker\" -is:retweet -is:reply lang:en",
+   "\"bootstrapped\" founder -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 3,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "cursor-claude-workflows",
+  "name": "Cursor/Claude workflows",
+  "queries": [
+   "\"cursor\" workflow -is:retweet -is:reply lang:en",
+   "\"cursor\" claude -is:retweet -is:reply lang:en",
+   "\"cursor ide\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 10
+ },
+ {
+  "id": "build-in-public-updates",
+  "name": "Build in public updates",
+  "queries": [
+   "buildinpublic -is:retweet -is:reply lang:en",
+   "\"building in public\" -is:retweet -is:reply lang:en",
+   "\"build in public\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "app-store-testflight-pain",
+  "name": "App Store/TestFlight pain",
+  "queries": [
+   "\"app store\" review -is:retweet -is:reply lang:en",
+   "testflight -is:retweet -is:reply lang:en",
+   "\"app store\" rejection -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 3,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "vibe-coding-ai-app-builders",
+  "name": "Vibe coding & AI app builders",
+  "queries": [
+   "\"vibe coding\" -is:retweet -is:reply lang:en",
+   "lovable app -is:retweet -is:reply lang:en",
+   "replit \"vibe\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "distribution-for-builders",
+  "name": "Distribution for builders",
+  "queries": [
+   "\"got my first users\" -is:retweet -is:reply lang:en",
+   "\"how I got users\" -is:retweet -is:reply lang:en",
+   "distribution \"indie\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 3,
+  "active": true,
+  "priority": 7
+ },
+ {
+  "id": "small-account-monetization",
+  "name": "Small-account monetization",
+  "queries": [
+   "\"small account\" monetiz -is:retweet -is:reply lang:en",
+   "\"creator payouts\" -is:retweet -is:reply lang:en",
+   "\"monetize\" \"small account\" -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 0,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 7
+ },
+ {
+  "id": "side-projects-9-to-5",
+  "name": "Side projects / 9-to-5",
+  "queries": [
+   "\"side project\" -is:retweet -is:reply lang:en",
+   "\"after my 9-5\" -is:retweet -is:reply lang:en",
+   "\"quit my job\" built -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 3,
+  "passes": 1,
+  "keepers": 0,
+  "zero_streak": 1,
+  "active": true,
+  "priority": 7
+ },
+ {
+  "id": "ai-agent-workflows-automation",
+  "name": "AI agent workflows & automation",
+  "queries": [
+   "\"ai agent\" workflow -is:retweet -is:reply lang:en",
+   "\"ai agent\" automati -is:retweet -is:reply lang:en",
+   "\"ai agents\" built -is:retweet -is:reply lang:en"
+  ],
+  "last_run": "2026-11-29T18:01:01.187Z",
+  "runs": 4,
+  "passes": 2,
+  "keepers": 1,
+  "zero_streak": 0,
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "fast-x-reach-replies",
+  "name": "X reach, monetization & reply strategy",
+  "queries": [
+   "(\"verified impressions\" OR \"creator revenue\" OR \"X monetization\" OR \"X payout\" OR \"X algorithm\") -is:retweet -is:reply lang:en",
+   "(\"reply game\" OR \"reply strategy\" OR \"replying to\" OR \"reply guys\") (\"growth\" OR \"followers\" OR \"impressions\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "fast-x-posting-writing",
+  "name": "X posting & anti-slop AI writing",
+  "queries": [
+   "(\"posting on X\" OR \"my posts\" OR \"writing on X\") (\"reach\" OR \"followers\" OR \"engagement\" OR \"bookmarks\") -is:retweet -is:reply lang:en",
+   "(\"AI writing\" OR \"sounds like AI\" OR \"write like me\" OR \"AI slop\") (writing OR posts OR tweets OR replies) -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "fast-codex-claude-usage",
+  "name": "Codex & Claude Code limits and usage",
+  "queries": [
+   "Codex (\"limits\" OR \"quota\" OR \"reset\" OR \"usage limit\") -is:retweet -is:reply lang:en",
+   "\"Claude Code\" (\"limits\" OR \"quota\" OR \"usage\" OR \"tokens\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "fast-astra-code-models",
+  "name": "Astra / GPT-6.3 & coding model switches",
+  "queries": [
+   "(\"GPT-6.3\" OR \"GPT 6.3\" OR \"Astra\") (\"coding\" OR \"Codex\" OR \"instructions\" OR \"bug\") -is:retweet -is:reply lang:en",
+   "(\"DeepSeek\" OR \"Gemini\" OR \"Opus\") (\"coding\" OR \"code review\" OR \"switched\" OR \"debugging\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "fast-agent-review-bugs",
+  "name": "Codex code review & coding agent bugs",
+  "queries": [
+   "Codex (\"review\" OR \"tests\" OR \"pull request\" OR \"diff\") -is:retweet -is:reply lang:en",
+   "(\"coding agents\" OR \"AI coding\" OR \"vibe coded\") (\"bugs\" OR \"tests\" OR \"production\" OR \"broke\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "fast-agent-harness-subagents",
+  "name": "Subagents, worktrees & agent harnesses",
+  "queries": [
+   "(\"subagents\" OR \"sub-agents\" OR \"parallel agents\" OR \"worktrees\") (\"Claude\" OR \"Codex\" OR \"coding\") -is:retweet -is:reply lang:en",
+   "(\"Claude Code\" OR Codex) (\"workflow\" OR \"harness\" OR \"plan mode\" OR \"skills\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "fast-agent-rules-hosting",
+  "name": "AGENTS.md/CLAUDE.md & self-hosted agents",
+  "queries": [
+   "(\"AGENTS.md\" OR \"CLAUDE.md\" OR \"SKILL.md\") (\"instructions\" OR \"rules\" OR \"skills\" OR \"context\") -is:retweet -is:reply lang:en",
+   "(\"VPS\" OR \"Mac mini\" OR \"self hosted\") (\"agents\" OR \"Grok\" OR \"Codex\" OR \"Claude Code\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "fast-grok-tools-switch",
+  "name": "Grok Bot workflows & coding tool switches",
+  "queries": [
+   "(\"Grok Bot\" OR \"Grok Build\" OR \"Grokbot\") (\"using\" OR \"built\" OR \"agent\" OR \"running\") -is:retweet -is:reply lang:en",
+   "(\"switched from\" OR \"cancelled\" OR \"moved from\" OR \"went back to\") (\"Codex\" OR \"Claude Code\" OR \"Cursor\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "fast-agent-evals-workflow",
+  "name": "Agent evals & real codebase workflows",
+  "queries": [
+   "(\"evals\" OR \"evaluation\" OR \"reliability\") (\"LLM\" OR \"agents\" OR \"agentic\") -is:retweet -is:reply lang:en",
+   "(\"AI agents\" OR \"coding agent\") (\"codebase\" OR \"refactor\" OR \"workflows\" OR \"CI\" OR \"pull requests\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 8
+ },
+ {
+  "id": "fast-ios-review-paywalls",
+  "name": "iOS App Store review & paywall conversion",
+  "queries": [
+   "(\"Apple rejected\" OR \"app rejected\" OR \"waiting for review\" OR \"Apple review\" OR \"app approved\") -is:retweet -is:reply lang:en",
+   "(\"paywall\" OR \"Superwall\" OR \"RevenueCat\") (\"app\" OR \"trial\" OR \"onboarding\" OR \"conversion\") -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 9
+ },
+ {
+  "id": "fast-ios-dev-acquisition",
+  "name": "SwiftUI/Xcode dev & first SaaS customers",
+  "queries": [
+   "(\"SwiftUI\" OR \"Xcode\" OR \"iOS dev\") (\"app\" OR \"bug\" OR \"Swift\" OR \"Apple\") -is:retweet -is:reply lang:en",
+   "(\"first paying customer\" OR \"first 10 customers\" OR \"first 100 users\") (SaaS OR founder OR app) -is:retweet -is:reply lang:en"
+  ],
+  "active": true,
+  "priority": 8
+ }
+]

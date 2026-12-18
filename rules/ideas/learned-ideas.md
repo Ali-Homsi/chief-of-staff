@@ -10,6 +10,14 @@ Updated automatically at the start of every post-ideation run (from `grok_export
 
 Times are Asia/Damascus (UTC+3). Zero em dashes or en dashes.
 
+## Morning batch decisions (Dec 17, 2026 Damascus)
+
+Ali rejected #883 (brand pitch from tutorial replies) and #884 (hiding hooks to spot repetitive posts). Retire those ideas. For #882 he likes quoting Lauren Tan but rejected the writing and asked for a fully new idea. Keep the source eligible. Leave behind the button example, counting customer tasks against pull requests and the release review sheet. No replacement has been approved.
+
+## Direct feedback on AI model testing (Dec 17, 2026 Damascus)
+
+Ali rejected #881 (retry an old coding failure on a new model) and #885 (compare AI replies blind). Retire both angles. Ali rarely wants to test AI models. During selection, skip ideas that depend on him running a model test or asking readers to run one. An occasional result Ali already has and wants to share can be worth covering. Keep practical agent workflows and firsthand opinions in scope.
+
 ## Ali's Direct Post-Quality Feedback (Dec 16, 2026 Damascus, HARD)
 
 All 5 cards from the Dec 16 morning batch (`#874` to `#878`) were rejected by Ali. Apply every rule below on every future ideation and drafting pass before any card reaches Blind Judge or push:
@@ -390,6 +398,29 @@ All 5 cards from the Dec 16 morning batch (`#874` to `#878`) were rejected by Al
 - 2026-12-16 (idea 871): first seen; status "posted"; text "that feeling is the worst lol here's how to get Neon quality code and never run out of..."; posted https://x.com/Ali_Homsi/status/2132048965675680165 [evt:ffa7278abf987bfa]
 - 2026-12-16 (idea 872): first seen; status "new"; text "isn't it weird that there's '1' near the comments icon but I see no comments at all?" [evt:b7bd2e7db9c2d667]
 - 2026-12-16 (idea 873): first seen; status "posted"; text "Bevor du den Artikel speicherst und nie wieder öffnest, probier das hier mit chatgpt au..."; posted https://x.com/Ali_Homsi/status/2132195189888360572 [evt:dd16b4f564af3708]
+- 2026-12-17 (idea 872): status "dismissed"; text "isn't it weird that there's '1' near the comments icon but I see no comments at all?" [evt:2ecc9467edb81765]
+- 2026-12-17 (idea 874): first seen; status "dismissed"; text "X's open-source code can mute your replies for 30 days and never tell you last night's..."; why "Wave from @ThePeterMick 2133111971918623128 (last night's open-source X algo commit on..." [evt:f9c2ba5da4384347]
+- 2026-12-17 (idea 875): first seen; status "dismissed"; text "everyone saw 'video = 25 points' in the X algorithm update and started uploading random..."; why "Quote of @ThePeterMick 2132992498486133080 (post video 25 points vs plain 10-second vid..." [evt:eeda8d2f5468ed2a]
+- 2026-12-17 (idea 876): first seen; status "dismissed"; text "your Grok Bot runs out of usage because you're using a cloud pipe as a full brain when..."; why "Experiment from @0xMorlex 2132897535173812734 (splitting cloud Grok Bot fetching from V..." [evt:9b3f10b90f1f4a63]
+- 2026-12-17 (idea 877): first seen; status "dismissed"; text "shipping with coding agents every day breaks two habits fast babysitting every permissi..."; why "Wave from @SionL73334 2132848608529498333 (autonomous coding agent guardrails vs skip-p..." [evt:eb4631bc1433165b]
+- 2026-12-17 (idea 878): first seen; status "dismissed"; text "if you're a builder under 10k on X, i'm begging you to study: the 8-post-up invited che..."; why "Repurpose of @shubham habib 2132903798058394071 (repeating begging-you-to-study arrow l..." [evt:f6c336d612c28a9f]
+- 2026-12-17 (idea 879): first seen; status "posted"; text "How to make your Grok @Bot routines run twice as fast and use 30% fewer tokens (without..."; why "Wave from @bot 2132945446033133958 (Grok Bot Code Mode launch, 3.08M views / 5.1k bookm..."; posted https://x.com/Ali_Homsi/status/2133356842151530787 [evt:fb5701620281f8a0]
+- 2026-12-17 (idea 880): first seen; status "posted"; text "Don't run GPT-6.3 Astra on the same AGENTS.md you wrote for older models. Clean it with..."; why "Wave from @0xCodez 2131667061084446925 (GPT-6.3 Astra launch, 3.44M views): compact pro..."; posted https://x.com/Ali_Homsi/status/2133403387303485495 [evt:9b838af26696ac3a]
+- 2026-12-17 (idea 881): first seen; status "new"; text "The first thing I want to try on a new coding model is the last thing the old one screw..."; why "Quote of @bcherny 2133385146942529738 (1148 bookmarks). Preserve a real failure as a fa..." [evt:57aef2de2ed09a5c]
+- 2026-12-17 (idea 882): first seen; status "new"; text "A coding agent can open 5 pull requests to ship a single button. One adds the button. A..."; why "Quote of @poteto 2133398629218210138 (457 bookmarks). Pair pull request counts with new..." [evt:27eece1d74d4ec81]
+- 2026-12-17 (idea 883): first seen; status "new"; text "Your best pitch for a brand deal on X might be sitting in the replies to an old tutoria..."; why "Wave from @Denche2005 2132947556359680365 (324 bookmarks). Find a real reader question..." [evt:63cdf0aadaa763a1]
+- 2026-12-17 (idea 884): first seen; status "new"; text "If you have 5 posts ready for X, hide the first line of each one. How many different th..."; why "Experiment from @bshah005 2133318256849309756 (0 bookmarks). Find repeated advice by st..." [evt:ec64b40cd66f1352]
+- 2026-12-17 (idea 885): first seen; status "new"; text "Which AI model writes replies you’d actually send without editing? Run a blind test on..."; why "Experiment from @latentoperatorx 2132825558300188835 (22 bookmarks). Adapt a repeated s..." [evt:3b5e16d02430edc8]
+- 2026-12-17 (idea 881): status "dismissed"; text "The first thing I want to try on a new coding model is the last thing the old one screw..."; why "Quote of @bcherny 2133385146942529738 (1148 bookmarks). Preserve a real failure as a fa..." [evt:78a0e9b457f2a377]
+- 2026-12-17 (idea 882): status "dismissed"; text "A coding agent can open 5 pull requests to ship a single button. One adds the button. A..."; why "Quote of @poteto 2133398629218210138 (457 bookmarks). Pair pull request counts with new..." [evt:b63cb2253c1ab061]
+- 2026-12-17 (idea 883): status "dismissed"; text "Your best pitch for a brand deal on X might be sitting in the replies to an old tutoria..."; why "Wave from @Denche2005 2132947556359680365 (324 bookmarks). Find a real reader question..." [evt:9712791019b0fbad]
+- 2026-12-17 (idea 884): status "dismissed"; text "If you have 5 posts ready for X, hide the first line of each one. How many different th..."; why "Experiment from @bshah005 2133318256849309756 (0 bookmarks). Find repeated advice by st..." [evt:b0e50f37dc39b6ab]
+- 2026-12-17 (idea 885): status "dismissed"; text "Which AI model writes replies you’d actually send without editing? Run a blind test on..."; why "Experiment from @latentoperatorx 2132825558300188835 (22 bookmarks). Adapt a repeated s..." [evt:f2ebd227f7d786f5]
+- 2026-12-17 (idea 886): first seen; status "new"; text "Claude Code will happily add another if statement to a file you got sick of fixing mont..."; why "Quote of @poteto 2133398629218210138 (768 bookmarks). A Git prompt for deciding where t..." [evt:5288dffe9fa418f9]
+- 2026-12-18 (idea 887): first seen; status "new"; text "Before you post a product update on X, try guessing what the first reply will be. If it..."; why "Experiment from @BuildingWaves 2133430469136158889 (15 bookmarks). Check whether a prod..." [evt:11157757f479020b]
+- 2026-12-18 (idea 888): first seen; status "new"; text "A supplier quoted $9.90 for a smart ring. The smallest order in the demo came to $57,50..."; why "Experiment from @Code SantrexAI 2133452691015631066 (1 bookmark). Check a supplier’s mi..." [evt:c67b4d6dc17e3c8b]
+- 2026-12-18 (idea 889): first seen; status "new"; text "Pretend the link to your X article is broken. Is the post you wrote to share it still w..."; why "Quote of @FoxyhitsW 2133478393156932069 (15 bookmarks). A check for article intros when..." [evt:21cc4b5fffb846ed]
+- 2026-12-18 (idea 890): first seen; status "new"; text "An easy way to waste a client call is to ask questions their website already answers. G..."; why "Experiment from @ryangrowthh 2133371097324175719 (81 bookmarks). Use Grok Bot to remove..." [evt:13f11a13d62ff6a4]
 
 ## From Dashboard Redrafts & Dismissals
 
@@ -709,6 +740,17 @@ All 5 cards from the Dec 16 morning batch (`#874` to `#878`) were rejected by Al
 - 2026-12-16 (redraft 242, idea 856): first seen; old_text "most follower cleanup tools only show you today's snapshot.. so the person who followed..." -> "" [evt:980a25894e94d089]
 - 2026-12-16 (redraft 243, idea 856): first seen; old_text "your follower count dropped by 1 this morning and x won't tell you who a Grok Bot can,..." -> "" [evt:bf24e854c233d4b8]
 - 2026-12-16 (redraft 244, idea 857): first seen; note "Image attached for card 857 (Ali via CoS, Dec 8): Grok Bot chat screenshot of the prompt and the start of its reply...."; old_text "if you're lazy like me, try this with Grok Bot. paste the dan koe article link into a n..." -> "" [evt:4e29557709d8d4b2]
+- 2026-12-17 (idea 872): Dismissed; dismiss_reason "other" [evt:ce646c291557ae49]
+- 2026-12-17 (idea 874): Dismissed; dismiss_reason "topic"; dismiss_note "Ali rejected old Dec 16 morning batch before calibration" [evt:6317d9fa07ba6cbc]
+- 2026-12-17 (idea 875): Dismissed; dismiss_reason "topic"; dismiss_note "Ali rejected old Dec 16 morning batch before calibration" [evt:069317b38152adbf]
+- 2026-12-17 (idea 876): Dismissed; dismiss_reason "topic"; dismiss_note "Ali rejected old Dec 16 morning batch before calibration" [evt:a7c51c1b71dfb638]
+- 2026-12-17 (idea 877): Dismissed; dismiss_reason "topic"; dismiss_note "Ali rejected old Dec 16 morning batch before calibration" [evt:2c7dbc01d214af53]
+- 2026-12-17 (idea 878): Dismissed; dismiss_reason "topic"; dismiss_note "Ali rejected old Dec 16 morning batch before calibration" [evt:267c9d7581425133]
+- 2026-12-17 (idea 881): Dismissed; dismiss_reason "voice"; dismiss_note "sounds like slop" [evt:2dda60440ccb51f3]
+- 2026-12-17 (idea 882): Dismissed; dismiss_reason "voice"; dismiss_note "sounds like slop" [evt:0c97c6b8b8acf470]
+- 2026-12-17 (idea 883): Dismissed; dismiss_reason "voice"; dismiss_note "sounds like slop" [evt:46ad8d20cb4d3c1c]
+- 2026-12-17 (idea 884): Dismissed; dismiss_reason "meh" [evt:f475b80c6afe908e]
+- 2026-12-17 (idea 885): Dismissed; dismiss_reason "meh" [evt:7cdd6aa2c0ecf442]
 
 ## Promoted Reliable Sources (Add to Breakout Builders List)
 

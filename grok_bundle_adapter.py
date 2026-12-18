@@ -448,6 +448,20 @@ def selfcheck():
     both = {"parents": [], "data": []}
     both_out = adapt_cold_bundle(both)
     assert "parents" in both_out and "data" in both_out
+    trimmed = {"id": "vps-z", "kind": "cold_hunt_bundle", "ok": True,
+               "fetched_at": "2026-12-17T11:38:59+00:00", "source": "grokbot-x-api",
+               "x_reads_used": 40, "stats": {"discovery_unique": 900, "gate1_passed": 1},
+               "all_discovered_ids": ["70001", "70002", "70003"],
+               "manual_replies": [],
+               "parents": {"data": [{"id": "70001", "_spec": "breakout", "text": "p",
+                                     "created_at": "2026-12-17T10:30:00+00:00"}],
+                           "includes": {"users": [{"id": "1", "username": "u"}]}},
+               "threads": {}}
+    trimmed_out = adapt_cold_bundle(trimmed)
+    assert trimmed_out["all_discovered_ids"] == ["70001", "70002", "70003"]
+    assert trimmed_out["fetched_at"] == "2026-12-17T11:38:59Z"
+    assert trimmed_out["parents"]["data"][0]["source"] == "breakout list"
+    assert adapt_cold_bundle(trimmed_out) == trimmed_out
 
     print("grok_bundle_adapter selfcheck: ok")
     return 0

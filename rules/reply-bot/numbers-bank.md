@@ -1,5 +1,7 @@
 # Numbers bank (Ali Homsi, @Ali_Homsi)
 
+**Dec 16, 2026 Damascus.** This bank supplies facts only. Never copy a quote here as a voice example. An unchanged approval or generated rewrite alone cannot establish a personal fact, including for older entries. Require an independent source, Ali's direct confirmation or his own attributable contribution under RULES.md section 5.
+
 Real numbers and real examples that reply drafts of type `number` or `example` may quote. If nothing here fits the post, pick another reply type. Never invent a number, never round up, never use a figure that is not on this list.
 
 Write the fact in Ali's casual phrasing. Keep the date in mind: older snapshots can be stale, and pre-launch revenue is not a current figure. Compact thousands the way he does (`2.8k`, `255k`) when that is how he said it. Keep exact counts when the source is a metrics snapshot (`261,658`, `1,172`).
@@ -81,10 +83,12 @@ The "Day N of scaling a mobile app to $10k/mo" line is a goal, not a current rev
 
 - [F50] Ali thinks Opus has been nerfed and Neon is much better, in the context of a comparison with Opus 5.5. Opinion only. No cause, benchmark result or price implied. | source: Ali's explicit dashboard redraft instruction on parent 2132491611544383981, state/redraft-log.jsonl, 2026-12-14T16:58:59Z
 
-- [F51] Ali chooses a model per task on his own VPS, switches providers on the fly and gives simpler routines to cheaper models to protect his main allowance. For buried rules he recommends one job per routine and trimming context. | source: https://x.com/Ali_Homsi/status/2132534889001914707 | Dec 14, 2026 Damascus
+Retired F51, Dec 17, 2026 Damascus. Reply 2132534889001914707 matches the generated redraft for parent 2132514813746000358 exactly. Ali's instruction referred to an article. It did not supply the claims in the rewrite. Do not cite this entry or reuse its ID. Only use independently supported facts under their own IDs.
 - [F52] Ali likes the T3 Code UI and iOS app for working on the go. | source: https://x.com/Ali_Homsi/status/2132528295899980065 | Dec 14, 2026 Damascus
 - [F53] Ali is excited about changes in software engineering and relies more on verification tests, reviewing only critical things manually. | source: https://x.com/Ali_Homsi/status/2132541045502251027 | Dec 14, 2026 Damascus
 - [F54] Ali noted T3 Code had added background compaction too. No claim about specific builds or providers. | source: https://x.com/Ali_Homsi/status/2132523462686118104 | Dec 14, 2026 Damascus
+- [F55] Ali reported a slideshow hit 200k views in 6 days, his biggest at that point. No claim about signups, installs or revenue. | source: https://x.com/Ali_Homsi/status/2132947112711410103 | Dec 15, 2026 Damascus
+- [F56] Ali reported a spam rejection citing templates for an app he built from scratch in Swift with 30+ TestFlight builds. No app name or outcome. | source: https://x.com/Ali_Homsi/status/2132945891623571643 | Dec 15, 2026 Damascus
 
 ## Claim rules for drafts (hard, added Dec 6, 2026 after an audit of the VPS cold batch)
 

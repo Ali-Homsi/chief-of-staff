@@ -12,6 +12,8 @@ The VPS accepts the Dec 15 raw response aliases alongside v1. Keep the original 
 
 ### Cold discovery depth, Dec 15 Damascus
 
+**Fresh discovery, Ali, Dec 17 Damascus.** For cold hunts, exclude previously fetched posts before requesting thread reads, even if they never made the dashboard. Collect post IDs from successful local results covering the whole search window, including discarded candidates, plus posted, answered and dashboard IDs. Supply the union as `--extra-exclude` for both request and unpack. Check again before delivery. Search pages can overlap, so discard repeats by ID. No repeat parent lookups for missing evidence unless Ali asks. This overrides earlier carryover instructions. Keep checking Ali's recent replies for newly answered parents. For broader discovery, add distinct, relevant searches within the existing topics in the same request. Keep the one-request limit and all quality gates.
+
 Ali authorized enough free X reads to cover each requested hunt on Dec 15 Damascus. The 50-read CLI default is a fallback when no budget was provided. For each hunt the VPS should set --max-api-reads and --max-thread-candidates explicitly to cover discovery, pending lookups, all passing threads and useful extra pages. Use one webhook and no extra model steps. The receiver honors the smaller of the requested read budget and remaining free account allowance. Ali reports 1,000 free reads daily across the account. Count all usage and never enable paid overage. Stop when coverage is complete. Always preserve each original source key in _spec on the returned rows.
 
 Grok-side Chief of Staff confirmed Dec 15 at 20:17 Damascus that the hosted routine uses the lowest of the requested read budget, 150 per hunt, and today's remaining free X allowance. Pass `--max-api-reads 150 --max-thread-candidates 250` for full hunts. Keep prior exclusions and the eligible follow-up plan. The first run after the change completed 42 of 42 thread searches on 70 reported reads. Count skipped follow-up searches already in the main plan only once. Report any rate-limit retries separately. The receiver may still use keyed includes and _source/_source_key. Preserve the inbox and verify IDs and staged source keys before normalizing on a local copy. Maintenance replies may arrive as `<id>-reply.json`.
@@ -46,11 +48,11 @@ python3 cosctl.py grok-fetch --query "from:Ali_Homsi since:2026-12-10" --max-res
 python3 cosctl.py grok-fetch --conversation-id <id>        # or --replies-to <id>, --since, --until
 python3 cosctl.py grok-fetch '{"user":"Ali_Homsi","limit":3}'    # free-form JSON also works
 python3 cosctl.py grok-fetch --user Ali_Homsi --limit 3 --dry-run
-python3 cosctl.py grok-cold-bundle --max-api-reads 150 --max-thread-candidates 250 --target 30 --dry-run
+python3 cosctl.py grok-cold-bundle --lanes rules/reply-bot/lanes-fast.json --max-api-reads 150 --max-thread-candidates 250 --target 30 --dry-run
 python3 cosctl.py grok-request <id>              # private local read, no webhook
 python3 cosctl.py grok-ask "Copy Humanizer" "message text" [--waiting] [--wait --timeout 300]
 python3 cosctl.py grok-inbox                     # list latest results
-python3 cosctl.py grok-inbox --wait <id> --timeout 300
+python3 cosctl.py grok-inbox --wait <id> --timeout 600
 python3 cosctl.py grok-inbox --show <id>
 ```
 
@@ -81,23 +83,25 @@ Each bridge request costs Grok Bot usage (one AI run per request, even though X 
 
 ## Option B: Single-request cold hunt bundle (Ali, Dec 14, 2026 Damascus)
 For cold-reply hunts, minimize bridge runs to **1 bridge request per cycle** without reducing reply quality:
-- Use `python3 cosctl.py grok-cold-bundle`. The stored JSON has kind `cold_hunt_bundle`. Only its ID crosses the webhook. Dry runs preview the full local request without staging, spending reads or contacting Grok.
-- On the first hunt omit `--followup`. For later hunts supply the last successful plan via `--followup state/cold-next.json` plus the current exclusions. Use the same age window on both commands. The new hunt's age limit applies. The planning file never authorizes a push.
-- Unpack each completed ID locally into a new directory. Replace the ID and the directory in this example. Use the most recent local exclusions for both commands.
+- **Fast launch (Dec 17 Damascus):** build fresh TTL-bounded exclusions with `state/cold_hunt_helper.py prep-exclude --out "$run/exclude.json" --window-h 24` and POST `python3 cosctl.py grok-cold-bundle --lanes rules/reply-bot/lanes-fast.json --max-api-reads 150 --max-thread-candidates 250 --target 30 --extra-exclude "$run/exclude.json"` **before** loading writing/voice docs (overlap rule reads while Grok runs). The stored JSON has kind `cold_hunt_bundle`; only its ID crosses the webhook. Dry runs preview the full local request without staging, spending reads or contacting Grok.
+- On the first hunt omit `--followup`. For later hunts supply the last successful plan via `--followup state/cold-next.json` plus the current exclusions when carryover is requested. Use the same age window on both commands. The new hunt's age limit applies. The planning file never authorizes a push.
+- Unpack each completed ID locally into a new directory, then slice the evidence-ready pool for 3–4 parallel drafting workers (`push-cold` is flock-locked on `cold-pushed-exclusions.json`). Replace the ID and directory in this example:
 
 ```sh
-python3 state/cold_hunt_helper.py unpack-bundle "inbox/grok/$id.json" \
-  --out-candidates "$run/candidates.json" --out-tones "$run/tones.json" \
+python3 -B state/cold_hunt_helper.py unpack-bundle "inbox/grok/$id.json" \
+  --out-candidates "$run/pool.json" --out-tones "$run/tones.json" \
   --out-followup state/cold-next.json --target 30 --extra-exclude "$run/exclude.json"
+python3 -B state/cold_hunt_helper.py slice-pool "$run/pool.json" \
+  --tone-file "$run/tones.json" --out-dir "$run/slices" --workers 4
 ```
 
 The report counts retained candidates and separately counts those with complete evidence for editorial review. A held post with an unread thread is missing evidence once. Verify every gate before an approved push. An empty plan needs no extra lookups. Keep staged files private and available while their request is pending. No automatic cleanup runs.
-- **Discovery in one payload:** Breakout List (`list_id: "2126784361575899343"`, 1 call up to 100 posts), watchlist handles packed under 512 chars/query (`-is:retweet -is:reply lang:en`), all 14 active lanes packed under 512 chars/query with negative roundup phrases (never drop active lanes), Ali's recent manual replies (`from:Ali_Homsi is:reply`), and VPS local `exclude_ids`.
+- **Discovery in one payload:** Breakout List (`list_id: "2126784361575899343"`, 1 call up to 100 posts), watchlist handles packed under 512 chars/query (`-is:retweet -is:reply lang:en`), all 14 active original lanes (plus optional curated high-yield lanes in `rules/reply-bot/lanes-fast.json`) packed under 512 chars/query with negative roundup phrases (never drop active original lanes), Ali's recent manual replies (`from:Ali_Homsi is:reply`), and VPS local `exclude_ids`.
 - **Grok-side deterministic script (inside VPS bridge, 0 extra LLM steps):**
-  1. Executes every discovery spec requesting **full X API v2 fields and expansions** (`tweet.fields`: `note_tweet,entities,attachments,reply_settings,referenced_tweets,public_metrics,conversation_id,lang`; `user.fields`: `name,username,profile_image_url,public_metrics,description`; `media.fields`: `type,url,preview_image_url,alt_text,variants,width,height`; `expansions`: `author_id,attachments.media_keys,referenced_tweets.id,referenced_tweets.id.author_id`), plus one batched `get_posts_by_ids` for any referenced quoted post missing from `includes`.
-  2. Applies **only mechanical Gate 1** (original, English, not Ali, not off-niche, not in `exclude_ids` or Ali's fetched manual replies, age `< max_age_h`, `views >= 100` if `age >= 1h`, `vph >= 100`, `likes+replies+reposts >= 2`, `views >= 0.3 * followers * min(age_h/6, 1)`).
-  3. Immediately fetches direct replies via batched `(conversation_id:A OR conversation_id:B ...) is:reply` queries for **all** Gate-1 passers with `reply_count >= 1` up to `max_thread_candidates` (default **75**), packing 4–6 low-reply threads (`1–5` replies) per query and isolating high-reply threads (`15+` replies) so smaller threads are not crowded out. Skips 0-reply posts.
-  4. Writes one `~/cos-agent/inbox/grok/<id>.json` with full parents + `includes`, `threads` keyed by parent `tweet_id`, `manual_replies`, `stats`, and `x_reads_used`.
+  1. Executes every discovery spec requesting **full X API v2 fields and expansions** (`tweet.fields`: `note_tweet,entities,attachments,reply_settings,referenced_tweets,public_metrics,conversation_id,lang`; `user.fields`: `name,username,profile_image_url,public_metrics,description`; `media.fields`: `type,url,preview_image_url,alt_text,variants,width,height`; `expansions`: `author_id,attachments.media_keys,referenced_tweets.id,referenced_tweets.id.author_id`), plus one batched `get_posts_by_ids` for any referenced quoted post missing from `includes` (post-Gate-1 passers only — see `docs/briefs/2026-12-17-grok-cold-speed-spec.md`).
+  2. Applies **only mechanical Gate 1** (original, English, not Ali, not off-niche including `@AI_Screening`, not in `exclude_ids` or Ali's fetched manual replies, age `< max_age_h`, `views >= 100` if `age >= 1h`, `vph >= 100`, `likes+replies+reposts >= 2`, `views >= 0.3 * followers * min(age_h/6, 1)`).
+  3. Immediately fetches direct replies via batched `(conversation_id:A OR conversation_id:B ...) is:reply` queries for **all** Gate-1 passers with `reply_count >= 1` up to `max_thread_candidates`, packing 4–6 low-reply threads (`1–5` replies) per query and isolating high-reply threads (`15+` replies) so smaller threads are not crowded out. Skips 0-reply posts.
+  4. Writes one `~/cos-agent/inbox/grok/<id>.json` with full parents + `includes` (full v1 or Gate-1-only trimmed parents + `all_discovered_ids`), `threads` keyed by parent `tweet_id`, `manual_replies`, `stats`, and `x_reads_used`.
 - **VPS owns 100% of quality:** Gate 2 judgment (value-add, promos, roundups, bait, pods, reply-locked, unseen-image dependency), ranking, tone analysis, drafting, linting, and pushing.
 - **Before pushing**, check the latest local `grok_export.py` export and `cold-pushed-exclusions.json` every time. Remove newly surfaced or answered posts. At 15 minutes or more since the source snapshot, or after new manual activity, hold any candidate whose freshness or unanswered status cannot be verified locally. Defer verification to the next requested hunt. Never wake Grok again for a refresh, a retry, an attachment, a thread or a shortfall.
 

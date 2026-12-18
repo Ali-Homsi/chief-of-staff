@@ -13,7 +13,7 @@
   cosctl.py grok-fetch '<json>'|--user H --limit 3|--post-ids a,b|--query Q|--conversation-id ID|--replies-to ID [--dry-run] [--wait]   ask the Grok side to read X for you (async)
   cosctl.py grok-ask <teammate> "<message>" [--waiting] [--wait]   message a Grok bot teammate (async)
   cosctl.py grok-inbox [--wait <id> --timeout 300] [--show <id>]   results land in inbox/grok/<id>.json (rules/strategy/grok-bridge.md)
-  cosctl.py grok-cold-bundle [--target 30] [--max-age-h 12] [--max-api-reads 50] [--max-thread-candidates 75] [--replies-per-thread 6] [--extra-exclude FILE] [--followup FILE] [--dry-run] [--wait] [--timeout 300]   one cold_hunt_bundle request (async; Option B)
+  cosctl.py grok-cold-bundle [--target 30] [--max-age-h 12] [--max-api-reads 50] [--max-thread-candidates 75] [--replies-per-thread 6] [--lanes FILE] [--extra-exclude FILE] [--followup FILE] [--dry-run] [--wait] [--timeout 300]   one cold_hunt_bundle request (async; Option B)
   cosctl.py grok-idea-bundle [--days 7] [--max-results 50] [--dry-run] [--wait] [--timeout 300]   one staged raw ideation fetch bundle (async)
   cosctl.py grok-request <id>          print the staged request state/grok-requests/<id>.json, read-only
   cosctl.py show                       memory, open tasks, drafts

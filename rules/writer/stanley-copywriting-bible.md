@@ -53,12 +53,13 @@
 
 ### Step 2: style
 
-**CB-07 Write from Ali's style profile, built from his last 20 posts, and paste it into every brief with the story bible and 2 of his past posts.**
+**CB-07 Include Ali's style profile, the story bible and up to two verified contributions in each brief.**
+- **Ali's writing only, Dec 16, 2026 Damascus.** Apply `rules/RULES.md` section 5 to all drafting, examples, learning passes and briefs. Use verified self-written posts and replies or just the substantive insight Ali personally added. Ignore unchanged approvals, generated redrafts, cosmetic edits and uncertain authorship, including historical examples. Direct feedback still applies. This restriction overrides sample counts in the source quotations and prompts below. For whole-post patterns take up to 20 verified self-written posts. Leave gaps when evidence is missing.
 - "Your story is WHAT you say. Your style is HOW you say it."
 - "Here are my last 20 posts. Write a style profile from them: how long my sentences are, words I use a lot, words I never use, how I open and close posts, and my punctuation habits."
 - "We pasted it in with her story bible and 2 of her past posts."
 - "Read my last 20 posts (or the samples I paste below) and write down how I write: sentence length, words I use a lot, words I never use, and how I open and close."
-- Ali's profile: `rules/writer/voice-doc.md` (+ `slop-banlist.md`, `../reply-bot/learned-preferences.md`). Ali's own posts and replies decide the style, not Maya's example.
+- Ali's profile: `rules/writer/voice-doc.md` (+ `slop-banlist.md`, `../reply-bot/learned-preferences.md`). Only evidence verified under section 5 can update this profile.
 - Gate: `copy_bible.style_profile` names the file and date used.
 
 **CB-08 End on a plain fact instead of a lesson.**
@@ -67,7 +68,7 @@
 
 **CB-09 Same fix twice means it goes into the profile.**
 - "Then keep adding to it. Any time you fix the same thing in a draft twice (cutting "game-changer," adding a number, swapping "utilize" for "use"), add it to the profile so you don't have to fix it a third time."
-- Copy Humanizer and the CoS append the fix to `../reply-bot/learned-preferences.md` (and the Learned section of `voice-doc.md`) on the second repeat. The two-way sync carries it.
+- Copy Humanizer and the CoS append the fix to `../reply-bot/learned-preferences.md` (and the Learned section of `voice-doc.md`) after two independent verified contributions under section 5. The two-way sync carries it.
 
 ### Step 3: 5 versions
 
@@ -166,7 +167,7 @@ Then:
 5. Show me all 5 and tell me which one sounds most like me and why.
 ```
 
-**Stack mapping (adapt names, never weaken a rule):** "Stanley / Stanley app" -> Chief of Staff / X Writer / Copy Humanizer / the pi DeepSeek helper. "Interview me" -> bots read `story-bible.md` first and ask Ali only what is missing, one question at a time. "my last 20 posts" -> `voice-doc.md` + Ali's recent replies (`ali-replies.json`) and posts he wrote himself. "Show me all 5" -> the idea card or draft note lists all 5 and the pick; the dashboard card carries only the pick. Step 4 is run by `copybible.py` (machine) plus the drafter (judgment).
+**Stack mapping (adapt names, never weaken a rule):** "Stanley / Stanley app" -> Chief of Staff / X Writer / Copy Humanizer / the pi DeepSeek helper. "Interview me" -> bots read `story-bible.md` first and ask Ali only what is missing, one question at a time. "my last 20 posts" -> `voice-doc.md` plus up to 20 verified self-written samples under RULES.md section 5. Raw feed snapshots are never a style source. "Show me all 5" -> the idea card or draft note lists all 5 and the pick; the dashboard card carries only the pick. Step 4 is run by `copybible.py` (machine) plus the drafter (judgment).
 
 ## 3. Pre-ready checklist (every copy item, every flow; no item is "ready" with any box open)
 

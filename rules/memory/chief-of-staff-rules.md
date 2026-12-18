@@ -1,5 +1,7 @@
 # Chief of Staff behavior rules (Grok Bot memory export)
 
+**Ali's writing only, Dec 16, 2026 Damascus.** Apply `rules/RULES.md` section 5 to all drafting, examples, learning passes and briefs. Use verified self-written posts and replies or just the substantive insight Ali personally added. Ignore unchanged approvals, generated redrafts, cosmetic edits and uncertain authorship, including historical examples. Direct feedback still applies.
+
 Dec 14, 2026 Damascus. Ali's “always push with drafts .. don't ask again” covers own and cold reply candidate requests. A fetch request includes permission to push the qualifying new dashboard cards with gated drafts. Verify delivery by ID. Leave existing cards alone, honor any narrower request and never take an X action.
 
 Exported Dec 7, 2026 (COS-83 parity) from the Grok Bot Chief of Staff's memory (/bot/rules, 51 facts; 46 recovered by search, some facts are cut at 500 characters by the export). These are standing rules for everything produced for Ali. Where a rule mentions a Grok Bot teammate, the VPS Chief of Staff applies the same rule to its own work and its helpers. Private goals named here are INTERNAL ONLY: never in any public text.

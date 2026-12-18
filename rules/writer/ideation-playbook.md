@@ -124,11 +124,13 @@ Include a recommended window per idea in the daily report. Start with **15:30 to
 
 ## 6. Constant Learning Loop
 
+**Ali's writing only, Dec 16, 2026 Damascus.** Apply `rules/RULES.md` section 5 to all drafting, examples, learning passes and briefs. Use verified self-written posts and replies or just the substantive insight Ali personally added. Ignore unchanged approvals, generated redrafts, cosmetic edits and uncertain authorship, including historical examples. Direct feedback still applies. Event logs and performance reports can track outcomes. Exclude their unverified text and all unchanged approvals from writing lessons, references and voice profiles.
+
 ### Pre-Run Feedback Sync (Every Morning & Manual Run, 0 Grok Calls)
 Run `python3 state/idea_learn_helper.py sync --apply` before mining new ideas:
 1. Pulls `grok_export.py export`.
 2. Diffs `ideas` (`status`, `text` vs `edited_text`, `posted_tweet_id`, `dismiss_reason`, `dismiss_note`) and `idea_redrafts` (`note`, `old_text`) since the last watermark (`state/idea-learn-cursor.json`).
-3. Appends concise learned rules to `rules/ideas/learned-ideas.md`.
+3. Records dashboard events for review under RULES.md section 5 in `rules/ideas/learned-ideas.md`.
 4. If any redraft note or chat edit mentions visual styling, updates `rules/images/sheet-design-spec.md` §4 (`Learned Visual Preferences`).
 5. **Auto-expand reliable sources:** If Ali approved and posted an idea whose source handle is NOT yet in `rules/competitors/watchlist.md`, automatically appends the handle to `rules/competitors/watchlist.md` (with source URL and date) and logs it in `rules/ideas/learned-ideas.md` so Ali can add them to his Breakout Builders X list (`list_id: 2126784361575899343`).
 

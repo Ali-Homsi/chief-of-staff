@@ -1,10 +1,26 @@
 # Reply rules addendum (COS-83)
 
+**Blank Redraft note (Ali, Dec 17 Damascus).** When Ali explicitly requests a redraft with no steering, an empty note or only whitespace, he disliked the draft and wants a completely different direction. Do not ask for guidance. Reread the source and thread. Keep the assigned subject, verified facts and required format. Choose a different central thought or conversational purpose. Compare the proposed point with the original and every rejected version. If the gist is the same, discard it, even with a new hook, tone, length or phrasing. Each repeat needs a fresh angle. Record only that this approach was rejected for this card. Do not infer a reason, a topic ban or a broader voice preference. Follow any explicit steer when supplied. This applies to posts, ideas, own and cold replies, including delegated briefs.
+
 This file sits next to `../reply-bot/reply-rules.md` and `../reply-bot/learned-preferences.md`. It does not replace them.
 
 ## Manual reply voice check, Dec 13
 
-Read “Ali's reply voice” in ../reply-bot/learned-preferences.md. Apply it to own and cold replies, including redrafts. Read parent, thread, two real Ali replies with similar intent, then the candidate. Keep a specific reference in pick_why. Would Ali say this to that person, or did the writer assign homework, repeat the post, invent an experience, or tack on a lesson? If the line sounds like a standalone tip, rewrite it. If the last clause merely explains the point, delete it. Compare the whole batch for repeated moves. Check voice separately from the automated gate. A pass there alone did not catch the rejected Dec 13 batch.
+Read “Ali's reply voice” in ../reply-bot/learned-preferences.md. Apply it to own and cold replies, including redrafts. Read parent, thread, up to two verified contributions with similar intent under ../RULES.md section 5, then the candidate. In pick_why cite only qualifying excerpts or explain the choice from the parent and explicit rules when none qualify. Never use an unchanged approval as a reference. Would Ali say this to that person, or did the writer assign homework, repeat the post, invent an experience, or tack on a lesson? If the line sounds like a standalone tip, rewrite it. If the last clause merely explains the point, delete it. Compare the whole batch for repeated moves. Check voice separately from the automated gate. A pass there alone did not catch the rejected Dec 13 batch.
+
+## Monday reply quality check, Dec 17 Damascus
+
+Ali wants the quality of Monday, Dec 14 back. Use his direct corrections and the verified contributions in `../reply-bot/learned-preferences.md`. Monday's generated drafts, published replies and their cited examples are ineligible as voice references unless independently verified under RULES.md section 5.
+
+Before choosing an own or cold reply, including a redraft, do the following by hand.
+
+1. Read the exchange as a conversation. What did this person do, report, ask or feel? If they are sharing someone else's benchmark or news, a question about running the test goes to the wrong person. If they are celebrating or taking a break, a tool recommendation can miss the whole point.
+2. Pick the detail that gives Ali something to say. Look for an applicable direct steer or a verified contribution with the same intent. A shared keyword alone is a poor match. Leave the facts bank closed until the idea actually needs a personal fact. Never invent what the author runs, what went wrong or how they feel.
+3. Give the five versions five different thoughts. Summarize each in a few words privately. If two would get the same answer or make the same point, replace one. Include a short version and two less obvious angles. Decide the winner after reading all five against the parent.
+4. Read the winner aloud after the parent. Cut the second thought if it is only a lesson, a pitch or a question added to keep the conversation going. Would the same reply work unchanged under a dozen similar posts? If so, try a different idea. For cold replies, replace a weak candidate. For own replies, answer the person directly.
+5. In private `pick_why` name the specific cue and why the chosen thought fits better than the nearest alternative. Include the relevant steer ID when used. Keep `send_worthy_for` separate. Check across waves for recurring anecdotes, questions and setup descriptions, including when reworded. Revisit repeats before delivery.
+
+This is an editorial check in addition to the automated gates. A batch target never justifies a weak reply.
 
 ## Vague benefit or result claims (Ali, Dec 7, 2026)
 
@@ -44,5 +60,5 @@ Full pack: `writer/stanley-copywriting-bible.md` (`../writer/` folder). Applies 
 3. **Check the 12 AI tells (CB-15, T01 to T12):** "not X, it's Y", groups of three, same-length sentences, stock openers ("Here's the thing"), summary closers ("That's the game"), favorite AI words (delve, leverage, unlock), filler words (just, really, actually), choppy fragments ("Week 2. 31 views. Brutal."), runs of questions, em dashes, a lesson tacked on the end, big claims nobody can check. A reply that "could sit under any post" or opens with a stock line fails. Rewrite only the lines with a tell and say which tell each had (in `note`).
 4. **Specifics (CB-23):** name one concrete thing from the target post, like the good cold email (a named place, a number, a real detail); never `[placeholder]` blanks (CB-21).
 5. **End on a plain fact, no lesson tacked on (CB-08, T11).**
-6. **Same fix twice** (Ali edits it the same way twice) goes into `../reply-bot/learned-preferences.md` (CB-09).
+6. **Same fix twice** (two independent substantive contributions verified under section 5) goes into `../reply-bot/learned-preferences.md` (CB-09).
 7. **Sameness (CB-14):** 3 or more drafts in a batch opening with the same 3 words fail.

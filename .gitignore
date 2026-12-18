@@ -27,3 +27,11 @@ state/*
 *credentials*
 *.lock
 *.tmp
+.env*
+*cookie*
+*Cookie*
+*password*
+*.pfx
+*.sqlite*
+.cache/
+*.log

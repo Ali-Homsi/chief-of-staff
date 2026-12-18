@@ -17,6 +17,8 @@ and `push-cold` records every accepted tweet_id in state/cold-pushed-exclusions.
     python3 cold_hunt_helper.py tone-read <tweet_id> "<direction>" [--replies N] [--out FILE]
     python3 cold_hunt_helper.py push-cold <candidates.json> <drafts.json> [--dry-run] [--allow-no-tone] [--skip-fact-check] [--tone-file FILE]
     python3 cold_hunt_helper.py unpack-bundle INBOX_JSON --out-candidates FILE --out-tones FILE [--out-followup FILE] [--target 30] [--max-age-h 12] [--extra-exclude FILE]
+    python3 cold_hunt_helper.py prep-exclude --out FILE [--window-h 48] [--inbox-dir DIR] [--since-days 3] [--skip-export]
+    python3 cold_hunt_helper.py slice-pool <candidates.json> --out-dir DIR [--workers 4] [--tone-file FILE] [--include-unready]
     python3 cold_hunt_helper.py --selfcheck
 
 replies (audit 2026-12-06): the existing-replies check. For every candidate with replies it spends ONE burner read per
@@ -53,20 +55,22 @@ from pathlib import Path
 _ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(_ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(_ROOT_DIR))
-from grok_bundle_adapter import adapt_cold_bundle
+from grok_bundle_adapter import adapt_cold_bundle, adapt_post_row, adapt_utc_iso
 
 STATE_DIR = Path("/home/xcreation/cos-agent/state")
 PUSHED_EXCL_PATH = STATE_DIR / "cold-pushed-exclusions.json"
 EXCL_PATH = Path("/home/xcreation/cos-agent/rules/reply-bot/cold-reply-exclusions-2026-12-06.json")
+INBOX_GROK_DIR = Path("/home/xcreation/cos-agent/inbox/grok")
 MIRROR = Path("/home/xcreation/grokbot-mirror/x-growth")
 COSCTL = "/home/xcreation/cos-agent/cosctl.py"
 LAST_XREAD = Path("/home/xcreation/cos-agent/state/last-xread.json")
 REPO = Path("/home/xcreation/Repos/x-creation")
 GROK_DROP = REPO / "scripts/grok_drop.py"
+GROK_EXPORT = REPO / "scripts/grok_export.py"
 SCHEMAS_PATH = REPO / "docs/grok/schemas.v1.json"
 
 ALI_FOLLOWERS = 1312
-OFF_NICHE_HANDLES = {"jbfinancebull", "armandaspuckus", "offxaii", "ali_homsi"}
+OFF_NICHE_HANDLES = {"ai_screening", "jbfinancebull", "armandaspuckus", "offxaii", "ali_homsi"}
 COS_BOT = "vps-cos"
 # Ali works in Damascus (UTC+3) and the burner day rolls over there, so the daily filenames must use that date,
 # never the server's local date (CET), or a wave that straddles midnight lands in two different files.
@@ -196,74 +200,77 @@ def record_pushed_exclusions(items: list[dict], path: Path = PUSHED_EXCL_PATH,
                              now_iso: str | None = None) -> int:
     """Append the tweet_ids this wave actually pushed, keeping earlier entries and their original pushed_at.
 
-    Called only after grok_drop.py confirms acceptance, never on --dry-run or a failure. Returns the count of
-    newly added IDs.
+    Called only after grok_drop.py confirms acceptance, never on --dry-run or a failure. Locked with flock so
+    parallel push-cold workers cannot clobber each other's pushed IDs. Returns the count of newly added IDs.
     """
     stamp = now_iso or datetime.datetime.now(datetime.timezone.utc).isoformat()
     path = Path(path)
-    # Missing is fine (first run). Unreadable is NOT: silently resetting the file would erase every ID already
-    # pushed and let yesterday's posts come back as fresh candidates. Fail closed and leave the old file alone.
-    prior = None
-    if path.exists():
-        try:
-            prior = json.loads(path.read_text())
-        except (OSError, ValueError) as e:
-            print(f"push-cold: WARNING {path} is unreadable ({e}); not overwriting it, so this wave's IDs are NOT "
-                  f"excluded next time. Fix or move the file, then re-run push-cold for an audit.")
-            return -1
-        # Valid JSON in a shape we do not fully own (a bare list, null, `entries` empty while `tweet_ids` holds
-        # ids, or entries holding strings instead of dicts) would otherwise be rewritten from `entries` alone and
-        # silently erase ids that were only in `tweet_ids`. Recover from BOTH keys, union, then rewrite.
-        entry_list = prior.get("entries") if isinstance(prior, dict) else None
-        raw_ids = prior.get("tweet_ids") if isinstance(prior, dict) else prior
-        salvage, seen_sv = [], set()
+    handle = _flock(path)
+    try:
+        # Missing is fine (first run). Unreadable is NOT: silently resetting the file would erase every ID already
+        # pushed and let yesterday's posts come back as fresh candidates. Fail closed and leave the old file alone.
+        prior = None
+        if path.exists():
+            try:
+                prior = json.loads(path.read_text())
+            except (OSError, ValueError) as e:
+                print(f"push-cold: WARNING {path} is unreadable ({e}); not overwriting it, so this wave's IDs are NOT "
+                      f"excluded next time. Fix or move the file, then re-run push-cold for an audit.")
+                return -1
+            # Valid JSON in a shape we do not fully own (a bare list, null, `entries` empty while `tweet_ids` holds
+            # ids, or entries holding strings instead of dicts) would otherwise be rewritten from `entries` alone and
+            # silently erase ids that were only in `tweet_ids`. Recover from BOTH keys, union, then rewrite.
+            entry_list = prior.get("entries") if isinstance(prior, dict) else None
+            raw_ids = prior.get("tweet_ids") if isinstance(prior, dict) else prior
+            salvage, seen_sv = [], set()
 
-        def _add(raw_tid, author="", pushed_at=""):
-            t = str(raw_tid if not isinstance(raw_tid, dict) else (raw_tid.get("tweet_id") or "")).strip()
-            if not t or t.lower() in ("none", "null") or t in seen_sv:
-                return
-            seen_sv.add(t)
-            salvage.append({"tweet_id": t, "author": str(author).lstrip("@").strip(),
-                            "pushed_at": str(pushed_at or "")})
+            def _add(raw_tid, author="", pushed_at=""):
+                t = str(raw_tid if not isinstance(raw_tid, dict) else (raw_tid.get("tweet_id") or "")).strip()
+                if not t or t.lower() in ("none", "null") or t in seen_sv:
+                    return
+                seen_sv.add(t)
+                salvage.append({"tweet_id": t, "author": str(author).lstrip("@").strip(),
+                                "pushed_at": str(pushed_at or "")})
 
-        for e in (entry_list if isinstance(entry_list, list) else []):
-            if isinstance(e, dict):
-                _add(e.get("tweet_id"), e.get("author") or "", e.get("pushed_at") or "")
+            for e in (entry_list if isinstance(entry_list, list) else []):
+                if isinstance(e, dict):
+                    _add(e.get("tweet_id"), e.get("author") or "", e.get("pushed_at") or "")
+                else:
+                    _add(e)
+            for tid in (raw_ids if isinstance(raw_ids, list) else []):
+                _add(tid)
+            if salvage:
+                entries = salvage
+            elif not isinstance(prior, dict) and not isinstance(prior, list):
+                print(f"push-cold: WARNING {path} holds valid JSON but no recoverable ids; not overwriting it, "
+                      f"so this wave's IDs are NOT excluded next time. Fix or move the file, then re-run.")
+                return -1
             else:
-                _add(e)
-        for tid in (raw_ids if isinstance(raw_ids, list) else []):
-            _add(tid)
-        if salvage:
-            entries = salvage
-        elif not isinstance(prior, dict) and not isinstance(prior, list):
-            print(f"push-cold: WARNING {path} holds valid JSON but no recoverable ids; not overwriting it, "
-                  f"so this wave's IDs are NOT excluded next time. Fix or move the file, then re-run.")
-            return -1
+                entries = []
+            if entries and (not isinstance(entry_list, list) or any(not isinstance(e, dict) for e in entry_list)
+                            or len(entries) > len([e for e in (entry_list or []) if isinstance(e, dict)])):
+                print(f"push-cold: {path} held ids in an older or mixed shape; recovered {len(entries)}.")
         else:
             entries = []
-        if entries and (not isinstance(entry_list, list) or any(not isinstance(e, dict) for e in entry_list)
-                        or len(entries) > len([e for e in (entry_list or []) if isinstance(e, dict)])):
-            print(f"push-cold: {path} held ids in an older or mixed shape; recovered {len(entries)}.")
-    else:
-        entries = []
-    seen = {e["tweet_id"] for e in entries}
-    prior = {"entries": entries}
-    added = 0
-    for item in items or []:
-        if not isinstance(item, dict):
-            continue
-        tid = str(item.get("tweet_id") or "").strip()
-        if not tid or tid in seen:
-            continue
-        entries.append({"tweet_id": tid,
-                        "author": str(item.get("author") or "").lstrip("@").strip(),
-                        "pushed_at": stamp})
-        seen.add(tid)
-        added += 1
-    _atomic_write_json(path, {"updated_at": stamp,
-                              "tweet_ids": [e["tweet_id"] for e in entries],
-                              "entries": entries})
-    return added
+        seen = {e["tweet_id"] for e in entries}
+        added = 0
+        for item in items or []:
+            if not isinstance(item, dict):
+                continue
+            tid = str(item.get("tweet_id") or "").strip()
+            if not tid or tid in seen:
+                continue
+            entries.append({"tweet_id": tid,
+                            "author": str(item.get("author") or "").lstrip("@").strip(),
+                            "pushed_at": stamp})
+            seen.add(tid)
+            added += 1
+        _atomic_write_json(path, {"updated_at": stamp,
+                                  "tweet_ids": [e["tweet_id"] for e in entries],
+                                  "entries": entries})
+        return added
+    finally:
+        _funlock(handle)
 
 
 def parse_compact_num(s: str) -> int:
@@ -2202,6 +2209,14 @@ def parse_cold_bundle(doc, now, exclude_ids, max_age_h):
         elif isinstance(threads_unassigned, list):
             report["threads_unassigned"] = len(threads_unassigned)
             report["threads_unassigned_replies"] = len(threads_unassigned)
+    all_disc = doc.get("all_discovered_ids")
+    if all_disc is not None:
+        if not isinstance(all_disc, list):
+            raise ValueError("all_discovered_ids must be a list of tweet ids when present")
+        valid_disc = {str(x).strip() for x in all_disc
+                      if not isinstance(x, bool) and isinstance(x, (str, int))
+                      and TWEET_ID_RE.fullmatch(str(x).strip())}
+        report["all_discovered_count"] = len(valid_disc)
     return cand_doc, tone, report
 
 
@@ -2456,10 +2471,337 @@ def unpack_bundle_cmd(rest: list[str], now: datetime.datetime | None = None) -> 
     if "threads_unassigned" in report:
         print(f"unpack-bundle: threads_unassigned {report['threads_unassigned']} group(s), "
               f"{report.get('threads_unassigned_replies', 0)} reply row(s)")
+    if "all_discovered_count" in report:
+        print(f"unpack-bundle: all_discovered_ids {report['all_discovered_count']} unique discovered id(s) recorded")
     print(f"unpack-bundle: saved {outc} ({len(cand_doc['candidates'])} candidate(s)) and {outt}")
     if followup_doc is not None:
         print(f"unpack-bundle: follow-up plan {outf} ({len(followup_doc['post_ids'])} post(s), "
               f"{len(followup_doc['threads'])} thread(s))")
+    return 0
+
+
+# --- fast Option B helpers: TTL-bounded exclusion prep & parallel drafting pool slicing ------------------
+
+def _extract_bundle_discovered_ids(doc: dict) -> tuple[set[str], set[str]]:
+    """Pure: (discovered_ids, manual_answered_ids) from one cold_hunt_bundle inbox document.
+
+    Supports both full v1 bundles (all rows in `parents`/`data`) and Tier 2 trimmed bundles that carry
+    `all_discovered_ids` alongside Gate-1-only `parents`.
+    """
+    disc: set[str] = set()
+    all_disc = doc.get("all_discovered_ids")
+    if isinstance(all_disc, list):
+        for raw in all_disc:
+            if not isinstance(raw, bool) and isinstance(raw, (str, int)):
+                s = str(raw).strip()
+                if TWEET_ID_RE.fullmatch(s):
+                    disc.add(s)
+    parents = doc.get("parents")
+    rows = []
+    if isinstance(parents, dict):
+        data = parents.get("data")
+        rows = data if isinstance(data, list) else ([data] if isinstance(data, dict) else [])
+    elif isinstance(parents, list):
+        rows = parents
+    elif isinstance(doc.get("data"), list):
+        rows = doc.get("data")
+    elif isinstance(doc.get("data"), dict):
+        rows = [doc.get("data")]
+    for row in rows:
+        if isinstance(row, dict):
+            s = str(row.get("id") or row.get("tweet_id") or "").strip()
+            if TWEET_ID_RE.fullmatch(s):
+                disc.add(s)
+    manual: set[str] = set()
+    raw_manual = doc.get("manual_replies")
+    try:
+        if isinstance(raw_manual, list):
+            adapted_manual = [adapt_post_row(r) if isinstance(r, dict) else r for r in raw_manual]
+            manual = manual_parent_ids(adapted_manual)
+        elif isinstance(raw_manual, dict):
+            manual = manual_parent_ids(adapt_cold_bundle({"manual_replies": raw_manual}).get("manual_replies"))
+    except ValueError:
+        manual = set()
+    return disc, manual
+
+
+def _extract_export_ids(export_doc: dict) -> set[str]:
+    """Pure: tweet IDs already surfaced or answered in a grok_export.py JSON document."""
+    ids: set[str] = set()
+    if not isinstance(export_doc, dict):
+        return ids
+
+    def _add(v):
+        if not isinstance(v, bool) and isinstance(v, (str, int)):
+            s = str(v).strip()
+            if TWEET_ID_RE.fullmatch(s):
+                ids.add(s)
+
+    for r in (export_doc.get("replies") or []):
+        if isinstance(r, dict):
+            _add(r.get("tweet_id"))
+            _add(r.get("in_reply_to_tweet_id"))
+    for g in (export_doc.get("grok_items") or []):
+        if isinstance(g, dict):
+            _add(g.get("ext_id"))
+            _add(g.get("tweet_id"))
+    for p in (export_doc.get("own_posts") or []):
+        if isinstance(p, dict) and p.get("is_reply"):
+            _add(p.get("in_reply_to_tweet_id"))
+    return ids
+
+
+def build_fast_exclusions(*, inbox_dir: Path = INBOX_GROK_DIR, window_h: float = 24.0,
+                          since_days: int = 3, skip_export: bool = False,
+                          export_doc: dict | None = None,
+                          now: datetime.datetime | None = None) -> tuple[list[str], dict]:
+    """Build a fresh, TTL-bounded --extra-exclude ID list for one cold hunt in under a second.
+
+    Combines:
+      1) live dashboard export (`grok_export.py export --since <since_days ago>`) for surfaced/answered IDs,
+      2) previously fetched IDs + Ali's manual replies from successful `cold_hunt_bundle` inbox files whose
+         `fetched_at` falls inside `window_h` (default 24h = 2x the 12h search window, capping unbounded growth).
+    Permanent pushed/snapshot exclusions remain enforced automatically by `grok-cold-bundle` and `unpack-bundle`.
+    """
+    if not math.isfinite(float(window_h)) or float(window_h) <= 0:
+        raise ValueError("window_h must be a positive number of hours")
+    if isinstance(since_days, bool) or not isinstance(since_days, int) or since_days < 1:
+        raise ValueError("since_days must be a positive whole number")
+    clock = now if now is not None else datetime.datetime.now(datetime.timezone.utc)
+    if clock.tzinfo is None:
+        clock = clock.replace(tzinfo=datetime.timezone.utc)
+    cutoff = clock - datetime.timedelta(hours=float(window_h))
+    # Skip ancient inbox files by mtime before reading multi-MB JSON (24h slack handles clock/copy drift).
+    mtime_floor = (cutoff - datetime.timedelta(hours=24)).timestamp()
+
+    export_ids: set[str] = set()
+    export_since = (clock - datetime.timedelta(days=since_days)).strftime("%Y-%m-%d")
+    if not skip_export:
+        if export_doc is None:
+            try:
+                proc = subprocess.run(
+                    [sys.executable, "-B", str(GROK_EXPORT), "export", "--since", export_since],
+                    capture_output=True, text=True, timeout=60,
+                )
+            except (OSError, subprocess.TimeoutExpired) as e:
+                raise ValueError(f"grok_export.py failed ({type(e).__name__})")
+            if proc.returncode != 0:
+                raise ValueError(f"grok_export.py exited {proc.returncode}: {(proc.stderr or proc.stdout)[:200]}")
+            try:
+                export_doc = json.loads(proc.stdout)
+            except ValueError as e:
+                raise ValueError(f"grok_export.py returned invalid JSON ({e})")
+        trunc = export_doc.get("truncated") if isinstance(export_doc, dict) else None
+        if trunc:
+            raise ValueError(f"grok_export.py output was truncated ({trunc}); use a shorter --since-days window")
+        export_ids = _extract_export_ids(export_doc)
+
+    inbox_ids: set[str] = set()
+    manual_ids: set[str] = set()
+    bundles_used = 0
+    bundles_skipped_old = 0
+    idir = Path(inbox_dir)
+    if idir.exists():
+        for p in sorted(idir.glob("vps-*.json")):
+            if p.name.endswith("-reply.json"):
+                continue
+            try:
+                if now is None and p.stat().st_mtime < mtime_floor:
+                    bundles_skipped_old += 1
+                    continue
+                doc = json.loads(p.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(doc, dict) or doc.get("kind") != BUNDLE_KIND or doc.get("ok") is not True:
+                continue
+            fetched = _iso_dt(adapt_utc_iso(doc.get("fetched_at")))
+            if fetched is None or fetched < cutoff:
+                bundles_skipped_old += 1
+                continue
+            bundles_used += 1
+            d_ids, m_ids = _extract_bundle_discovered_ids(doc)
+            inbox_ids |= d_ids
+            manual_ids |= m_ids
+
+    combined = sorted(export_ids | inbox_ids | manual_ids)
+    summary = {
+        "total": len(combined),
+        "export_ids": len(export_ids),
+        "export_since": None if skip_export else export_since,
+        "inbox_discovered_ids": len(inbox_ids),
+        "inbox_manual_ids": len(manual_ids),
+        "bundles_used": bundles_used,
+        "bundles_skipped_old": bundles_skipped_old,
+        "window_h": float(window_h),
+    }
+    return combined, summary
+
+
+def prep_exclude_cmd(rest: list[str], now: datetime.datetime | None = None) -> int:
+    """prep-exclude --out FILE [--window-h 24] [--inbox-dir DIR] [--since-days 3] [--skip-export]"""
+    usage = ("usage: cold_hunt_helper.py prep-exclude --out FILE [--window-h 24] "
+             "[--inbox-dir DIR] [--since-days 3] [--skip-export]")
+    args = list(rest)
+    skip_export = False
+    if "--skip-export" in args:
+        args = [a for a in args if a != "--skip-export"]
+        skip_export = True
+    vals, pos, why = _pop_flag_strict(args, ("--out", "--window-h", "--inbox-dir", "--since-days"))
+    if why or pos or not vals.get("--out"):
+        print(f"prep-exclude: {why or ('unexpected args' if pos else '--out is required')}. {usage}")
+        return 1
+    window_h = 24.0
+    if "--window-h" in vals:
+        window_h, why = _flag_float(vals["--window-h"], "--window-h")
+        if why or window_h <= 0:
+            print(f"prep-exclude: {why or '--window-h must be > 0'}")
+            return 1
+    since_days = 3
+    if "--since-days" in vals:
+        since_days, why = _flag_whole(vals["--since-days"], "--since-days", minimum=1)
+        if why:
+            print(f"prep-exclude: {why}")
+            return 1
+    inbox_dir = Path(vals["--inbox-dir"]).expanduser() if "--inbox-dir" in vals else INBOX_GROK_DIR
+    out_path = Path(vals["--out"]).expanduser()
+    try:
+        ids, summary = build_fast_exclusions(
+            inbox_dir=inbox_dir, window_h=window_h, since_days=since_days,
+            skip_export=skip_export, now=now,
+        )
+    except ValueError as e:
+        print(f"prep-exclude: {e}")
+        return 1
+    _atomic_write_json(out_path, ids, ensure_ascii=False)
+    print(f"prep-exclude: wrote {summary['total']} unique id(s) to {out_path} "
+          f"(export={summary['export_ids']}, inbox={summary['inbox_discovered_ids']} from "
+          f"{summary['bundles_used']} bundle(s) in {window_h:g}h window, manual={summary['inbox_manual_ids']}, "
+          f"skipped_old={summary['bundles_skipped_old']})")
+    return 0
+
+
+def slice_pool(pool_doc: dict, *, workers: int = 4, tone_doc: dict | None = None,
+               ready_only: bool = True) -> tuple[list[dict], dict]:
+    """Pure: split unpacked pool candidates into balanced, disjoint, author-grouped worker slices.
+
+    - Keeps all candidates by the same author in the same slice so parallel workers never push duplicate authors.
+    - When `ready_only` is True (default), skips candidates with nonempty `holds` or missing/unread tone proof
+      (when `tone_doc` is supplied), so workers spend zero time on unpushable posts.
+    - Preserves `bundle_id` and metadata so each slice works directly with `gate-replies.sh` and `push-cold`.
+    """
+    if not isinstance(pool_doc, dict) or not isinstance(pool_doc.get("candidates"), list):
+        raise ValueError("pool file must be an object with a candidates list")
+    if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
+        raise ValueError("workers must be a whole number >= 1")
+    cands = [c for c in pool_doc["candidates"] if isinstance(c, dict)]
+    eligible, skipped_held, skipped_unread = [], 0, 0
+    for c in cands:
+        tid = str(c.get("tweet_id") or "").strip()
+        holds = [str(h) for h in (c.get("holds") or []) if str(h).strip()] if isinstance(c.get("holds"), list) else []
+        if ready_only and holds:
+            skipped_held += 1
+            continue
+        if ready_only and tone_doc is not None and _int(c.get("replies")) >= 1:
+            ok_tone, _ = tone_state_for(tone_doc, tid, c)
+            if not ok_tone:
+                skipped_unread += 1
+                continue
+        eligible.append(c)
+
+    # Group by author (case-insensitive) in first-seen ranked order so no author splits across two workers.
+    groups: list[list[dict]] = []
+    by_author: dict[str, int] = {}
+    for c in eligible:
+        key = str(c.get("author") or "").lstrip("@").strip().lower() or f"__id:{c.get('tweet_id')}"
+        idx = by_author.get(key)
+        if idx is None:
+            by_author[key] = len(groups)
+            groups.append([c])
+        else:
+            groups[idx].append(c)
+
+    n_slices = min(workers, len(groups)) if groups else 0
+    buckets: list[list[dict]] = [[] for _ in range(n_slices)]
+    for grp in groups:
+        # Assign to the currently smallest bucket (tie-break by bucket index to keep rank striping even).
+        target_i = min(range(n_slices), key=lambda i: (len(buckets[i]), i))
+        buckets[target_i].extend(grp)
+
+    base_meta = {k: v for k, v in pool_doc.items() if k != "candidates"}
+    slices = []
+    for i, bucket in enumerate(buckets, 1):
+        doc = dict(base_meta)
+        doc["slice_index"] = i
+        doc["slice_total"] = n_slices
+        doc["candidates"] = bucket
+        slices.append(doc)
+    summary = {
+        "total_pool": len(cands),
+        "eligible": len(eligible),
+        "skipped_held": skipped_held,
+        "skipped_unread": skipped_unread,
+        "unique_authors": len(groups),
+        "slices": len(slices),
+        "slice_counts": [len(b) for b in buckets],
+    }
+    return slices, summary
+
+
+def slice_pool_cmd(rest: list[str]) -> int:
+    """slice-pool <candidates.json> --out-dir DIR [--workers 4] [--tone-file FILE] [--include-unready]"""
+    usage = ("usage: cold_hunt_helper.py slice-pool <candidates.json> --out-dir DIR "
+             "[--workers 4] [--tone-file FILE] [--include-unready]")
+    args = list(rest)
+    ready_only = True
+    if "--include-unready" in args:
+        args = [a for a in args if a != "--include-unready"]
+        ready_only = False
+    vals, pos, why = _pop_flag_strict(args, ("--out-dir", "--workers", "--tone-file"))
+    if why or len(pos) != 1 or not vals.get("--out-dir"):
+        print(f"slice-pool: {why or ('needs <candidates.json> and --out-dir' )}. {usage}")
+        return 1
+    workers = 4
+    if "--workers" in vals:
+        workers, why = _flag_whole(vals["--workers"], "--workers", minimum=1)
+        if why:
+            print(f"slice-pool: {why}")
+            return 1
+    pool_path = Path(pos[0]).expanduser()
+    out_dir = Path(vals["--out-dir"]).expanduser()
+    try:
+        pool_doc = json.loads(pool_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(f"slice-pool: cannot read {pool_path} ({e})")
+        return 1
+    tone_doc = None
+    if "--tone-file" in vals:
+        tone_doc, tone_err = load_tone_doc(Path(vals["--tone-file"]).expanduser())
+        if tone_err:
+            print(f"slice-pool: {tone_err}")
+            return 1
+    try:
+        slices, summary = slice_pool(pool_doc, workers=workers, tone_doc=tone_doc, ready_only=ready_only)
+    except ValueError as e:
+        print(f"slice-pool: {e}")
+        return 1
+    out_dir.mkdir(parents=True, exist_ok=True)
+    # Remove stale slice-*.json files from an earlier run in the same dir.
+    for old in out_dir.glob("slice-*.json"):
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    written = []
+    for i, sdoc in enumerate(slices, 1):
+        sp = out_dir / f"slice-{i}.json"
+        _atomic_write_json(sp, sdoc, ensure_ascii=False)
+        written.append(str(sp))
+    manifest = dict(summary, source_pool=str(pool_path), files=written)
+    _atomic_write_json(out_dir / "slices-manifest.json", manifest, ensure_ascii=False)
+    print(f"slice-pool: {summary['eligible']}/{summary['total_pool']} candidate(s) across "
+          f"{summary['unique_authors']} unique author(s) -> {summary['slices']} slice(s) "
+          f"{summary['slice_counts']} in {out_dir} "
+          f"(skipped held={summary['skipped_held']}, unread={summary['skipped_unread']})")
     return 0
 
 
@@ -4382,9 +4724,104 @@ expectation raises AssertionError.
         globals()["load_exclusions"] = real_load_excl15
         td15.cleanup()
 
+    # 19. Fast Option B helpers: prep-exclude (TTL + Tier 2 all_discovered_ids + manual_replies),
+    #     slice-pool (disjoint author-grouped ready-only slices), and parse_cold_bundle all_discovered_ids.
+    td19 = tempfile.TemporaryDirectory()
+    try:
+        t19 = Path(td19.name)
+        inbox19 = t19 / "inbox"
+        inbox19.mkdir()
+        now19 = datetime.datetime(2026, 12, 17, 12, 0, 0, tzinfo=timezone.utc)
+        # Recent Tier 2 trimmed bundle (carries +00:00 fetched_at, all_discovered_ids, referenced_posts manual_replies)
+        _atomic_write_json(inbox19 / "vps-20261217T100000-aa01.json", {
+            "id": "vps-20261217T100000-aa01", "kind": BUNDLE_KIND, "ok": True,
+            "fetched_at": "2026-12-17T10:00:00+00:00", "source": BUNDLE_SOURCE, "x_reads_used": 35,
+            "stats": {"discovery_unique": 3, "gate1_passed": 1},
+            "all_discovered_ids": ["900001", "900002", "900003"],
+            "manual_replies": [{"id": "990001", "referenced_posts": [{"type": "replied_to", "id": "900009"}]}],
+            "parents": {"data": [{"id": "900001", "_spec": "breakout", "text": "real post",
+                                  "author_id": "1", "created_at": "2026-12-17T09:00:00Z",
+                                  "public_metrics": {"impression_count": 500, "like_count": 5,
+                                                     "reply_count": 0, "retweet_count": 0}}],
+                        "includes": {"users": [{"id": "1", "username": "builder1",
+                                                "public_metrics": {"followers_count": 500}}]}},
+            "threads": {},
+        })
+        # Old bundle outside 24h TTL window — must be skipped!
+        _atomic_write_json(inbox19 / "vps-20261215T080000-old1.json", {
+            "id": "vps-20261215T080000-old1", "kind": BUNDLE_KIND, "ok": True,
+            "fetched_at": "2026-12-15T08:00:00Z", "source": BUNDLE_SOURCE, "x_reads_used": 10,
+            "stats": {}, "all_discovered_ids": ["800001"], "manual_replies": [],
+            "parents": [{"id": "800001"}], "threads": {},
+        })
+        ids19, sum19 = build_fast_exclusions(
+            inbox_dir=inbox19, window_h=24.0,
+            export_doc={"truncated": {}, "replies": [{"tweet_id": "900010"}],
+                        "grok_items": [{"ext_id": "900011"}],
+                        "own_posts": [{"is_reply": True, "in_reply_to_tweet_id": "900012"}]},
+            now=now19,
+        )
+        assert set(ids19) == {"900001", "900002", "900003", "900009", "900010", "900011", "900012"}, ids19
+        assert "800001" not in ids19 and sum19["bundles_used"] == 1 and sum19["bundles_skipped_old"] == 1, sum19
+        out_ex19 = t19 / "exclude.json"
+        buf19 = __import__("io").StringIO()
+        with __import__("contextlib").redirect_stdout(buf19):
+            rc19 = prep_exclude_cmd(["--out", str(out_ex19), "--inbox-dir", str(inbox19),
+                                     "--window-h", "24", "--skip-export"], now=now19)
+        assert rc19 == 0 and set(json.loads(out_ex19.read_text())) == {"900001", "900002", "900003", "900009"}
+
+        # parse_cold_bundle preserves all_discovered_count and drops @AI_Screening
+        raw_t2 = json.loads((inbox19 / "vps-20261217T100000-aa01.json").read_text())
+        _, _, rep_t2 = parse_cold_bundle(raw_t2, now19, set(), 12.0)
+        assert rep_t2["all_discovered_count"] == 3 and rep_t2["retained"] == 1, rep_t2
+        assert "ai_screening" in OFF_NICHE_HANDLES
+
+        # slice-pool keeps same-author rows together, skips held/unread, balances across workers
+        pool19 = {
+            "bundle_id": "vps-20261217T100000-aa01", "source": BUNDLE_SOURCE,
+            "fetched_at": "2026-12-17T10:00:00Z", "x_reads_used": 35, "stats": {},
+            "candidates": [
+                {"tweet_id": "10001", "author": "alice", "replies": 0, "holds": []},
+                {"tweet_id": "10002", "author": "Alice", "replies": 0, "holds": []},
+                {"tweet_id": "10003", "author": "bob", "replies": 2, "holds": []},
+                {"tweet_id": "10004", "author": "carol", "replies": 1, "holds": []},
+                {"tweet_id": "10005", "author": "dave", "replies": 0, "holds": ["missing_quote"]},
+                {"tweet_id": "10006", "author": "erin", "replies": 0, "holds": []},
+            ],
+        }
+        tones19 = {
+            "_meta": {"bundle_id": "vps-20261217T100000-aa01"},
+            "10003": {"replies_on_post": 2, "found": 2, "unread": False,
+                      "replies": [{"id": "r1", "author": "x", "text": "ok", "likes": 1}]},
+            "10004": {"replies_on_post": 1, "found": 0, "unread": True, "replies": []},
+        }
+        slices19, ssum19 = slice_pool(pool19, workers=3, tone_doc=tones19, ready_only=True)
+        assert ssum19["eligible"] == 4 and ssum19["skipped_held"] == 1 and ssum19["skipped_unread"] == 1, ssum19
+        assert ssum19["slices"] == 3, ssum19
+        seen_tids19, seen_authors19 = set(), set()
+        for sl in slices19:
+            sl_authors = {c["author"].lower() for c in sl["candidates"]}
+            assert not (seen_authors19 & sl_authors), "same author split across slices!"
+            seen_authors19 |= sl_authors
+            for c in sl["candidates"]:
+                assert c["tweet_id"] not in seen_tids19
+                seen_tids19.add(c["tweet_id"])
+        assert seen_tids19 == {"10001", "10002", "10003", "10006"}, seen_tids19
+        # CLI slice-pool writes slice-*.json + manifest
+        pfile19, tfile19, sdir19 = t19 / "pool.json", t19 / "tones.json", t19 / "slices"
+        _atomic_write_json(pfile19, pool19)
+        _atomic_write_json(tfile19, tones19)
+        buf_sl19 = __import__("io").StringIO()
+        with __import__("contextlib").redirect_stdout(buf_sl19):
+            rc_sl19 = slice_pool_cmd([str(pfile19), "--out-dir", str(sdir19),
+                                      "--workers", "3", "--tone-file", str(tfile19)])
+        assert rc_sl19 == 0 and (sdir19 / "slice-1.json").exists() and (sdir19 / "slices-manifest.json").exists()
+    finally:
+        td19.cleanup()
+
     # derive the number from the assertion groups actually present, so it cannot drift from reality
     _body = selfcheck.__doc__ or ""
-    _n = 18
+    _n = 19
     print(f"cold_hunt_helper selfcheck: OK ({_n} checks)")
     return 0
 
@@ -4577,6 +5014,10 @@ if __name__ == "__main__":
             sys.exit(2)
     elif mode == "unpack-bundle":
         sys.exit(unpack_bundle_cmd(list(sys.argv[2:])))
+    elif mode == "prep-exclude":
+        sys.exit(prep_exclude_cmd(list(sys.argv[2:])))
+    elif mode == "slice-pool":
+        sys.exit(slice_pool_cmd(list(sys.argv[2:])))
     elif mode == "push-cold":
         _pos = [a for a in sys.argv[2:] if not str(a).startswith("--")]
         if any(str(a).startswith("--") for a in sys.argv[2:4]):

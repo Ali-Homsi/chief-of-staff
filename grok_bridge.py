@@ -6,7 +6,7 @@ Used through cosctl.py:
   cosctl.py grok-ask <teammate> "<message>" [--waiting] [--wait [--timeout S]]
   cosctl.py grok-inbox [--wait <id> --timeout 300] [--show <id>] [--list]
   cosctl.py grok-cold-bundle [--target 30] [--max-age-h 12] [--max-api-reads 50] [--max-thread-candidates 75]
-                       [--replies-per-thread 6] [--extra-exclude FILE] [--followup FILE] [--dry-run]
+                       [--replies-per-thread 6] [--lanes FILE] [--extra-exclude FILE] [--followup FILE] [--dry-run]
                        [--wait [--timeout S]]
                        one cold_hunt_bundle request (Option B, docs/briefs/2026-12-14-option-b-cold-bundle.md)
   cosctl.py grok-request <id>          read one staged request back, read-only
@@ -50,7 +50,7 @@ COLD_SUFFIX = " " + COLD_FILTERS + " " + COLD_NEGATIVES
 COLD_BREAKOUT_LIST_ID = "2126784361575899343"  # rules/reply-bot/breakout-list.md, read as a List once
 COLD_MANUAL_QUERY = "from:Ali_Homsi is:reply"
 COLD_ALI_HANDLE = "Ali_Homsi"
-COLD_OFF_NICHE_HANDLES = ["ali_homsi", "armandaspuckus", "jbfinancebull", "offxaii"]
+COLD_OFF_NICHE_HANDLES = ["ai_screening", "ali_homsi", "armandaspuckus", "jbfinancebull", "offxaii"]
 COLD_WATCHLIST = DIR / "rules" / "competitors" / "watchlist.md"
 COLD_LANES = DIR / "rules" / "reply-bot" / "lanes.json"
 COLD_SNAPSHOT = DIR / "rules" / "reply-bot" / "cold-reply-exclusions-2026-12-06.json"
@@ -983,10 +983,10 @@ def _bundle_value(name, raw):
 def _parse_bundle_args(rest):
     """Strict parser for grok-cold-bundle: no abbreviations, no stray words, no repeated flags."""
     allowed = ("target", "max-age-h", "max-api-reads", "max-thread-candidates", "replies-per-thread",
-               "extra-exclude", "followup", "dry-run", "wait", "timeout")
+               "lanes", "extra-exclude", "followup", "dry-run", "wait", "timeout")
     spec = {"target": 30, "max_age_h": 12, "max_thread_candidates": 75,
             "replies_per_thread": COLD_REPLIES_MAX, "max_api_reads": COLD_MAX_API_READS,
-            "extra": None, "followup": None,
+            "lanes": None, "extra": None, "followup": None,
             "dry_run": False, "wait": False, "timeout": 300}
     seen = set()
     i = 0
@@ -1008,6 +1008,11 @@ def _parse_bundle_args(rest):
             return None, f"cold bundle: --{k} needs a value"
         raw = str(rest[i + 1])
         i += 2
+        if k == "lanes":
+            if not raw.strip():
+                return None, "cold bundle: --lanes needs a nonempty file path"
+            spec["lanes"] = raw
+            continue
         if k == "extra-exclude":
             if not raw.strip():
                 return None, "cold bundle: --extra-exclude needs a nonempty file path"
@@ -1129,7 +1134,8 @@ def cold_bundle_cmd(rest, watch_path=None, lanes_path=None, snapshot_path=None, 
     spec, err = _parse_bundle_args(list(rest or []))
     if err:
         print(err); return 2
-    inputs, err = _load_cold_inputs(watch_path, lanes_path, snapshot_path, pushed_path)
+    effective_lanes = spec["lanes"] if spec["lanes"] else lanes_path
+    inputs, err = _load_cold_inputs(watch_path, effective_lanes, snapshot_path, pushed_path)
     if err:
         print(err); return 2
     extra = None
@@ -2341,6 +2347,20 @@ def _cold_bundle_selfcheck():
         plan_file.write_text("null", encoding="utf-8")
         rc, out, err = run(["--followup", str(plan_file)])
         assert rc == 2 and len(sent) == before_fol, (rc, len(sent))
+        # --lanes overrides the lanes file cleanly from CLI and refuses missing/empty paths.
+        alt_lanes = Path(t) / "alt-lanes.json"
+        alt_lanes.write_text(json.dumps([
+            {"id": "fast-lane-x", "active": True, "priority": 10,
+             "queries": ['"coding agent" -is:retweet -is:reply lang:en']}]), encoding="utf-8")
+        rc, out, err = run(["--dry-run", "--lanes", str(alt_lanes)])
+        assert rc == 0 and len(sent) == before_fol, (rc, out, err)
+        dry_lanes = json.loads(out)
+        lane_keys = [s["key"] for s in dry_lanes["discovery"] if s["source"].startswith("lane:")]
+        assert lane_keys == ["lane:fast-lane-x:1"], lane_keys
+        rc, out, err = run(["--dry-run", "--lanes", str(Path(t) / "missing-lanes.json")])
+        assert rc == 2 and "missing or unreadable" in out, (rc, out)
+        rc, out, err = run(["--dry-run", "--lanes", "   "])
+        assert rc == 2 and "--lanes needs a nonempty file path" in out, (rc, out)
         globals()["new_id"] = real_new_id
 
 

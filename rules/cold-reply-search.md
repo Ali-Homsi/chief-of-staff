@@ -78,6 +78,10 @@ The other 38 lanes (including `topup-2026-11-29`, `claude-code-codex-gemini-cli`
 
 ## 5. Gate 2, dedupe and exclusions
 
+**Fresh discovery, Ali, Dec 17 Damascus.** For cold hunts, exclude previously fetched posts before requesting thread reads, even if they never made the dashboard. Collect post IDs from successful local results covering the whole search window, including discarded candidates, plus posted, answered and dashboard IDs. Supply the union as `--extra-exclude` for both request and unpack. Check again before delivery. Search pages can overlap, so discard repeats by ID. No repeat parent lookups for missing evidence unless Ali asks. This overrides earlier carryover instructions. Keep checking Ali's recent replies for newly answered parents. For broader discovery, add distinct, relevant searches within the existing topics in the same request. Keep the one-request limit and all quality gates.
+
+- **Author exclusion, Ali, Dec 16 Damascus.** Never suggest cold replies to @AI_Screening. Ali explicitly excluded this author in a dashboard dismissal. Apply this across every source, including watchlist, discovery lanes and carried candidates.
+
 - Skip model showcase previews, including side-by-side demo renders, per Ali's Dec 14 dismissal. See reply-bot/learned-preferences.md.
 
 - **Gate 2, value-add only:** keep a post only if a reply can add real insight, a practical step, a number or an example. Drop generic cheerleading, congrats, simple agreement, sponsored or promo threads, "connect"/"who wants access" bait, memes, jokes, politics or misleading claims, news with no opening, off-niche posts (finance, GDP, stocks, ecommerce/tax: e.g. @jbfinancebull, @ArmandasPuckus, @offxaii were dropped).
@@ -89,9 +93,12 @@ The other 38 lanes (including `topup-2026-11-29`, `claude-code-codex-gemini-cli`
 - **Reply-restricted posts:** no code or written rule filters them. Drafts to reply-restricted posts cannot post. If a read shows reply limits, drop the post and note it.
 - **Full parent posts, quotes and cards (Ali, Dec 14 Damascus).** Capture the complete post and quoted text from the same IDs. Prefer the full note over a shortened timeline excerpt, expand t.co links and include the quoted object and up to 4 media per card. The dashboard owns the Read me preview. Never trim a source to the old 1,000-character limit. Compare the source with the full sanitized item from build_cold_item, since dry-run only prints the first 4,000 characters of the envelope. Hold any clipped item. Check the actual encoded size of each envelope against 512 KiB and split oversized batches without shortening posts.
 - **Before every cold push, including Grok Bot searches (Ali, Dec 14 Damascus).** Verify attachments for every selected ID, even when note text omits the media link. Missing fields in a search response mean unknown. Batch-fetch the full posts, referenced quotes, author avatars, expanded URLs, link titles/descriptions and media via the connected Grok Bot X API first. Resolve gaps per RULES.md section 19. Keep the actual photos, GIFs and video posters, quote author/text/URL and link previews in the helper's media, quoted and card fields through selection. Check the rendered payload per ID with push-cold --dry-run and compare its rich count with the source before pushing. If any expected field is missing, hold or replace that candidate and fix the mapping. A bare t.co link is insufficient. Verify the import counts and report any display gaps. Duplicate imports skip existing cards and a redraft only changes draft text. The one-time Dec 14 database repair grants no standing access.
-- **Standing learning loop, Ali, Dec 14 Damascus.** For every cold batch, including refresh, more, backfill and manual hunts of any size, review new redrafts and rejections before selecting and drafting. Match original drafts and latest drafts to dashboard status, steering notes, dismissal reasons and Ali’s actual sent text by ID. Include manual replies when available. Read the parent. Save supported lessons in `reply-bot/learned-preferences.md` before using them on this batch. Recheck for new feedback between waves. Do not treat an unposted redraft as an endorsement, an untouched card as a rejection, or a single topic skip as an author ban. If history is incomplete, report the gap and use the evidence available.
+- **Replies sent directly through X.** Review the existing bundle's `manual_replies` independently of dashboard cards. Match by reply ID and direct parent ID. Skip already answered parents even if a card remains open. Apply RULES.md section 5 before learning from a direct reply.
+- **Standing learning loop, Ali, Dec 16 Damascus.** Before every batch and between waves, check explicit steering, rejection reasons and verified manual contributions under RULES.md section 5. Match parent, sent text and all draft versions by ID. The bridge's `manual_replies` includes approved AI drafts. Never learn from approvals, unchanged redrafts, cosmetic differences or unverified text. Save only attributable new insights and direct feedback in `reply-bot/learned-preferences.md`. A topic skip applies to that topic alone. If history is incomplete, report the gap and skip uncertain samples. Continue the hunt.
 
 ## 6. Drafting side (what changes what is suggested)
+
+Before selecting and pushing each wave, run the [Monday reply quality check](replies/REPLY-RULES.md) across the entire hunt, including prior waves. If the post gives no natural opening after reading the thread, use another fresh qualifying parent. Do not spend another request or recycle a previous post to fill a slot.
 
 Full text in `rules/reply-bot/reply-rules.md`, `learned-preferences.md`, `numbers-bank.md`. Run `rules/reply-bot/lint-drafts.py` on every batch. Short version:
 
@@ -105,9 +112,31 @@ Full text in `rules/reply-bot/reply-rules.md`, `learned-preferences.md`, `number
 
 ## 7. How the VPS Chief of Staff can run the same search itself
 
-**Primary path, Dec 15 Damascus.** For each authorized cold hunt send one `cold_hunt_bundle` via `python3 ~/cos-agent/cosctl.py grok-cold-bundle`. See [the bridge guide](strategy/grok-bridge.md). The VPS prepares Breakout List, watchlist, all active lanes, prior exclusions, outstanding lookups and Ali's manual reply check. Grok retrieves full data, applies mechanical Gate 1 and collects direct replies within the same invocation. Use `grok-inbox --wait <id>` to check a pending request locally. A timeout never authorizes another webhook.
+**Primary path, Dec 15 Damascus (fast VPS cadence, Dec 17 Damascus).** For each authorized cold hunt send one `cold_hunt_bundle` via `python3 ~/cos-agent/cosctl.py grok-cold-bundle`. See [the bridge guide](strategy/grok-bridge.md). Run these four steps in order so wall-clock latency stays under ~5–6 minutes (or ~3–3.5 minutes with Grok-side concurrency):
 
-Unpack the original inbox file with `state/cold_hunt_helper.py unpack-bundle`. Check Gate 2, full attachments, existing replies, ranking, tone, facts and `rules/replies/gate-replies.sh` locally. Before an authorized `push-cold`, recheck the dashboard export and pushed IDs. After 15 minutes or new manual activity, hold anything whose freshness and unanswered status cannot be established locally. Keep all qualifying surplus and report any shortfall. No extra `grok-fetch`, teammate request or automatic new hunt to fill a gap. Carry eligible unresolved IDs into the next requested bundle. These instructions override the older wave and retry procedures for Option B.
+1. **POST first (~1–3s, before reading writing/voice docs):**
+   ```sh
+   R="state/cold-$(date -u +%Y%m%d-%H%M)"
+   mkdir -p "$R"
+   python3 -B state/cold_hunt_helper.py prep-exclude --out "$R/exclude.json" --window-h 24
+   python3 -B cosctl.py grok-cold-bundle --lanes rules/reply-bot/lanes-fast.json \
+     --max-api-reads 150 --max-thread-candidates 250 --target 30 \
+     --extra-exclude "$R/exclude.json"
+   ```
+   `prep-exclude` builds a TTL-bounded exclusion set (live dashboard export + 24h inbox discovered/manual IDs; permanent pushed/snapshot exclusions are merged automatically by `grok-cold-bundle`). `rules/reply-bot/lanes-fast.json` keeps all 14 original active lanes plus 11 packed high-yield expanded lanes (38 total discovery specs instead of 70).
+2. **Overlap while Grok runs:** while the async Grok fetch is in flight, load the required writing/reply/voice rules from `rules/INDEX.md`, then wait cleanly with one `python3 -B cosctl.py grok-inbox --wait <id> --timeout 600` (no multi-turn polling loop; a timeout never authorizes a second webhook).
+3. **Unpack & slice for parallel drafting:**
+   ```sh
+   python3 -B state/cold_hunt_helper.py unpack-bundle "inbox/grok/$id.json" \
+     --out-candidates "$R/pool.json" --out-tones "$R/tones.json" \
+     --out-followup state/cold-next.json --target 30 --extra-exclude "$R/exclude.json"
+   python3 -B state/cold_hunt_helper.py slice-pool "$R/pool.json" \
+     --tone-file "$R/tones.json" --out-dir "$R/slices" --workers 4
+   ```
+   `slice-pool` filters to evidence-ready candidates, keeps same-author rows in the same slice so parallel workers never collide on an author, and writes `slice-1.json..slice-N.json`.
+4. **Parallel Gate 2 + draft + gate + push:** dispatch 3–4 parallel drafting workers (one slice each). Each worker applies Gate 2, drafts all qualifying posts (5 versions, `pick_why`, restored voice, full attachment & tone verification), runs `rules/replies/gate-replies.sh <drafts.json> <slice-k.json>`, and pushes immediately with `python3 -B state/cold_hunt_helper.py push-cold <slice-k.json> <drafts.json> --tone-file "$R/tones.json"` (`record_pushed_exclusions` is flock-locked for safe concurrent pushes). Keep all qualifying surplus. Run one final `grok_export.py` check after workers complete and report accepted counts and any shortfall.
+
+After 15 minutes or new manual activity, hold anything whose freshness and unanswered status cannot be established locally. No extra `grok-fetch`, teammate request or automatic new hunt to fill a gap. Carry eligible unresolved IDs into the next requested bundle when Ali asks. These instructions override the older wave and retry procedures for Option B.
 
 **Carry missing evidence into the next requested hunt.** On each successful unpack include `--out-followup state/cold-next.json --target 30` (10 for Load more). On the next authorized hunt, if that file exists, add `--followup state/cold-next.json` to `grok-cold-bundle` with the latest exclusions. Use separate candidates and tone files per hunt. The follow-up file contains lookup hints only. It never grants permission to start another hunt or to reuse a previous tone read. Fetch the parent again in the new bundle, apply the gates again and report how many retained posts still need evidence. The read limit and the target count serve different purposes. Keep every eligible extra.
 

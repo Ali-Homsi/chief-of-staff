@@ -1,5 +1,7 @@
 # Idea-Card Rules (v2, Dec 15, 2026)
 
+**Blank Redraft note (Ali, Dec 17 Damascus).** When Ali explicitly requests a redraft with no steering, an empty note or only whitespace, he disliked the draft and wants a completely different direction. Do not ask for guidance. Reread the source and thread. Keep the assigned subject, verified facts and required format. Choose a different central thought or conversational purpose. Compare the proposed point with the original and every rejected version. If the gist is the same, discard it, even with a new hook, tone, length or phrasing. Each repeat needs a fresh angle. Record only that this approach was rejected for this card. Do not infer a reason, a topic ban or a broader voice preference. Follow any explicit steer when supplied. This applies to posts, ideas, own and cold replies, including delegated briefs.
+
 This file sits next to `../writer/ideation-playbook.md` and specifies the exact gate checks enforced by `rules/ideas/lint-ideas.py` before any idea card is pushed to the dashboard Ideas queue (`grok.ideas.v1`).
 
 Zero em dashes or en dashes. Never write `"I'd <verb>"`, `"i would"`, or `"if I were you"`. Bots never write on X.
