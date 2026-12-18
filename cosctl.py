@@ -19,10 +19,13 @@
   cosctl.py show                       memory, open tasks, drafts
   cosctl.py --selfcheck                offline rate-limiter, staging and bundle checks (no X read)
 No X write exists here. Nothing posts, replies, likes or DMs."""
-import contextlib, hashlib, json, math, os, re, shutil, stat, subprocess, sys, tempfile, threading, time
+import contextlib, json, math, os, re, shutil, stat, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 _saved_argv = sys.argv[:]
 sys.argv = sys.argv[:1]
+from state import post_gate_runner as post_gate
+from rules.writer import gate_hash as gh
+MANUAL_REVIEW_MODE = True
 import cos  # same dir; reuses run_action / push_draft (cos.py has no side effects on import)
 sys.argv = _saved_argv
 DIR = cos.DIR
@@ -1198,7 +1201,7 @@ def selfcheck() -> int:
                                 runner=_burner_o, monid_runner=_monid_oq, source="monid",
                                 now_fn=now_fn, sleep_fn=sleep_fn)
                 _ck(o_query == [("search", "--source monid")],
-                    f"(o) everything after a bare -- must be query text: {o_query}")
+                    f"(o) everything after the flag terminator must be query text: {o_query}")
                 _ck(out_oq5 == ok_oq, f"(o) the after-`--` payload was mangled: {out_oq5!r}")
             finally:
                 globals()["monid_precheck"], globals()["monid_cli_missing"] = real_pre_o, real_missing_o
@@ -2126,10 +2129,6 @@ def _receipt_path(canon):
     return _receipt_dir() / f"{canon}.ok"
 
 
-def _hash_text(text):
-    return hashlib.sha256(str(text).encode("utf-8")).hexdigest()
-
-
 def _write_locked_file(dir_path, name, data, *, mode=0o600):
     gd = _open_trusted_dir(dir_path, create=True)
     tmp = f".{name}.{os.getpid()}.{os.urandom(4).hex()}.tmp"
@@ -2185,13 +2184,14 @@ def _read_trusted_file(dir_path, name):
         os.close(gd)
 
 
-def _receipt_matches(path, text):
+def _receipt_matches(path, draft):
     path = Path(path)
     try:
         data = _read_trusted_file(path.parent, path.name)
-    except OSError:
+        gh.verify(draft, path.parent)
+    except (OSError, ValueError, KeyError, TypeError):
         return False
-    return data == _hash_text(text).encode("utf-8") + b"\n"
+    return data == gh.draft_hash(draft).encode("utf-8") + b"\n"
 
 
 def _invalidate_receipt(canon):
@@ -2199,21 +2199,18 @@ def _invalidate_receipt(canon):
     if gd is None:
         return
     try:
-        name = f"{canon}.ok"
-        try:
-            st = os.lstat(name, dir_fd=gd)
-        except FileNotFoundError:
-            return
-        if stat.S_ISDIR(st.st_mode):
-            raise IsADirectoryError(name)
-        os.unlink(name, dir_fd=gd)
+        for ext in ("ok", "gate_a.json", "gate_b.json", "gate_c.json"):
+            try:
+                os.unlink(f"{canon}.{ext}", dir_fd=gd)
+            except FileNotFoundError:
+                continue
     finally:
         os.close(gd)
 
 
-def _publish_receipt(canon, content):
+def _publish_receipt(canon, content, extension="ok"):
     gd = _open_trusted_dir(_receipt_dir(), create=True)
-    name = f"{canon}.ok"
+    name = f"{canon}.{extension}"
     tmp = f".{name}.{os.getpid()}.{os.urandom(6).hex()}.tmp"
     try:
         try:
@@ -2487,9 +2484,9 @@ def gate_steps(d, path, receipt_dir):
         pth = Path(cos.DIR) / pth
     steps = []
     if mode == "v2":
-        steps.append(("lint-ideas", [py, "rules/ideas/lint-ideas.py", str(pth), "--gate-dir", str(rd)]))
+        steps.append(("lint-ideas", [py, "rules/ideas/lint-ideas.py", str(pth), "--gate-dir", str(rd), "--gate-a-only"]))
     else:
-        steps.append(("lint-posts", [py, "rules/writer/lint-posts.py", str(pth), "--gate-dir", str(rd)]))
+        steps.append(("lint-posts", [py, "rules/writer/lint-posts.py", str(pth), "--gate-dir", str(rd), "--gate-a-only"]))
     steps.append(("lint-drafts", [py, "rules/reply-bot/lint-drafts.py", str(pth)]))
     if visual_needed(d):
         steps.append(("lint-images", [py, "rules/images/lint-images.py", str(pth)]))
@@ -2602,7 +2599,6 @@ def _gate_unlocked(canon, runner=None, *, verify_only=False):
     item["id"] = canon
     item["text"] = txt
     item["draft"] = txt
-    text = txt
     lines, bad = [], 0
     with tempfile.TemporaryDirectory(prefix="cos-gate-") as td:
         try:
@@ -2649,14 +2645,28 @@ def _gate_unlocked(canon, runner=None, *, verify_only=False):
         if snap_after != snap_bytes:
             lines.append("snapshot: FAIL\nthe gate snapshot bytes changed while validators were running")
             bad += 1
-        want = _hash_text(text) + "\n"
+        want = gh.draft_hash(item) + "\n"
         if bad == 0:
             try:
-                staged = _read_trusted_file(rec_dir, f"{canon}.ok")
+                gh.verify(item, rec_dir, "a")
+                if verify_only:
+                    gh.verify(item, _receipt_dir(), marker=True)
+                else:
+                    if not post_gate.review(item, rec_dir):
+                        raise ValueError("review failed")
+                    gh.verify(item, rec_dir)
+                lines.append("Gates A, B and C passed")
+            except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired) as exc:
+                lines.append(f"receipt: FAIL\n{exc}")
+                bad += 1
+        if not verify_only and (not bad or (rec_dir / f"{canon}.gate_b.json").exists()):
+            try:
+                for stage in "abc":
+                    ext = f"gate_{stage}.json"
+                    if (rec_dir / f"{canon}.{ext}").exists():
+                        _publish_receipt(canon, _read_trusted_file(rec_dir, f"{canon}.{ext}").decode(), ext)
             except OSError:
-                staged = None
-            if staged != want.encode("utf-8"):
-                lines.append("receipt: FAIL\nstaged receipt missing or does not match the exact draft text hash")
+                lines.append("receipt: FAIL publishing review evidence")
                 bad += 1
         if bad == 0:
             cur = _draft_by_id(canon)
@@ -2674,6 +2684,8 @@ def _gate_unlocked(canon, runner=None, *, verify_only=False):
                 _invalidate_receipt(canon)
             except OSError:
                 lines.append(f"receipt: FAIL\ncould not invalidate the gate receipt for {canon}")
+        if MANUAL_REVIEW_MODE and not verify_only:
+            lines.append("Manual review active. Hold for Ali in chat before dashboard push.")
         lines.append(f"GATE {'PASS' if not bad else 'FAIL'} for {canon} (push only on PASS: cosctl.py push {canon})")
         return (1 if bad else 0), "\n".join(lines)
 
@@ -2739,15 +2751,14 @@ def push_cmd(did, runner=None, push=None):
             return 1, f"No draft {canon}."
         if d.get("pushed"):
             return 0, f"{canon} was already pushed to the dashboard."
-        text = str(d.get("text") or "")
         marker = _receipt_path(canon)
-        if not _receipt_matches(marker, text):
+        if not _receipt_matches(marker, d):
             try:
                 _invalidate_receipt(canon)
             except OSError:
                 return 1, f"Refused: {canon} has no passing gate and its stale receipt could not be cleared."
             return 1, (f"Refused: {canon} has no passing gate for its current text. Run "
-                       f"cosctl.py gate {canon} first (WRITER-RULES.md section G).")
+                       f"cosctl.py gate {canon} first (POST-ROUTER.md).")
         try:
             mode = draft_mode(d)
         except ValueError:
@@ -2772,7 +2783,7 @@ def push_cmd(did, runner=None, push=None):
                     return 1, f"Refused: {canon} failed the gate re-check and its receipt could not be cleared.\n{txt}"
                 return 1, f"Refused: {canon} failed the gate re-check before push.\n{txt}"
             d2 = _draft_by_id(canon)
-            if d2 is None or not _receipt_matches(_receipt_path(canon), str(d2.get("text") or "")):
+            if d2 is None or not _receipt_matches(_receipt_path(canon), d2):
                 try:
                     _invalidate_receipt(canon)
                 except OSError:
@@ -2816,6 +2827,15 @@ def parallel_selfcheck() -> int:
 
     saved = (cos.DIR, cos.REPO, cos.DRAFTS, cos.RDIR, cos.DRAFTS_LOCK, cos.subprocess)
     saved_override = _LEGACY_CHECK_OVERRIDE
+    saved_review = post_gate.review
+    def fixture_review(item, folder):
+        for stage in "bc":
+            r = gh.receipt(item, reviewer_model=gh.MODEL, failed_checks=[], checks={
+                k: dict(status="PASS", evidence=item["text"]) for k in gh.CHECKS[stage]},
+                weakest_line=item["text"])
+            (folder / f"{item['id']}.gate_{stage}.json").write_text(json.dumps(r))
+        return True
+    post_gate.review = fixture_review
     try:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
@@ -2861,7 +2881,10 @@ def parallel_selfcheck() -> int:
             mk = lambda text, tok: cos.add_draft({"format": "post", "text": text, "replaces_idea_id": 9, "redraft_token": tok})
             win, old = mk("winner text", "redraft-9-20261207-100003"), mk("older text", "redraft-9-20261207-100000")
             for did, text in ((win, "winner text"), (old, "older text")):
-                (root / "state/gate" / f"{did}.ok").write_text(hashlib.sha256(text.encode()).hexdigest() + "\n")
+                item = _draft_by_id(did)
+                fixture_review(item, root / "state/gate")
+                _publish_receipt(did, json.dumps(gh.receipt(item)), "gate_a.json")
+                _publish_receipt(did, gh.draft_hash(item) + "\n")
             res = {}
             th = [threading.Thread(target=lambda d=d: res.__setitem__(d, cos.push_draft(d))) for d in (win, old, win)]
             [t.start() for t in th]; [t.join() for t in th]
@@ -2928,8 +2951,8 @@ def parallel_selfcheck() -> int:
                         data = json.loads(gp.read_text(encoding="utf-8"))
                         it = data["items"][0]
                         gd.mkdir(parents=True, exist_ok=True)
-                        (gd / f"{it['id']}.ok").write_text(
-                            hashlib.sha256(str(it.get("text", "")).encode("utf-8")).hexdigest() + "\n",
+                        (gd / f"{it['id']}.gate_a.json").write_text(
+                            json.dumps(gh.receipt(it)),
                             encoding="utf-8")
                     return subprocess.CompletedProcess(argv, rc, out, "")
                 return run, calls
@@ -2947,7 +2970,7 @@ def parallel_selfcheck() -> int:
             _ck(rc == 0 and "GATE PASS" in txt, txt)
             _ck("lint-ideas.py" in calls and "lint-drafts.py" in calls and "lint-posts.py" not in calls, f"(e) v2 routes {calls}")
             marker = root / "state/gate" / f"{nid}.ok"
-            want = hashlib.sha256(b"hello world").hexdigest() + "\n"
+            want = gh.draft_hash(saved_item) + "\n"
             _ck(marker.read_text(encoding="utf-8") == want, "(e) receipt content mismatch")
             run_fail, _cfail = _runner(fail="lint-drafts.py")
             rc, txt = gate_cmd(nid, runner=run_fail)
@@ -2998,24 +3021,14 @@ def parallel_selfcheck() -> int:
                                                   "blind_judge": {"score": 18, "weakest_line": "x", "rounds": 1}}]}), encoding="utf-8")
             jrc, jout = add_draft_cmd(jf); _ck(jrc == 0 and jout.startswith("D"), jout)
             jid = jout.split()[0]
-            def judge_inspect(script, argv, gp):
-                if script == "lint-ideas.py" and gp and gp.exists():
-                    it = json.loads(gp.read_text(encoding="utf-8"))["items"][0]
-                    bj = it.get("blind_judge") or {}
-                    if not isinstance(bj, dict) or not isinstance(bj.get("score"), (int, float)) or bj.get("score") < 17:
-                        return 1, "Blind Judge < 17/20: redraft using weakest_line, do not drop idea"
-                return 0, "OK"
-            run_judge, _cj = _runner(inspect=judge_inspect)
-            rc, txt = gate_cmd(jid, runner=run_judge); _ck(rc == 0, txt)
-            ds = cos.jload(cos.DRAFTS, [])
-            for x in ds:
-                if x["id"] == jid:
-                    x["blind_judge"]["score"] = 5
-            cos.jsave(cos.DRAFTS, ds)
-            _ck((root / "state/gate" / f"{jid}.ok").exists(), "(e) judge marker missing before push")
+            rc, txt = gate_cmd(jid, runner=run_ok); _ck(rc == 0, txt)
+            review_path = root / "state/gate" / f"{jid}.gate_c.json"
+            altered = json.loads(review_path.read_text())
+            altered["weakest_line"] = "stale review"
+            review_path.write_text(json.dumps(altered))
             called.clear()
-            rc, txt = push_cmd(jid, runner=run_judge, push=lambda x: called.append(x) or "pushed to the dashboard")
-            _ck(rc != 0 and not called and "Blind Judge" in txt, f"(e) low judge push not refused: {rc} {txt} {called}")
+            rc, txt = push_cmd(jid, runner=run_ok, push=lambda x: called.append(x) or "pushed to the dashboard")
+            _ck(rc != 0 and not called, f"(e) stale reader push not refused: {rc} {txt} {called}")
             _ck(not (root / "state/gate" / f"{jid}.ok").exists(), "(e) failed verify did not invalidate marker")
 
             cf = root / "changed.json"
@@ -3104,6 +3117,7 @@ def parallel_selfcheck() -> int:
         return 1
     finally:
         cos.DIR, cos.REPO, cos.DRAFTS, cos.RDIR, cos.DRAFTS_LOCK, cos.subprocess = saved
+        post_gate.review = saved_review
         _LEGACY_CHECK_OVERRIDE = saved_override
     print("cosctl parallel selfcheck: OK (6 groups)")
     return 0

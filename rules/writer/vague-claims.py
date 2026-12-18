@@ -79,10 +79,43 @@ def _numbers(text):
     return {_norm(m.group(0)) for m in NUM.finditer(text or "")}
 
 
+VALUES = dict(enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()))
+WORDS = {w: i for i, w in VALUES.items()}
+WORDS.update(zip("twenty thirty forty fifty sixty seventy eighty ninety".split(), range(20, 100, 10)))
+WORDS.update(a=1, an=1)
+UNIT = (r"seconds?|minutes?|hours?|days?|weeks?|months?|years?|times?|percent|"
+        r"sales?|signups?|users?|customers?|clicks?|downloads?|views?|likes?|followers?|"
+        r"impressions?|replies|bookmarks?|dollars?|attempts?|workdays?")
+SPELLED = re.compile(
+    r"\b(?:(?P<n>" + "|".join(WORDS) + r")(?:[- ](?P<ones>one|two|three|four|five|six|seven|eight|nine))?[- ]+)?"
+    r"(?:(?P<scale>hundred|thousand|million)s?\b|(?P<unit>" + UNIT + r")\b)", re.I)
+
+
+def spelled_claims(text):
+    for m in SPELLED.finditer(text.lower()):
+        n, ones, scale, unit = m.groups()
+        if n == 'a' and unit == 'second' and re.match(r'\s+(model|opinion|attempt|pass|draft|chance|look|time|reviewer)\b', text[m.end():], re.I):
+            continue
+        if n == 'a' and re.search(r'\d+\s+(hours|minutes|seconds|days)\s+$', text[:m.start()], re.I):
+            continue
+        if not n and not scale:
+            continue
+        if n in ('a', 'an') and unit and not re.fullmatch(r'second|minute|hour|day|week|month|year|workday', unit):
+            continue
+        value = (WORDS.get(n, 1) + WORDS.get(ones, 0)) * {
+            'hundred': 100, 'thousand': 1000, 'million': 1000000, None: 1}[scale]
+        yield m.group(), str(value)
+
+
 def find_vague_claims(text, backed=None):
     """Return a list of (snippet, reason) for unsourced vague benefit claims."""
     backed = { _norm(x) for x in (backed or set()) }
     hits = []
+    for span, value in spelled_claims(text or ""):
+        if value not in backed:
+            hits.append((span, f"unbacked spelled claim {span!r} needs facts/sources"))
+        else:
+            text = re.sub(r"\b" + re.escape(span) + r"\b", value + " " + span.split()[-1], text, flags=re.I)
     seen = set()
     for sent in _sentences(text):
         if ALLOW.search(sent):

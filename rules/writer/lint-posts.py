@@ -4,7 +4,7 @@
 Usage: lint-posts.py DRAFTS.json [--gate-dir DIR] [--bank numbers-bank.md]
        lint-posts.py --selfcheck
 DRAFTS.json: {"items": [{"id", "format", "hook", "text", "image_text", "image_path", "facts", "sources", "pointer"}]}
-On a clean item with --gate-dir, writes DIR/<id>.ok holding the sha256 of its text (cosctl push checks it).
+With --gate-dir writes only Gate A. Final approval requires cosctl.py gate.
 Exit 0 clean, 1 any FAIL, 2 usage or bad JSON.
 Checks: em/en dash; lint-drafts.py banned frames (I'd advice, slop); hashtags; private goals; hook tag from Ryan's 50
 (not #31) and a non-teaser first line; length (value-first) unless pointer with a 250+ word image payload; synthesis
@@ -14,7 +14,7 @@ N likes" style conversions or "Nx" weight multipliers; image-format drafts need 
 Stanley copywriting bible (Dec 8, 2026, writer/copybible.py): the 12 AI tells, stock openers, copy_bible process block
 (story bible, style profile, 5 versions, 2 unusual, pick, tells check, Ali's last 10%), batch first-words sameness.
 """
-import hashlib, importlib.util, json, re, sys
+import importlib.util, json, re, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -77,7 +77,7 @@ def backed_numbers(facts, bank, algo):
         elif f.startswith("num:"):
             # num:<value>|<url read this turn>  explicit external number with its source
             val, _, src = f[4:].partition("|")
-            if src.startswith("http"):
+            if re.fullmatch(r"https?://[^/\s]+(?:/\S*)?", src):
                 ok.add(norm(val))
     return ok
 
@@ -107,8 +107,10 @@ def check(it, bank, algo, lint, path=None):
     elif hook == 31:
         fails.append("hook #31 is banned")
     first = text.strip().splitlines()[0] if text.strip() else ""
+    if re.search(r"\bhow\s+cooked\b", both, re.I):
+        fails.append("banned how cooked frame")
     words = [w for w in re.findall(r"[A-Za-z']+", first) if w.lower() not in {"x", "k", "m"}]
-    if len(NUM.findall(first)) >= 3 and len(words) < 8:
+    if (len(NUM.findall(first)) >= 3 and len(words) < 8) or (len(NUM.findall(first)) >= 2 and len(words) < 5):
         fails.append("hook is a bare stat list (no subject, stake or payoff)")
     if first.rstrip().endswith(":") and len(text.strip().splitlines()) <= 2:
         fails.append("teaser: colon hook with no body")
@@ -326,8 +328,14 @@ def main(argv):
             print(f"OK   {iid}")
             if gate:
                 gate.mkdir(parents=True, exist_ok=True)
-                txt = it.get("text") or it.get("draft") or ""
-                (gate / f"{iid}.ok").write_text(hashlib.sha256(txt.encode()).hexdigest() + "\n")
+                sys.path.insert(0, str(HERE))
+                import gate_hash as gh
+                if not re.fullmatch(r"D[1-9][0-9]*", iid):
+                    return 1
+                path = gate / f"{iid}.gate_a.json"
+                path.unlink(missing_ok=True)
+                with path.open("x") as out:
+                    json.dump(gh.receipt(it), out)
     if bad:
         print(f"{bad} draft(s) failed the post gate (rules/writer/WRITER-RULES.md)")
         return 1

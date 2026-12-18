@@ -2,7 +2,7 @@
 
 **Start at `INDEX.md`** (COS-83 parity, Dec 7): it lists, per output type, the files that must be loaded and the gates that must pass. `memory/chief-of-staff-rules.md` holds all standing behavior rules of the Grok Bot Chief of Staff; `bots/` holds every teammate's setup, instructions and routines.
 
-These are the standing rules for every Day 2+ research, draft, reply and visual. They override older guidance. Read this file and every file it links before that work.
+These are the standing rules for every Day 2+ research, draft, reply and visual. They override older guidance. For posts, ideas, articles and hooks, the v3 router replaces all broad loading instructions and older copy rules. Other work retains its own requirements.
 
 Canonical sources stay in the live trees (box: `/workspace/x-growth/`, VPS mirror: `~/grokbot-mirror/x-growth/`). The copies in this folder are the stable standing set the Chief of Staff reads. If a canonical file is newer, refresh the copy here and let the two-way sync carry it to the other side.
 
@@ -10,19 +10,17 @@ Canonical sources stay in the live trees (box: `/workspace/x-growth/`, VPS mirro
 
 Whenever any rule is added, changed or removed on either the local Grok Bot/X setup or this VPS setup, sync it to the other side immediately and automatically, both ways, with no manual trigger. On the VPS: write every rule change into `~/cos-agent/rules/` (never only in chat or memory). On the box: write it into `/workspace/x-growth/rules/`. A rule that lives only in a chat, a memory line or a bot profile is not synced until someone writes it into the rules folder.
 
-## 1. Ryan/Denche voice & anti-template playbook
+## 1. Voice
 
-Write in the natural language, rhythm, word choice and tone of Ryan (@ryangrowthh) and Denche (@Denche2005) without locking into one template. Follow `research/x-growth-playbook-2026-12-06.md` as the primary playbook (with `research/ryan-denche-voice-patterns-2026-12-06.md` as voice reference). **Anti-template rule (Ali, Dec 6):** never stamp `"the play > the workflow > the rules > mine: > the catch"` onto every draft. Rotate across the 10 proven archetypes (pointer + dense lingering-time image, zoomable data/chart, 5-8 step mini-recipe without sub-headers, pure craft list, flagship breakdown max 1-2x/week, raw receipt milestone, high-value quote-post, contrarian take, short pattern-interrupt, weekly pillar piece). Never run the same archetype twice in a row. Strip every AI-sounding phrase and cadence. Skip their caps, emoji and follow asks.
-
-Canonical: `research/x-growth-playbook-2026-12-06.md`
+Follow [voice and copy](writer/VOICE-AND-COPY.md) and section 5. Keep analysis of other creators separate from evidence of Ali's voice.
 
 ## 2. Synthesis
 
-Each long-form post weaves 3-5 distinct pieces of advice from separate high-performing posts by at least 3 different creators into one coherent post, unattributed and in Ali's framing, never one person's guide summarized. Keep a private source map. Each post is one working setup on one topic, merging methods from creators who posted on that same topic, never a roundup.
+Keep the source map private. Follow [the router](writer/POST-ROUTER.md) for source credit and new value.
 
-## 3. Value-first
+## 3. Value first
 
-Long-form, dense, tactical teaching in the tone of Ryan @ryangrowthh and Denche @Denche2005. The main idea helps the reader. Ali's own facts or numbers appear only as proof, never as hype about himself.
+Teach one useful setup. Use Ali's facts only as proof.
 
 ## 4. Real numbers
 
@@ -63,7 +61,7 @@ Every image grows out of the post's own content and hook, earns a tap + lingerin
 
 Ali said “always push with drafts .. don't ask again”. Any request from Ali to fetch or pull reply candidates, including own replies, cold replies, more or a refresh, authorizes pushing the qualifying new cards with gated drafts to the dashboard. Do not ask again. Respect an explicit local-only request. Preserve learning, live manual-answer and duplicate checks, media verification, tone reads and gates. Leave existing cards alone. This is dashboard permission only. No X actions. Other surfaces keep their approval rules.
 
-**Standing dashboard approval for post ideation v2 (Ali, Dec 15, 2026 Damascus):** Daily scheduled morning runs (**08:30 Damascus**, 5 ready ideas) and any manual `"post ideas"` / `"more ideas"` request authorize automatically pushing every qualifying idea card (passes `ideas/lint-ideas.py`, `reply-bot/lint-drafts.py`, `images/lint-images.py` for visuals, and fresh-context Blind Judge `>= 17/20`, redrafting instead of dropping if `< 17/20`) directly to the dashboard **Ideas** queue (`grok.ideas.v1`) with uploaded media, without asking for a second confirmation (unless Ali explicitly says to hold or preview locally). Grok Bot is used strictly as a raw X API pipe (0 Grok LLM steps; at most 1 batched raw `x_fetch` via `cosctl.py grok-idea-bundle` when stale, reusing local `inbox/grok/` bundles first); if Grok Bot limits are reached, fall back loudly to Monid (`cosctl.py x ... --source auto`) and then burners (`xread.py`) if both fail. Weekly post-ideation analytics and learning review runs **Saturday 09:00 Damascus** (superseding Sunday evening for post ideation). See `writer/ideation-playbook.md`, `ideas/IDEA-RULES.md`, `ideas/learned-ideas.md`, `ideas/active-focus.md`, and `images/sheet-design-spec.md`. Dashboard permission only. Never post or schedule on X.
+Manual review applies to all post ideas including scheduled morning runs. Hold each for explicit chat approval. Keep the Saturday 09:00 Damascus analytics review.
 
 Show other ad-hoc drafts one by one and wait for Ali's explicit approval before pushing them to the dashboard. Never post or schedule on X.
 
@@ -92,14 +90,11 @@ Stop referencing the `261.9k` Nov 10 vibe-coding post (rage bait Ali does not wa
 ## 14. Always include direct post links (Ali, Dec 7)
 Whenever referencing any X post to Ali (competitor post, reply, quote target, or Ali's own post), always include its direct `https://x.com/...` URL.
 
-## 15. Post writer gate (Ali, Dec 7, COS-83)
+## 15. Post writing v3
 
-**Standing instruction from Ali, Dec 13, 2026.** Before the first sentence of any copy, including a one-line edit, follow [the source and context rule](writer/ryan-greg-context.md). Read Ryan's full masterclass and Greg's full article every time. Check both Ali's decisions and the reader's context for every sentence. Apply this across sessions and in every writing brief.
+Start at [the router](writer/POST-ROUTER.md). It governs format, context, hooks, voice, evidence and approvals. Run cosctl.py gate before presenting any card. Option B remains paused until the eval passes and Ali explicitly lifts it. Never write to X.
 
-**Instructional writing.** Keep copyable prompts general and immediately usable across jobs. Specialize only the sample output. Apply the [reusable prompt checks](writer/ryan-greg-context.md#reusable-prompts-and-sample-outputs) before delivery.
-
-Every post, thread, article, quote-post and image text follows `writer/WRITER-RULES.md` and `hooks/HOOK-RULES.md`. Load the files listed in WRITER-RULES.md section A before every draft and paste those paths into every delegated drafting brief. Before any draft is saved as ready or pushed, `writer/lint-posts.py` (hook tag, bare-stat hook, value-first length, 3+ creator sources, every number backed by `facts`, verified algorithm weights, no "Nx" multipliers or "one mute erases N likes" conversions, image exists) and `reply-bot/lint-drafts.py` must both exit 0. Algorithm weights come only from `writer/x-algo-weights-verified.md` (xai-org/x-algorithm param.rs, re-read before use); the older values in `research/x-growth-playbook-2026-12-06.md` section 1.1 are superseded. A recap of algorithm weights with no working setup fails the too-close-to-a-copy check.
-
+Before committing, inspect staged content for secrets, tokens, cookies, keys and credentials. Exclude sensitive material. Commit every code or rule change clearly and push to origin main at git@github.com:Ali-Homsi/chief-of-staff.git.
 
 ## 16. Stanley reach hard rules (Ali, Dec 8, 2026; weekly review timing updated Dec 15)
 
@@ -118,13 +113,9 @@ Hard highlights (see the pack for word-faithful MUST bullets):
 
 Public algorithm digits still come only from `writer/x-algo-weights-verified.md`.
 
-## 17. Stanley copywriting bible (Ali, Dec 8, 2026)
+## 17. Copy
 
-"ingest these rules and extend our writer rules based on them.. treat this as a your bible .. I expect all copy writing jobs to follow these exact rules both on vps and here." Source (law): https://x.com/stanleybystan/status/2129954372952244384 . Canonical rules: `writer/stanley-copywriting-bible.md` (CB-01 to CB-23, T01 to T12, pre-ready checklist); Ali's story bible: `writer/story-bible.md`; verbatim transcript and gap audit: `from-x/stanley-copywriting-bible/`. Gate: `writer/copybible.py` through `writer/lint-posts.py`, `ideas/lint-ideas.py`, `replies/lint-replies.py` (`replies/gate-replies.sh`).
-
-**Stanley copywriting bible (Ali, Dec 8, 2026, THE copywriting law, wins copywriting conflicts except Ali's stricter bans):** never write from a topic alone (brief = point + audience + story bible + style profile); only use details Ali gave, never invent a story, number or quote, ask if needed (one question at a time); if you can't back a point with an example, cut it; write 5 versions in one go, each from a different story or angle, at least 2 unusual, one story per post; pick the one that sounds most like Ali and say why; check each version for the 12 AI tells ("not X, it's Y", groups of three, same-length sentences, stock openers ("Here's the thing"), summary closers ("That's the game"), favorite AI words (delve, leverage, unlock), filler words (just, really, actually), choppy fragments ("Week 2. 31 views. Brutal."), runs of questions, em dashes, a lesson tacked on the end, big claims nobody can check), rewrite only the lines that have one and say which tell each line had; end on a plain fact instead of a lesson; Ali does the last 10%; only count repeated fixes that qualify under section 5.
-
-Applies to every copywriting job: posts, quote-posts, ideas, threads, Articles, hooks and titles, cold replies, own replies, clip takes, emails. Bots draft only; Ali posts. Ali's standing bans win where stricter: zero em dashes, no "I'd <verb>", no vague benefit claims without a sourced number, no invented numbers, no http(s) in a public post body, no private goals.
+Follow [voice and copy](writer/VOICE-AND-COPY.md) for posts. Reply workflows retain their own gates and section 5.
 
 ## 18. Every implementation job follows `~/Repos/agent-rules` (Ali, Dec 8, 2026)
 
@@ -145,8 +136,6 @@ Any work that changes code, scripts, config or a host setup in this repo follows
 ## 19. X reads through the connected Grok Bot first (Ali, Dec 14, 2026 Damascus)
 
 **Fresh discovery, Ali, Dec 17 Damascus.** For cold hunts, exclude previously fetched posts before requesting thread reads, even if they never made the dashboard. Collect post IDs from successful local results covering the whole search window, including discarded candidates, plus posted, answered and dashboard IDs. Supply the union as `--extra-exclude` for both request and unpack. Check again before delivery. Search pages can overlap, so discard repeats by ID. No repeat parent lookups for missing evidence unless Ali asks. This overrides earlier carryover instructions. Keep checking Ali's recent replies for newly answered parents. For broader discovery, add distinct, relevant searches within the existing topics in the same request. Keep the one-request limit and all quality gates.
-
-**Standing dashboard approval from Ali, Dec 15 Damascus.** Every requested cold reply fetch, hunt, refresh or load more includes drafting, checking and pushing every qualifying reply to the Cold replies dashboard via `push-cold`. Do this immediately without a second confirmation unless Ali explicitly asks to hold or fetch only. Prioritize expiring candidates and push in waves as needed. Keep all evidence, tone, freshness, deduplication, fact and lint requirements. Verify against the dashboard export and report the accepted count and any shortfall. This approval covers no recurring hunts, extra Grok requests, other dashboard changes or X writes.
 
 **Cold hunts, Dec 15 Damascus.** One Grok wake per hunt. Start with `cosctl.py grok-cold-bundle`. Use the same ID to check progress locally. Never start a second request to recover a delayed result, top up a short batch, check threads or refresh a shortlist. Recheck the local dashboard export and pushed IDs. Defer missing evidence and stale candidates to the next requested hunt. Never start that hunt automatically. Report any shortfall and retain every fully verified extra. This overrides earlier follow-up instructions for Option B. See [the bridge guide](strategy/grok-bridge.md) for the file handoff and completion rules.
 
@@ -198,9 +187,10 @@ without exposing the request ID. Stop if the helper is unavailable or the target
 
 ## Linked files in this folder
 
+- [Active post router](writer/POST-ROUTER.md), [voice and copy](writer/VOICE-AND-COPY.md), [hook stage](hooks/ryan-50-hooks.md)
+
 - `strategy/grok-bridge.md` (first choice for live X reads)
 
-- `writer/stanley-copywriting-bible.md`, `writer/story-bible.md`, `writer/copybible.py` (Ali Dec 8, 2026: THE copywriting bible)
 - `research/x-growth-playbook-2026-12-06.md` (primary anti-template growth, algorithm & visual playbook)
 - `research/ryan-denche-voice-patterns-2026-12-06.md` (canonical: `~/grokbot-mirror/x-growth/research/ryan-denche-voice-patterns-2026-12-06.md`)
 - `research/ryan-denche-media-2026-12-06.md` (canonical: `~/grokbot-mirror/x-growth/research/ryan-denche-media-2026-12-06.md`)
@@ -214,18 +204,13 @@ without exposing the request ID. Stop if the helper is unavailable or the target
 - `visuals/day1-v2/briefs.md` (canonical: `~/grokbot-mirror/x-growth/visuals/day1-v2/briefs.md`)
 - `visuals/day1-v2/mascot-sheet.png` (canonical: `~/grokbot-mirror/x-growth/visuals/day1-v2/mascot-sheet.png`)
 - `cold-reply-search.md` (cold reply search strategy: sources, lanes, traction gate, ranking, exclusions, drafting rules, how the VPS CoS runs it; canonical copy in this folder, `rules/reply-bot/cold-reply-exclusions-2026-12-06.json` is its id snapshot)
-- `hooks/hook-bank.md` (hook library: 50 base templates + 10 viral 2026 hook formats from `@stanleybystan` Dec 6, 2026; canonical mirror: `~/grokbot-mirror/x-growth/hooks/hook-bank.md`)
 - `ali-facts.md` (current truth about Ali, stale-fact table, rules for using facts)
 - `reply-bot/fact-check-drafts.py` (offline fact check for reply drafts)
-- `writer/WRITER-RULES.md` (post writer checklist: what to load, value-first, synthesis, hook, voice, numbers, image, gate)
-- `writer/voice-doc.md` (copy of box voice-doc.md: Ali's voice, Rules for drafts, Learned from edits, AI Slop Banlist, Ryan hooks rule; canonical box `/workspace/x-growth/voice-doc.md`)
 - `writer/slop-banlist.md` (Copy Humanizer's AI Slop Banlist, extracted from voice-doc.md)
-- `writer/ideation-playbook.md` (six first principles; canonical box `/workspace/x-growth/ideas/ideation-playbook.md`)
 - `writer/content-pillars.md` (section 4 "too close to a copy" check; follower counts there are stale, `ali-facts.md` wins)
 - `writer/x-algo-weights-verified.md` and `writer/x-algo-weights.json` (verified X algorithm weights, commit e19d150)
 - `writer/lint-posts.py` (offline post gate)
 - `writer/x-writer-setup.md`, `hooks/x-hook-lab-setup.md` (X Writer and X Hook Lab role notes)
-- `hooks/HOOK-RULES.md` (hook rules) and `hooks/ryan-50-hooks.md` (+ `.jpg`, Ryan's 50 hooks, numbered)
 - `images/IMAGE-RULES.md` and `images/lint-images.py` (who makes images, craft rules, image gate)
 - `INDEX.md` (per-output load list and gates), `memory/chief-of-staff-rules.md`, `memory/chief-of-staff-supplement-20261208-stanley.md`, `bots/` (team setups), `strategy/` (incl. `strategy/stanley-reach-hard-rules.md`), `competitors/`, `clips/`, `ideas/` (incl. `ideas/lint-ideas.py`), `replies/` (`gate-replies.sh`, `lint-replies.py`)
 

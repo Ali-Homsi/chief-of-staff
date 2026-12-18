@@ -14,11 +14,11 @@ state/*
 !state/idea_hunt_helper.py
 !state/idea_learn_helper.py
 !state/sheet_renderer.py
+!state/post_gate_runner.py
 !state/memory.md
 
 # Secrets and local environment files
-.env
-.env.*
+.env*
 *.pem
 *.key
 *.p12
@@ -27,7 +27,6 @@ state/*
 *credentials*
 *.lock
 *.tmp
-.env*
 *cookie*
 *Cookie*
 *password*

@@ -223,13 +223,11 @@ def _push_draft_locked(did):
         return f"No draft {did}."
     if d.get("pushed"):
         return f"{d['id']} was already pushed to the dashboard."
-    # COS-83 (Dec 7, 2026): post gate. rules/writer/lint-posts.py --gate-dir state/gate writes <id>.ok = sha256(text).
-    import hashlib
-    ok = DIR / "state" / "gate" / f"{d['id']}.ok"
-    want = hashlib.sha256(d["text"].encode()).hexdigest()
-    if not ok.exists() or ok.read_text().strip() != want:
-        return (f"Refused: {d['id']} has no passing post gate for its current text. Run "
-                f"rules/writer/lint-posts.py <draft.json> --gate-dir state/gate first (WRITER-RULES.md section G).")
+    from rules.writer.gate_hash import verify
+    try:
+        verify(d, DIR / "state/gate", marker=True)
+    except (OSError, ValueError, TypeError, KeyError):
+        return f"Refused: run cosctl.py gate {did} for the current draft first."
 
     # cos84: a dashboard Redraft claim (state/redraft/claims/idea-<n>.json) lets only the newest Redraft replace a card
     if d.get("replaces_idea_id") is not None:

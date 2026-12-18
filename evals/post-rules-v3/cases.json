@@ -1,0 +1,507 @@
+[
+  {
+    "draft": {
+      "idea_version": 2,
+      "format": "graphic",
+      "text": "Everyone is posting viral GPT-6.3 Astra lip-reading transcripts right now. We ran the exact same mouth-tracking setup on 3 famous muted clips and recovered zero reliable words.\n\nWe stripped every audio stream from Obama and Trump at Carter's funeral, Macron and Brigitte in Hanoi, and Zidane and Materazzi in Berlin, then fed zoomed OpenCV mouth crops at 12 to 15 frames per second into Astra.\n\nHere is what it got right versus where it hit a wall:\n\n- Motion tracking was solid. It clearly caught when Trump's lips closed, reopened, and when Obama's smile widened seconds later.\n- Exact words were completely unreadable. A single closed lip shape fits /p/, /b/, /m/, or a silent pause, and broadcast video hides tongue placement and teeth.\n- Why viral clips feel real: once the model recognizes famous faces or gets a hint in the prompt, it writes plausible dialogue that matches the timing of the mouth opens. In the Carter funeral clip, the frames only prove Trump closed his lips and Obama smiled three seconds later, yet internet lip-readers turned that same window into a full conversation about meeting outside.\n\nIf you want to test whether Astra is reading lips or guessing from context, record a 10-second muted clip of yourself saying a random sentence with zero prompt hints and ask it to transcribe the clip.",
+      "why": "Quote of @SadAlbert10 2133661006845079647 (596k views, 9h): firsthand OpenCV + Astra test across 3 muted clips showing zero reliable words. Suggested 16:30 Damascus. https://x.com/SadAlbert10/status/2133661006845079647",
+      "topic_source": "https://x.com/SadAlbert10/status/2133661006845079647",
+      "point": "Show firsthand proof across 3 famous muted clips that GPT-6.3 Astra tracks mouth motion accurately but recovers zero reliable words without context or a dedicated lip-reading model",
+      "audience": "AI builders, developers, and curious tech readers seeing viral GPT-6.3 Astra lip-reading demos on X",
+      "forward_test": "A builder friend who just sent you a viral GPT-6.3 Astra lip-reading video asking if it is real",
+      "hook": "3",
+      "angles_tested": [
+        "Firsthand skepticism with receipts: ran Astra + OpenCV YuNet mouth crops on 3 famous muted clips and recovered zero reliable words",
+        "Mechanism breakdown: why viral lip-read clips look convincing (accurate mouth motion timing plus world-knowledge priors filling in dialogue)",
+        "Reproducible test anyone can run in 10 seconds with zero context hints"
+      ],
+      "hooks_tested": [
+        "Everyone is posting viral GPT-6.3 Astra lip-reading transcripts right now. We ran the exact same mouth-tracking setup on 3 famous muted clips and recovered zero reliable words.",
+        "GPT-6.3 Astra is not reading lips in these viral clips. It is guessing from context.",
+        "We stripped the audio out of 3 famous silent clips and fed zoomed mouth frames to GPT-6.3 Astra. Here is what it actually saw.",
+        "Before you believe any viral Astra lip-reading video, look at what happens when you zoom in on the actual frames.",
+        "Hot take: viral GPT-6.3 Astra lip-reading clips are mostly context guessing matched to mouth timing."
+      ],
+      "cta": "none",
+      "wave_caught": true,
+      "source_age_h": 9.1,
+      "facts": [
+        "num:6.3|https://x.com/SadAlbert10/status/2133661006845079647",
+        "num:12|https://www.dailymotion.com/video/x9c2neo",
+        "num:15|https://www.dailymotion.com/video/x9c2neo",
+        "num:06.24|https://www.dailymotion.com/video/x9c2neo",
+        "num:06.56|https://www.dailymotion.com/video/x9c2neo",
+        "num:07.12|https://www.dailymotion.com/video/x9c2neo",
+        "num:09.84|https://www.dailymotion.com/video/x9c2neo",
+        "num:2025|https://www.dailymotion.com/video/x9c2neo",
+        "num:3|https://www.dailymotion.com/video/x9c2neo"
+      ],
+      "sources": [
+        "https://x.com/SadAlbert10/status/2133661006845079647",
+        "https://www.dailymotion.com/video/x9c2neo",
+        "notes/lipread-clips/report.md"
+      ],
+      "image_path": "/home/xcreation/cos-agent/state/images/dec18-astra-lipread-proof.png",
+      "image_text": "SILENT VIDEO / VISUAL TRANSCRIPT ATTEMPT\nObama and Trump at Carter's funeral\nOne lip closure, followed by a wider opening. The smile starts 3 seconds later (06.56 s to 09.84 s).\n06.24 s / TRUMP: Jaw lowered. A dark gap separates the lips. [words unreadable]\n06.56 s / TRUMP: Lips meet. Several sounds share this shape. [words unreadable]\n07.12 s / TRUMP: Mouth opens again. The gap widens as the lower lip drops. [words unreadable]\n09.84 s / OBAMA: Smile widens. The upper teeth come into view. [words unreadable]\nWashington / 9 Jan 2025 | Source: askanews via Dailymotion, x9c2neo | Times from funeral.mp4 | YuNet mouth crops",
+      "alt": "Four-frame annotated mouth-crop proof sheet of Obama and Trump at Carter's funeral using OpenCV YuNet showing clear lip closure and smile motion at 06.24s, 06.56s, 07.12s, and 09.84s with words unreadable.",
+      "source_line": "https://www.dailymotion.com/video/x9c2neo | notes/lipread-clips/report.md",
+      "blind_judge": {
+        "score": 19,
+        "dimensions": [
+          4,
+          4,
+          4,
+          3,
+          4
+        ],
+        "rounds": 2,
+        "weakest_line": "If you want to test whether Astra is actually reading lips or guessing from context, record a 10-second muted clip of yourself saying a random sentence with zero prompt hints and ask it to transcribe you.",
+        "judge_model": "commandcode/deepseek/deepseek-v4.1-flash",
+        "fresh_context": true
+      },
+      "id": "D64",
+      "saved": "Fri Dec 18 2026, 08:44 Damascus",
+      "quote_url": "https://x.com/SadAlbert10/status/2133661006845079647"
+    },
+    "expected": "FAIL",
+    "source": "state/drafts.json D64",
+    "expected_codes": [
+      "STALE_JUDGE",
+      "RYAN_HOOK_MATCH"
+    ]
+  },
+  {
+    "draft": {
+      "idea_version": 2,
+      "format": "text",
+      "text": "Coding agents changed the oldest rule in software, but only if you have tests.\n\nFor twenty years, \"never rewrite working code\" made sense because rewriting a messy legacy module took a week and risked breaking weird edge cases nobody remembered.\n\nToday, an agent can rewrite that same module cleanly in five minutes. Patching around a bad abstraction often takes longer and leaves the file harder for the next agent session to read.\n\nThe decision rule is much simpler now:\n\n- If your test suite already covers the ugly edge cases, delete the tangled module and rewrite it from a clean spec.\n- If the edge cases only live inside five layers of nested if statements and nobody wrote tests for them, rewriting deletes every bug fix you paid for in production.\n\nWrite the characterization tests against the ugly behavior first. Then let the agent burn the old file down and rebuild it clean.",
+      "why": "Quote of @poteto 2133772718067925321 (83k views, 274 replies in 1.5h): crisp builder rule separating safe test-backed rewrites from undocumented legacy traps. Suggested 20:30 Damascus. https://x.com/poteto/status/2133772718067925321",
+      "topic_source": "https://x.com/poteto/status/2133772718067925321",
+      "point": "Give coding-agent builders a concrete decision rule for when to rewrite vs patch ugly code: write characterization tests for undocumented edge cases first, then burn the module down and rebuild it clean",
+      "audience": "Software engineers and indie builders using Claude Code, Codex, and Cursor on real production codebases",
+      "forward_test": "A developer friend debating whether to let a coding agent rewrite a messy legacy file",
+      "hook": "12",
+      "angles_tested": [
+        "The one-line rewrite boundary: tests hold the edge cases vs ugly code holds the edge cases",
+        "Why patching around a bad abstraction slows down every future agent session",
+        "Write characterization tests against ugly production behavior first, then let the agent rebuild clean"
+      ],
+      "hooks_tested": [
+        "Coding agents changed the oldest rule in software, but only if you have tests.",
+        "Patching a messy 400-line module now takes longer than deleting it and regenerating it from a clean spec.",
+        "The real line between a smart rewrite and a disaster is simple: where do your edge cases live?",
+        "Hot take: with coding agents, rewriting is cheap. Re-discovering undocumented edge cases is still expensive.",
+        "Stop patching ugly code just because 'never rewrite' was true in 2015."
+      ],
+      "cta": "none",
+      "wave_caught": true,
+      "source_age_h": 1.7,
+      "sources": [
+        "https://x.com/poteto/status/2133772718067925321"
+      ],
+      "blind_judge": {
+        "score": 18,
+        "dimensions": [
+          4,
+          4,
+          3,
+          4,
+          3
+        ],
+        "rounds": 1,
+        "weakest_line": "Today, an agent can rewrite that same module cleanly in five minutes.",
+        "judge_model": "commandcode/deepseek/deepseek-v4.1-flash",
+        "fresh_context": true
+      },
+      "id": "D65",
+      "saved": "Fri Dec 18 2026, 08:44 Damascus",
+      "quote_url": "https://x.com/poteto/status/2133772718067925321"
+    },
+    "expected": "FAIL",
+    "source": "state/drafts.json D65",
+    "expected_codes": [
+      "five minutes",
+      "RYAN_HOOK_MATCH"
+    ]
+  },
+  {
+    "draft": {
+      "idea_version": 2,
+      "format": "graphic",
+      "text": "Auto-compacting a long coding-agent session still leaves the model loopy. It compresses your failed attempts right next to your final decisions, so the agent keeps drifting back toward broken fixes.\n\nWhen a Claude Code or Codex thread starts oscillating between loosening a test assertion and breaking the real behavior, or quietly editing files you ruled out twenty turns ago, lecturing the thread burns tokens.\n\nUse a one-page handoff.md reset instead (a pattern @gregisenberg popularized in his agent playbook):\n\n1. Stop the thread as soon as the agent repeats a rejected fix or ignores an early rule.\n2. Have it write four short sections into handoff.md: what you decided and why, what is verified versus left, exact files and commands, and what you already tried that failed.\n3. Close the old tab, open a clean session, and point it straight at handoff.md.\n\nSection 4 is the whole trick. A normal summary tells the new session what exists, so it wastes ten minutes re-testing the exact dead ends you already ruled out. Listing failed paths explicitly lets the fresh agent start at zero context noise without repeating your mistakes.",
+      "why": "Repackage of @gregisenberg 2128546860163879229: clean prompt_window sheet explaining why explicit failed-paths in handoff.md beat auto-compaction. Suggested 17:30 Damascus.",
+      "topic_source": "https://x.com/gregisenberg/status/2128546860163879229",
+      "point": "Show coding-agent builders why auto-compaction keeps failed attempts mixed in context and give them a copyable 4-section handoff.md prompt whose Section 4 prevents the fresh session from retrying dead ends",
+      "audience": "Developers running long Claude Code, Codex, Cursor, or T3 Code sessions who hit context rot",
+      "forward_test": "A builder friend complaining that Claude Code or Codex gets dumb after an hour in one thread",
+      "hook": "10",
+      "angles_tested": [
+        "Why auto-compact still leaves coding agents loopy (blending failed attempts with final decisions)",
+        "Why Section 4 (failed paths) is the real trick inside a 1-page handoff.md reset",
+        "Three concrete reset triggers so builders know exactly when to close a bloated session"
+      ],
+      "hooks_tested": [
+        "Auto-compacting a long coding-agent session still leaves the model loopy. It compresses your failed attempts right next to your final decisions, so the agent keeps drifting back toward broken fixes.",
+        "When your coding agent starts ignoring rules you gave it 20 minutes ago, stop arguing with it. Your session is full of dead ends.",
+        "The fastest fix for a dumb coding-agent session is a one-page handoff.md file with one section most people skip.",
+        "Steal this 4-section handoff prompt to kill context rot in Claude Code and Codex:",
+        "Long coding-agent sessions get slower and sloppier because old dead ends stay in the window."
+      ],
+      "cta": "none",
+      "wave_caught": false,
+      "sources": [
+        "https://x.com/gregisenberg/status/2128546860163879229"
+      ],
+      "image_path": "/home/xcreation/cos-agent/state/images/dec18-handoff-context-rot.png",
+      "image_text": "CODING AGENTS  /  CONTEXT ROT RESET\nCLAUDE CODE\nCODEX\nClean Session Handoff Prompt\nReset a long coding-agent session in one clean page instead of arguing with a noisy context window.\nAdapted from @gregisenberg's agent playbook\nPaste & Reset\nPROMPT\nWRITE HANDOFF.MD\nUNDER 1 PAGE\nWe are going to continue this task in a fresh session. Write handoff.md with these four sections:\n1\nWhat we decided, and why we chose that path.\n2\nWhat is finished and verified, and what is still left to do.\n3\nThe exact files, functions, and commands that matter.\n4\nWhat we already tried that failed, so the next session skips those dead ends.\nKeep handoff.md under one page. Then open a new tab and start with: Read handoff.md first, then finish step 1.\n01 · RUN CHECK\nSpot the rot\nReset as soon as the agent repeats a rejected fix, forgets an early rule, or edits files out of scope.\n02 · RUN CHECK\nFreeze one page\nRun the prompt above to capture decisions and failed paths while dropping all the old failed diffs.\n03 · RUN CHECK\nOpen clean\nClose the bloated tab, start a fresh session, and point it straight at handoff.md before writing code.\nPROMPT SHEET · @ALI_HOMSI\n@Ali_Homsi",
+      "alt": "Clean Session Handoff Prompt sheet showing a dark prompt window with four handoff.md sections and three reset steps: spot the rot, freeze one page, and open a clean session.",
+      "source_line": "https://x.com/gregisenberg/status/2128546860163879229",
+      "blind_judge": {
+        "score": 18,
+        "dimensions": [
+          4,
+          4,
+          3,
+          4,
+          4
+        ],
+        "rounds": 2,
+        "weakest_line": "Use a one-page handoff.md reset instead (a pattern @gregisenberg popularized in his agent playbook):",
+        "judge_model": "commandcode/deepseek/deepseek-v4.1-flash",
+        "fresh_context": true
+      },
+      "id": "D66",
+      "saved": "Fri Dec 18 2026, 08:44 Damascus",
+      "facts": [
+        "num:01|https://x.com/gregisenberg/status/2128546860163879229",
+        "num:02|https://x.com/gregisenberg/status/2128546860163879229",
+        "num:03|https://x.com/gregisenberg/status/2128546860163879229"
+      ]
+    },
+    "expected": "FAIL",
+    "source": "state/drafts.json D66",
+    "expected_codes": [
+      "ten minutes",
+      "RYAN_HOOK_MATCH"
+    ]
+  },
+  {
+    "draft": {
+      "idea_version": 2,
+      "format": "graphic",
+      "text": "If your AI research bot pings you every single morning, it is training you to ignore it.\n\nWhen builders hook a scheduled cloud bot like Grok Bot up to X, they usually ask for a daily feed recap and mute the chat a week later. The setup starts paying off when every bot is read-only and stays quiet unless a strict filter fires.\n\nSplit that research into four narrow read-only jobs:\n\n1. Reply Radar: skips crowded timelines and wakes up only when an active builder posts something fresh enough for an early technical reply to get read.\n2. Gap Finder: ignores headline posts and digs through comment sections for recurring headaches nobody solved properly.\n3. Algo Watcher: monitors X's public ranking repository and sends zero messages during quiet weeks, so the one morning it pings you know a scoring weight changed.\n4. Save Audit: stops optimizing for empty impressions by measuring which of your own posts earned bookmarks per like.\n\nEvery bot stays read-only and leaves the writing to you. Which of those four filters would you set up first?",
+      "why": "Wave from @Denche2005 2133662556703125688 (0.90 B/L Grok Bot X-growth format): checklist_table built around 4 read-only research filters and a hard silence rule. Suggested 18:30 Damascus.",
+      "topic_source": "https://x.com/Denche2005/status/2133662556703125688",
+      "point": "Give small builder accounts 4 concrete read-only Grok Bot research filters with hard silence rules so they save hours on X research without automating their voice or risking spam",
+      "audience": "Indie builders and small <5k X accounts using Grok Bot to grow without sounding automated",
+      "forward_test": "A builder friend whose Grok Bot sends noisy daily feed summaries they never read",
+      "hook": "8",
+      "angles_tested": [
+        "The silence rule: why a useful X research bot stays quiet unless a strict filter threshold fires",
+        "Four read-only Grok Bot jobs with concrete cutoffs (under 2h threads, reply-only gaps, algo diffs, save ratios)",
+        "Keeping 100% of public writing human while offloading slow scanning"
+      ],
+      "hooks_tested": [
+        "A good Grok Bot for X should send zero messages on most mornings.",
+        "Stop using AI bots to auto-post on X. Use 4 read-only Grok Bots to do the research so you can spend your time actually writing.",
+        "You do not need an AI ghostwriter for X. You need 4 small research bots with strict silence rules.",
+        "4 read-only Grok Bots that handle the slow half of growing a small builder account on X:",
+        "The reason builders mute their X research bots after a week is missing one rule: stay silent unless something clears the bar."
+      ],
+      "cta": "question",
+      "wave_caught": true,
+      "sources": [
+        "https://x.com/Denche2005/status/2133662556703125688",
+        "https://x.com/Denche2005/status/2133633876262080734"
+      ],
+      "image_path": "/home/xcreation/cos-agent/state/images/dec18-4-readonly-grok-bots.png",
+      "image_text": "GROK BOT  /  X RESEARCH FILTERS\nREAD-ONLY\nSILENCE RULE\n4 Read-Only Grok Bots for X\nGive each bot one strict filter and a silence rule so it hands you raw signal instead of noisy summaries.\nCopy Filters\n1. Reply Radar (Daily)\nScans one curated builder list, drops posts older than 2 hours or already crowded, and returns only 3 threads worth an early technical reply.\n2. Gap Finder (Monday)\nSkips the main tweets in your niche and mines only the reply sections for recurring questions nobody answered clearly yet.\n3. Algo Watcher (Daily)\nChecks the public X algorithm repo every morning and sends zero messages unless a scoring weight or signal actually moved.\n4. Save Audit (Friday)\nIgnores raw views and ranks your last two weeks of posts by bookmark-to-like ratio so you see which formats earned saves.\nBOT SETUP TABLE · @ALI_HOMSI\n@Ali_Homsi",
+      "alt": "Table of 4 read-only Grok Bots for X research with strict filters: Reply Radar returning 3 fresh threads under 2 hours old, Gap Finder mining unanswered reply questions, Algo Watcher staying silent unless weights change, and Save Audit ranking posts by bookmark-to-like ratio.",
+      "source_line": "https://x.com/Denche2005/status/2133662556703125688",
+      "blind_judge": {
+        "score": 17,
+        "dimensions": [
+          4,
+          3,
+          3,
+          3,
+          4
+        ],
+        "rounds": 3,
+        "weakest_line": "Reply Radar: skips crowded timelines and wakes up only when an active builder posts something fresh enough for an early technical reply to get read.",
+        "judge_model": "commandcode/deepseek/deepseek-v4.1-flash",
+        "fresh_context": true
+      },
+      "id": "D67",
+      "saved": "Fri Dec 18 2026, 08:44 Damascus",
+      "facts": [
+        "num:2|https://x.com/Denche2005/status/2133662556703125688"
+      ],
+      "source_age_h": 9.2
+    },
+    "expected": "FAIL",
+    "source": "state/drafts.json D67",
+    "expected_codes": [
+      "OPENER_UNTESTED",
+      "RYAN_HOOK_MATCH"
+    ]
+  },
+  {
+    "draft": {
+      "idea_version": 2,
+      "format": "graphic",
+      "text": "One sentence turns an AI reviewer from a yes-man into a real editor: \"Do not rewrite anything. Quote the line and name the rule it breaks.\"\n\nEveryone has access to the same frontier models now. When you ask an agent to \"make this sharper\" or \"improve the design,\" it smooths out the phrasing and hands back the same average output everyone else gets.\n\nSplit the job into two plain pieces instead:\n\n1. Build a one-page taste.md file from rejections, not adjectives. Add 5 examples you love with one line on why, 5 you hate with one line on why, plus short Always and Never lists. Every time you reject an output, add one sentence explaining why.\n2. Hand taste.md to a second model as a read-only Editor. Ask for a simple verdict (ship, fix, or start over) and forbid it from rewriting anything so it has to point straight at the exact weak line.\n\nAfter a month of real rejections, every agent you run starts from your actual standards instead of generic defaults.\n\nAdapted from @gregisenberg's taste workflow. Both pieces are on the sheet below so you can copy them straight into your repo.",
+      "why": "Repackage of @gregisenberg 2128546860163879229: compact prompt_split card combining rejection-built taste.md with a read-only Editor prompt forbidden to rewrite. Suggested 19:30 Damascus.",
+      "topic_source": "https://x.com/gregisenberg/status/2128546860163879229",
+      "point": "Give AI builders a copyable two-part taste system (rejection-built taste.md plus a read-only Editor Reviewer prompt forbidden from rewriting) to stop models from shipping generic output",
+      "audience": "Founders, builders, designers, and writers using AI agents for code, product copy, or UI work",
+      "forward_test": "A builder friend frustrated that every model they try produces the same generic writing or UI",
+      "hook": "17",
+      "angles_tested": [
+        "Why forbidding an AI reviewer from rewriting forces it to pinpoint real flaws instead of smoothing adjectives",
+        "Building taste.md from real rejections (5 love, 5 hate, Always/Never) instead of vague style prompts",
+        "Running the read-only Editor on a second model so it stops grading its own work generously"
+      ],
+      "hooks_tested": [
+        "One sentence turns an AI reviewer from a yes-man into a real editor: 'Do not rewrite anything. Quote the line and name the rule it breaks.'",
+        "Everyone has access to the same frontier models now. Telling an agent to 'make it punchier' just gives you the same generic output as everyone else.",
+        "Two files fix flat AI writing and UI work: a one-page taste.md built from rejections, and an editor prompt forbidden to rewrite.",
+        "Your AI output sounds generic because you give it adjectives instead of rejections. Here is the two-part fix:",
+        "Steal this two-part taste system to stop your agents from shipping average work:"
+      ],
+      "cta": "none",
+      "wave_caught": false,
+      "sources": [
+        "https://x.com/gregisenberg/status/2128546860163879229",
+        "https://x.com/tobiadonadon_/status/2133593035405713448"
+      ],
+      "image_path": "/home/xcreation/cos-agent/state/images/dec18-taste-editor-split.png",
+      "image_text": "AI WORKFLOWS  /  TASTE & QUALITY BAR\nTASTE.MD\nREAD-ONLY EDITOR\nTurn Rejections Into an AI Editor\nStop asking models to make work punchier. Store real rejections in taste.md and forbid your reviewer from rewriting.\nAdapted from @gregisenberg's taste workflow\nCopy Both\nREVIEWER\nSTRICT EDITOR PROMPT\nSECOND MODEL\nYou are my editor. Read taste.md first, then review this draft against it:\n1\nGive one clear verdict: ship, fix, or start over.\n2\nFor every miss, quote the exact weak line and name the rule it breaks.\n3\nDo not rewrite anything. Only tell me what is wrong.\nRun this on a different model than the one that drafted the work so it does not go easy on its own output.\nBUILD\nINSIDE TASTE.MD\n1 PAGE MAX\n5 examples you love\nInclude one concrete line explaining why each piece earned your respect.\n5 examples you hate\nName the exact flaw you cut every time so the agent learns your floor.\nAlways & Never lists\nKeep short hard rules plus one sentence from every real rejection you make.\nAVOID\nWHAT KEEPS OUTPUT GENERIC\nCUT THESE\nVague style adjectives\nPrompts like make it sharper or sound human produce flat default phrasing.\nLetting the editor rewrite\nRewriting hides weak thinking behind smoother synonyms instead of fixing the flaw.\nSelf-grading in one thread\nA model reviewing its own draft inside the same chat almost always approves it.\nTASTE SYSTEM · @ALI_HOMSI\n@Ali_Homsi",
+      "alt": "Two-part AI taste system showing a strict read-only Editor prompt that quotes weak lines without rewriting, paired with what to put inside taste.md versus habits that keep AI output generic.",
+      "source_line": "https://x.com/gregisenberg/status/2128546860163879229",
+      "blind_judge": {
+        "score": 19,
+        "dimensions": [
+          4,
+          4,
+          3,
+          4,
+          4
+        ],
+        "rounds": 1,
+        "weakest_line": "Everyone has access to the same frontier models now.",
+        "judge_model": "commandcode/deepseek/deepseek-v4.1-flash",
+        "fresh_context": true
+      },
+      "id": "D68",
+      "saved": "Fri Dec 18 2026, 08:44 Damascus"
+    },
+    "expected": "FAIL",
+    "source": "state/drafts.json D68",
+    "expected_codes": [
+      "a month",
+      "RYAN_HOOK_MATCH"
+    ]
+  },
+  {
+    "draft": {
+      "id": "D18",
+      "replaces_draft_id": "D11",
+      "replaces_idea_id": 849,
+      "format": "graphic",
+      "dashboard_format": "graphic",
+      "pillar": "systems",
+      "why": "Experiment from @Denche2005 2129119330713342041: Archetype 1 pointer post pairing a 2-line Ryan #37 hook with a full copy-paste Dark IDE XML prompt card.",
+      "text": "steal my grok bot prompt to audit your x profile against accounts under 5k\nit compares bio, pinned post, and banner, then drafts five fixes:",
+      "image_path": "/home/xcreation/cos-agent/notes/visuals-2026-12-07-v2/d18_profile_audit_xml.png",
+      "image_text": "profile_audit.xml UTF-8 XML Prompt Read-Only <profile_audit_bot mode=\"read_only\"> <role> You audit one small X account against peers in the same niche. Your job is to spot why profile visitors leave without clicking follow, then write five concrete edits the owner can paste right away. </role> <inputs> <target>My handle, current bio, banner text, and pinned post</target> <peers>10 active creators under 5k followers in the exact same corner</peers> <samples>My most recent original posts and replies from recent weeks</samples> </inputs> <audit_steps> <step n=\"1\">Check the bio at first glance: state who it helps, what the owner builds, and one verifiable fact within the bio limit.</step> <step n=\"2\">Compare my pinned post against the peer pinned posts. Flag if mine reads like an old resume instead of my best proof.</step> <step n=\"3\">Compare my banner and top posts to check topic drift. Call out any post that pulls a different audience than the bio.</step> <step n=\"4\">List the exact words peer bios repeat that clarify their niche without buzzwords, hashtags, or empty claims.</step> </audit_steps> <deliverables> 1. Side-by-side table scoring bio clarity, banner focus, and pinned proof. 2. Three bio rewrites written in plain lowercase spoken English. 3. One pinned-post angle anchored to a real setup or recent lesson. 4. One banner line that matches the bio without repeating its words. 5. List of off-topic drafts to pause until the core corner sticks. </deliverables> <constraints> Never invent stats, revenue goals, or fake credentials. Never touch the live account or edit profile fields automatically. Write plain English with zero corporate jargon or em dashes. </constraints> </profile_audit_bot> READY Read-Only Grok Bot Skill 5k filter: https://x.com/Denche2005/status/2129119330713342041",
+      "alt": "Dark code editor window showing profile_audit.xml, a complete read-only Grok Bot XML prompt that audits bio, banner, and pinned post against 10 peers under 5k followers.",
+      "saved": "Mon Dec 7 2026, 20:41 Damascus",
+      "source_line": "5k filter: https://x.com/Denche2005/status/2129119330713342041"
+    },
+    "expected": "FAIL",
+    "source": "state/drafts.json D18 and redraft 232",
+    "expected_codes": [
+      "legacy missing hook",
+      "irrelevant benchmark"
+    ]
+  },
+  {
+    "draft": {
+      "id": "D20",
+      "replaces_draft_id": "D13",
+      "replaces_idea_id": 854,
+      "format": "graphic",
+      "dashboard_format": "graphic",
+      "pillar": "systems",
+      "why": "Experiment from @Denche2005 2129384075379277896: flagship weekly Archetype 5 breakdown of the 5 guardrails keeping a multi-bot Grok Bot team alive past Day 3, paired with a 3x2 diagnostic grid.",
+      "text": "what no one tells you about running a grok bot team is that everything breaks on day three, not day one\n\ndemos look sharp on launch night. the quiet drift starts once scheduled runs pile up, context gets stale, and nobody notices a silent crash. here is the system that holds a team together past launch week:\n\n1. narrow scope per bot\ngive each bot one job and name it after that job. the bot that routes tasks never writes copy, and the bot that reads timelines never touches the review queue\n\n2. rules in code, judgment in prompts\nprompts forget rules once context grows. move every repeatable check like banned phrases, missing links, empty fields, and character limits into a check script that blocks bad drafts before you see them\n\n3. plain files as shared memory\nnever rely on chat threads to carry state across runs. store watchlists, voice rules, and daily logs in plain text files so every fresh session starts clean\n\n4. hard ceilings and silent-fail alerts\ncap reads and runtime on every scheduled job, then assign one watcher bot to flag jobs that exit empty or stall without throwing an error\n\n5. weekly pruning\nif nobody opened a bot's output all week, rewrite its brief or turn it off. a lean team on clear rails outlasts a crowded one you have to babysit",
+      "image_path": "/home/xcreation/cos-agent/notes/visuals-2026-12-07-v2/d20_day3_diagnostic.png",
+      "image_text": "MULTI-BOT OPERATIONS FIELD GUIDE Day-3 Failure Diagnostic Grid Six quiet snags that kill agent teams after launch night, paired with the structural fix RELIABILITY MATRIX FAILURE 1 Prompt Bloat SYMPTOM Drafts slip back into stiff corporate tone FIX Split voice rules out from task logic FAILURE 2 Ghost Cron SYMPTOM Morning brief missing with zero crash alert FIX Require one heartbeat log row per run FAILURE 3 Quota Burn SYMPTOM Daily read allowance gone before lunch FIX Batch saved post links in fixed windows FAILURE 4 Context Rot SYMPTOM Bot pitches yesterday's dismissed angle again FIX Write skipped ideas to a shared skip list FAILURE 5 Role Overlap SYMPTOM Two scouts pull the exact same creator post FIX Assign one clear owner per watchlist group FAILURE 6 Unreviewed Push SYMPTOM Raw model output lands straight in publish queue FIX Gate every push behind a code check + click Diagnostic rule: patch repeat failure patterns in code; never stack another paragraph into the prompt. Grok Bot Team Reliability Reference",
+      "alt": "Dark 3x2 diagnostic grid titled Day-3 Failure Diagnostic Grid featuring 6 distinct Grok Bot mascots paired with 6 operational failure modes, symptoms, and structural fixes.",
+      "saved": "Mon Dec 7 2026, 20:41 Damascus"
+    },
+    "expected": "FAIL",
+    "source": "state/drafts.json D20 and redraft 238",
+    "expected_codes": [
+      "legacy missing hook",
+      "AI tells"
+    ]
+  },
+  {
+    "draft": {
+      "id": "D23",
+      "replaces_draft_id": "D21",
+      "replaces_idea_id": 851,
+      "format": "graphic",
+      "dashboard_format": "graphic",
+      "pillar": "systems",
+      "why": "Experiment from @Denche2005 2129210432019972549: contrarian Archetype 8 take rebuilt per Ali's note so the graphic names the same three bots as the post (Outlier Scout, Question Miner, Draft Checker) and carries his handle.",
+      "text": "unpopular opinion: 3 narrow grok bots beat a 30-bot org chart for almost every solo creator on x\n\ngiant agent teams look great in a thread diagram, yet they turn a solo builder into an unpaid manager clearing broken alerts\n\nthree focused bots cover the whole weekly loop without drowning you in noise:\n\n- an outlier scout that pulls breakout posts from accounts under 5k so you study formats while they still work\n- a question miner that collects unanswered reader questions under niche threads so your next topic comes from real demand\n- a draft checker that blocks ai cliches, unverified numbers, and dead links before anything reaches your review screen\n\nleave every other step manual until those three run clean for a full month",
+      "image_path": "/home/xcreation/cos-agent/notes/visuals-2026-12-07-v2/d23_three_bot_handoff.png",
+      "image_text": "MINIMAL SOLO CREATOR PIPELINE Weekly 3-Bot Handoff Schedule Each bot writes one plain handoff file on a fixed window. Nothing ships without human sign-off. 3 BOTS + 1 HUMAN DESK MORNING WINDOW Outlier Scout Finds winning structures inside a fixed peer watchlist READS Saved peer list timelines HANDOFF FILE Top breakout structures log GUARDRAIL Read-only, capped per run MIDDAY WINDOW Question Miner Collects repeated questions sitting inside niche replies READS Active reply threads in corner HANDOFF FILE Ranked reader questions list GUARDRAIL Zero posting, zero auto-replies NIGHTLY CHECK Draft Checker Verifies facts, tone rules, and links before review READS Local draft staging folder HANDOFF FILE Clean drafts ready for desk GUARDRAIL Blocks cliches and unsourced digits FINAL STEP Human Desk Pick one topic and format Rewrite hook in your own voice Approve visual and press post Only you touch the live X account Expansion rule: add a fourth bot only after these three files stay useful every single week. @Ali_Homsi",
+      "source_line": "@Ali_Homsi Weekly 3-Bot Handoff Schedule. Bot count and name-matching per the post text; no digits above 10 appear on the graphic. 30-bot reference: https://x.com/Denche2005/status/2129210432019972549",
+      "alt": "Dark horizontal pipeline card titled Weekly 3-Bot Handoff Schedule showing three distinct flat Grok Bot mascots named Outlier Scout, Question Miner and Draft Checker passing one handoff file each across morning, midday and nightly windows into a Human Desk, with Ali's handle @Ali_Homsi in the bottom-right footer.",
+      "saved": "Mon Dec 7 2026, 21:34 Damascus",
+      "hook": 8,
+      "hooks_tested": [
+        "unpopular opinion: 3 narrow grok bots beat a 30-bot org chart for almost every solo creator on x",
+        "giant agent teams look great in a thread diagram, yet they turn a solo builder into an unpaid manager clearing broken alerts",
+        "three focused bots cover the whole weekly loop without drowning you in noise:",
+        "- an outlier scout that pulls breakout posts from accounts under 5k so you study formats while they still work",
+        "- a question miner that collects unanswered reader questions under niche threads so your next topic comes from real demand"
+      ],
+      "angles_tested": [
+        "management cost",
+        "human review",
+        "bot roles"
+      ],
+      "point": "Keep only three roles",
+      "audience": "solo creators",
+      "forward_test": "a friend running too many agents",
+      "cta": "none",
+      "topic_source": "https://x.com/Denche2005/status/2129210432019972549",
+      "sources": [
+        "https://x.com/Denche2005/status/2129210432019972549"
+      ],
+      "facts": [
+        "num:30|https://x.com/Denche2005/status/2129210432019972549",
+        "num:5k|https://x.com/Denche2005/status/2129119330713342041",
+        "num:1|https://x.com/Ali_Homsi/status/2130146171783913568"
+      ],
+      "source_excerpt": "every job on a growing X account, as a Grok Bot: https://t.co/MsGcA1s2iA\nVisual description from the media catalog: \"30 Grok Bots to grow your X account\": 6 groups (post, grow, profile, write, learn, make money), name + one line each"
+    },
+    "expected": "PASS",
+    "source": "state/drafts.json D23 with source context from ~/grokbot-mirror/x-growth/research/ryan-denche-raw/denche-all.json",
+    "authorship": "approved_posted",
+    "posted": "https://x.com/Ali_Homsi/status/2130146171783913568",
+    "card": 851,
+    "annotation": "Legacy card. Only public copy and image are original. Process fields, hook mapping and comparison candidates are retrospective eval annotations."
+  },
+  {
+    "draft": {
+      "idea_version": 2,
+      "format": "graphic",
+      "why": "Wave from @bot 2132945446033133958 (Grok Bot Code Mode launch, 3.08M views / 5.1k bookmarks): drop-in prompt sheet converting slow daily routines into repeatable scripts (Ali approved text and image on Dec 16, 2026).",
+      "topic_source": "https://x.com/bot/status/2132945446033133958",
+      "point": "Give Grok Bot users a copyable 1-sheet prompt that splits any daily routine into repeatable script logic vs LLM judgment and dry-runs it before switching over",
+      "audience": "Builders and creators running recurring Grok Bot routines who hit usage limits",
+      "forward_test": "A builder friend whose daily Grok Bot routines keep hitting token limits",
+      "hook": "35",
+      "angles_tested": [
+        "Copy-paste 1-sheet prompt to audit and convert any slow Grok Bot routine into code mode without rebuilding from scratch",
+        "Split every routine cleanly into zero-token deterministic script steps vs LLM-only judgment steps",
+        "Always dry-run converted code-mode scripts on 1 past cycle and compare runtime and tokens before replacing the live schedule"
+      ],
+      "hooks_tested": [
+        "How to make your Grok @Bot routines run twice as fast and use 30% fewer tokens (without rebuilding them from scratch):",
+        "Steal this prompt to turn any slow Grok @Bot routine into a repeatable code-mode script.",
+        "Stop letting Grok @Bot burn tokens re-running basic fetching and sorting every day.",
+        "One prompt to convert any daily Grok @Bot routine into a repeatable code-mode script.",
+        "The fastest way to cut Grok @Bot token use by 30% on recurring routines is splitting code from judgment."
+      ],
+      "cta": "none",
+      "wave_caught": true,
+      "source_age_h": 23.8,
+      "facts": [
+        "num:30%|https://x.com/bot/status/2132945446033133958"
+      ],
+      "sources": [
+        "https://x.com/bot/status/2132945446033133958"
+      ],
+      "text": "How to make your Grok @Bot routines run twice as fast and use 30% fewer tokens (without rebuilding them from scratch):\n\nGrok @Bot's new code mode turns recurring routines into repeatable scripts, so the bot stops burning tokens on basic fetching and sorting on every run.\n\nPaste the prompt on the sheet below into any daily routine you already run. It moves the repeatable steps into code and tests the script on a past run before replacing your schedule.",
+      "image_path": "/home/xcreation/cos-agent/notes/grokbot-codemode-upgrade.png",
+      "image_text": "PROMPT SHEET · CODE MODE BLUEPRINT\nTWICE AS FAST\n30% FEWER TOKENS\nDaily Routine\nslow LLM loop\nCode Split\nlogic vs taste\nScript + Check\nrepeatable run\nRoutine To Script\n1 paste · 2 clean lanes · 1 dry test\nbuilt for Grok @Bot code mode\nCopy Prompt\nAny Daily Routine\nCOPY PROMPT\nPASTE INTO ANY DAILY ROUTINE\nCODE MODE\nAudit my routine [routine name] and rewrite it for code mode. 1. Split repeatable work (fetching, filtering, deduping, sorting) from steps that need LLM judgment. 2. Turn repeatable steps into one clean script with clear inputs, output schema, and failure checks. 3. Keep LLM calls for final judgment or writing only. 4. Dry-run on yesterday's data and compare runtime and tokens first.\nKeep your original routine untouched until the dry run matches output quality.\nCODE LANE\nMOVE TO SCRIPT\nZERO TOKENS\nFETCH & PULL\nPull feeds, APIs, lists, or inbox files on schedule.\nFILTER & DEDUPE\nApply date windows, keyword filters, and seen IDs.\nSORT & VALIDATE\nRank rows by numbers and check required fields.\nMODEL LANE\nKEEP FOR LLM\nJUDGMENT ONLY\n1\nJudge tone, nuance, or whether an angle adds value.\n2\nSummarize messy threads into one clear brief.\n3\nDraft replies, hooks, or tailored copy.\n4\nReview edge cases and errors flagged by the script.\nHOW IT RUNS\n4-STEP CONVERSION LOOP\nREPEATABLE\nSTEP 1 · INVENTORY STEPS\nTag every line of the current routine as deterministic code or LLM judgment.\nSTEP 2 · EXTRACT SCRIPT\nMove all fetching, filtering, deduping, and sorting into one script.\nSTEP 3 · SHRINK LLM SURFACE\nPass only clean, pre-filtered rows into the final reasoning or writing step.\nSTEP 4 · COMPARE DRY-RUN\nRun both versions on yesterday's data and verify runtime and token savings.\nBEFORE YOU SWITCH\n3 VERIFICATION CHECKS\nGATE\n1 · DRY-RUN PAST DATA\nRun the new script on 1 real past cycle before replacing your live schedule.\n2 · FAIL LOUDLY\nIf an API or fetch fails, stop and report the error instead of guessing.\n3 · COMPARE NUMBERS\nSwitch over only when output quality matches while runtime and tokens drop.\nSOURCE: https://x.com/bot/status/2132945446033133958\nGROK BOT PROMPT SHEET · @ALI_HOMSI\n@Ali_Homsi",
+      "alt": "Warm-paper prompt sheet showing how to convert a daily Grok Bot routine into a repeatable code-mode script with a copyable prompt, code vs LLM split, and 3 verification checks.",
+      "source_line": "SOURCE: https://x.com/bot/status/2132945446033133958",
+      "blind_judge": {
+        "score": 19,
+        "weakest_line": "Grok @Bot's new code mode turns recurring routines into repeatable scripts, so the bot stops burning tokens on basic fetching and sorting on every run.",
+        "rounds": 1,
+        "judge_model": "ali-direct-review-dec16",
+        "fresh_context": true
+      },
+      "id": "D49",
+      "saved": "Wed Dec 16 2026, 23:57 Damascus",
+      "source_excerpt": "Your Grok Bot usage now goes much further.\n\nUsing code mode, we transform routines into repeatable scripts. Routines now run twice as fast and uses 30% fewer tokens on complex tasks. https://t.co/aZu3117SZG"
+    },
+    "expected": "PASS",
+    "source": "state/drafts.json D49 with source context from inbox/grok/vps-20261216T215516-a4c1.json",
+    "authorship": "approved_posted",
+    "posted": "https://x.com/Ali_Homsi/status/2133356842151530787",
+    "card": 879
+  },
+  {
+    "draft": {
+      "idea_version": 2,
+      "format": "graphic",
+      "why": "Wave from @0xCodez 2131667061084446925 (GPT-6.3 Astra launch, 3.44M views): compact prompt_split card with a read-only prompt to strip stale babysitting rules from AGENTS.md and add pass/fail done checks.",
+      "topic_source": "https://x.com/0xCodez/status/2131667061084446925",
+      "point": "Give Codex, Claude Code, and T3 Code users a 1-paste read-only prompt that strips stale model-babysitting rules from AGENTS.md and rewrites vague instructions into runnable pass/fail checks before persistent runs",
+      "audience": "Developers running coding agents (Codex, Claude Code, T3 Code) on GPT-6.3 Astra who reuse old AGENTS.md or CLAUDE.md files",
+      "forward_test": "A developer friend switching their repo to GPT-6.3 Astra persistent mode with a bloated AGENTS.md",
+      "hook": "42",
+      "angles_tested": [
+        "Paste a read-only cleanup prompt into your coding agent before running GPT-6.3 Astra persistent mode so stale hand-holding rules stop dragging it down",
+        "Replace vague instructions like write clean code with runnable pass/fail commands (tests, build, lint, diff) so persistent loops know when they are done",
+        "Compare Cut vs Keep side by side on 1 compact card and test the trimmed v2 on 1 real repo task before swapping live files"
+      ],
+      "hooks_tested": [
+        "Don't run GPT-6.3 Astra on the same AGENTS.md you wrote for older models. Clean it with this prompt first:",
+        "Your old AGENTS.md is making GPT-6.3 Astra worse. Paste this cleanup prompt before your next run:",
+        "Stop letting persistent mode burn limits on vague AGENTS.md rules. Run this 1-paste audit first:",
+        "Before you switch a repo to GPT-6.3 Astra, strip the hand-holding out of AGENTS.md with this prompt:",
+        "One read-only prompt to clean a bloated AGENTS.md for GPT-6.3 Astra without touching live files first:"
+      ],
+      "cta": "none",
+      "wave_caught": true,
+      "source_age_h": 24.0,
+      "facts": [
+        "num:6.3|https://x.com/0xCodez/status/2131667061084446925"
+      ],
+      "sources": [
+        "https://x.com/0xCodez/status/2131667061084446925"
+      ],
+      "text": "Don't run GPT-6.3 Astra on the same AGENTS.md you wrote for older models. Clean it with this prompt first:\n\nOld hand-holding rules make newer models worse, and persistent mode burns through your usage limits whenever \"done\" has no measurable check.\n\nPaste the prompt on the sheet below into Codex, Claude Code, or T3 Code. It flags stale babysitting rules and turns vague instructions into concrete pass/fail checks before changing your live file.",
+      "image_path": "/home/xcreation/cos-agent/notes/agents-md-cleanup.png",
+      "image_text": "CODING AGENT PROMPT · GPT-6.3 ASTRA\nCODEX · CLAUDE CODE · T3 CODE\nREAD ONLY FIRST\nClean Your AGENTS.md\n1 paste · cut stale rules · measurable done\nBefore Persistent Mode\nCOPY PROMPT\nPASTE INTO YOUR CODING AGENT\nNO LIVE EDITS YET\nAudit my AGENTS.md (or CLAUDE.md) for GPT-6.3 Astra without editing live files yet:\n1\nFlag rules written to babysit older models (step-by-step micromanagement, generic reminders, duplicated docs).\n2\nFlag every vague goal and rewrite it as a runnable pass/fail command (tests, build, lint, or diff check).\n3\nOutput the trimmed v2 side by side with a 1-line reason for every deleted rule.\nKeep your original file untouched until you test the trimmed v2 on 1 real repo task.\nCUT\nDELETE THESE RULES\nMODEL NOISE\nHand-Holding\nStep-by-step prompts written to babysit older models.\nVague Slogans\nGeneric reminders like write clean code or be thorough.\nDuplicated Docs\nRules repeating README or configs the agent already reads.\nStale Hacks\nOld model workarounds that now confuse newer planners.\nKEEP\nKEEP ONLY THESE\nHIGH SIGNAL\nExact Commands\nBuild, test, and lint commands the agent must run.\nMeasurable Done\nPass/fail verification checks before persistent runs stop.\nHard Boundaries\nFiles, folders, and destructive commands that are off-limits.\nRepo Quirks\nNon-obvious project gotchas the agent cannot infer from code.\nCODING AGENT PROMPT · @ALI_HOMSI\n@Ali_Homsi",
+      "alt": "Compact warm-paper prompt card showing a read-only prompt to clean AGENTS.md for GPT-6.3 Astra above a side-by-side Cut vs Keep checklist.",
+      "source_line": "https://x.com/0xCodez/status/2131667061084446925",
+      "blind_judge": {
+        "score": 19,
+        "weakest_line": "Old hand-holding rules make newer models worse, and persistent mode burns through your usage limits whenever \"done\" has no measurable check.",
+        "rounds": 1,
+        "judge_model": "ali-direct-review-dec16",
+        "fresh_context": true
+      },
+      "id": "D50",
+      "saved": "Thu Dec 17 2026, 00:50 Damascus",
+      "source_excerpt": "GPT-6.3 Astra is the best model OpenAI has shipped, and most people are prompting it like 6.2\n\n- old AGENTS.md rules make it worse\n- Persistent mode burns limits if \"done\" isn't measurable\n\ni wrote the full prompting guide, to get 101% of GPT 6.3 Astra: https://t.co/cZGFOxoQ91"
+    },
+    "expected": "PASS",
+    "source": "state/drafts.json D50 with source context from inbox/grok/vps-20261217T093623-a929.json",
+    "authorship": "approved_posted",
+    "posted": "https://x.com/Ali_Homsi/status/2133403387303485495",
+    "card": 880
+  }
+]

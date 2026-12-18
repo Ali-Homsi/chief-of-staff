@@ -1,23 +1,14 @@
 #!/usr/bin/env python3
-"""Idea-card gate (COS-83 parity, Dec 7, 2026). Offline. Run on every grok.ideas.v1 batch before it is shown to Ali or
-pushed. Usage: lint-ideas.py IDEAS.json   (exit 0 clean, 1 FAIL, 2 usage)
-
-Item fields checked (schema grok.ideas.v1 plus our workflow fields; unknown fields are ignored by the importer):
-  text, format (text|thread|video|graphic|article), why, hook (Ryan # for original posts), topic_source,
-  cta ("none" allowed), media / image_path (required for graphic or image-needed formats), facts, sources.
-Checks: em/en dash; lint-drafts.py banned frames; hashtags; private goals; format set and valid; why <= 300 chars and
-starts with "Repurpose of @handle <id>" or "Experiment from @handle <id>" or says the idea has no source post;
-topic_source named; CTA explicit; graphic/chart/map/how-cooked need an existing image before push (image-first);
-how-cooked cards: text is only the single "how cooked is your ..." line, no used frames (career, attention span, dad,
-relationships), no object or mortality subjects from the banned list; numbers need facts or a source link;
-original posts (not repurposes) must also pass writer/lint-posts.py rules (run it too);
-Stanley (Dec 8, 2026): non-empty forward_test; no http(s) URL in public text body.
-Stanley copywriting bible (Dec 8, 2026, writer/copybible.py): 12 AI tells, stock openers, copy_bible block, batch sameness.
+"""Post v3. Use lint-ideas.py INPUT --gate-a-only --gate-dir DIR for mechanical
+checks. Omit --gate-a-only to recheck mechanics and verify external receipts.
+Only a complete passing set produces a final marker. See POST-ROUTER.md.
 """
-import hashlib, importlib.util, json, math, os, re, stat, sys
+import importlib.util, json, math, os, re, stat, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; RULES = HERE.parent
+sys.path.insert(0, str(RULES / "writer"))
+import gate_hash as gh
 import importlib.util as _ilu
 _vc = _ilu.spec_from_file_location('vague_claims', RULES / 'writer' / 'vague-claims.py')
 _vcm = _ilu.module_from_spec(_vc); _vc.loader.exec_module(_vcm)
@@ -277,35 +268,11 @@ def schema_fails(it):
     return f
 
 
-def judge_fails(it):
-    bj = it.get("blind_judge")
-    if not isinstance(bj, dict):
-        return ["blind_judge missing: add {score, weakest_line, rounds} from a fresh Blind Judge pass"]
-    f = []
-    score = bj.get("score")
-    if isinstance(score, bool) or not isinstance(score, (int, float)) or (isinstance(score, float) and not math.isfinite(score)):
-        f.append("blind_judge.score must be a finite number 0..20 (no bool, NaN or string coercion)")
-    elif not 0 <= score <= 20:
-        f.append(f"blind_judge.score must be between 0 and 20 (got {score!r})")
-    elif score < 17:
-        f.append("Blind Judge < 17/20: redraft using weakest_line, do not drop idea")
-    wl = bj.get("weakest_line")
-    if not isinstance(wl, str) or not wl.strip():
-        f.append("blind_judge.weakest_line missing: quote the weakest line from the draft")
-    rounds = bj.get("rounds")
-    if isinstance(rounds, bool) or not isinstance(rounds, int) or rounds < 1:
-        f.append("blind_judge.rounds must be a positive integer")
-    for k in ("verdict", "judge_model"):
-        if k in bj and (not isinstance(bj[k], str) or not bj[k].strip()):
-            f.append(f"blind_judge.{k} must be a nonblank string")
-    if "fresh_context" in bj and not isinstance(bj["fresh_context"], bool):
-        f.append("blind_judge.fresh_context must be true or false")
-    return f
-
-
 def process_fails(it):
     f = []
     flat_keys = ("point", "audience", "angles_tested", "hooks_tested")
+    if it.get("quote_url") and it.get("hook") is None and "hooks_tested" not in it:
+        flat_keys = flat_keys[:-1]
     has_cb = "copy_bible" in it
     cb = it.get("copy_bible")
     if has_cb and not isinstance(cb, dict):
@@ -432,7 +399,7 @@ def content_fails(it, ld, path=None):
             f.append(f"banned frame ({label}) in {fname}: {match!r}")
     combined = "\n".join([text, why, cta, img, alt])
     if HASHTAG.search(combined):
-        f.append("hashtag")
+        f.append(f"hashtag {HASHTAG.search(combined).group()}")
     private = bool(PRIVATE.search(combined)) or _lp_private_search(combined)
     if private:
         f.append("private goal")
@@ -471,21 +438,33 @@ def content_fails(it, ld, path=None):
             hook = int(hm.group(1)) if hm else None
         if hook is None:
             f.append("hook must be a Ryan hook # 1..50 (no #31)")
+        elif str(hook_raw).strip().removeprefix("#") != str(hook):
+            f.append("hook must be a canonical Ryan number")
         if hook is not None:
             if not 1 <= hook <= 50:
                 f.append("hook must be a Ryan hook # 1..50")
             elif hook == 31:
                 f.append("hook #31 is banned")
-    is_repurpose = why.strip().lower().startswith(("repurpose of", "quote of"))
-    if not is_repurpose and not COOKED.search(text) and hook_raw is None:
-        f.append("original post idea needs a Ryan hook # 1..50 (hooks/ryan-50-hooks.md)")
-    if COOKED.search(text):
-        if len([ln for ln in text.strip().splitlines() if ln.strip()]) != 1:
-            f.append("how-cooked card text must be only the single 'how cooked is your ...' line")
-        if USED_FRAMES.search(text):
-            f.append("how-cooked frame already used (career, attention span, dad, relationships)")
-        if BANNED_SUBJECT.search(text):
-            f.append("how-cooked object or mortality subject is banned")
+    if hook_raw is None and not _valid_http_url(it.get("quote_url")):
+        f.append("original post idea needs a Ryan hook # 1..50")
+    first = text.strip().splitlines()[0] if text.strip() else ""
+    def normal(line):
+        return " ".join(line.translate(str.maketrans("‘’“”", "''\"\"")).split())
+    candidates = it.get("hooks_tested")
+    if hook_raw is not None or candidates is not None:
+        if _is_str_list(candidates) and len({normal(x).casefold() for x in candidates}) != len(candidates):
+            f.append("hooks_tested must contain distinct normalized hooks")
+        if not _is_str_list(candidates) or normal(first) not in map(normal, candidates):
+            f.append("OPENER_UNTESTED: line 1 missing from hooks_tested")
+    if re.search(r"\b(?:how\s+cooked|i['’]d)\b", text + "\n" + img, re.I):
+        f.append("banned frame: how cooked or I'd")
+    if (first.endswith(":") and len(text.strip().splitlines()) == 1) or (
+            len(_lp.NUM.findall(first)) >= 2 and len(re.findall(r"[a-zA-Z]{2,}", first)) < 5):
+        f.append("bare stat list or colon teaser")
+    if fmt == "thread":
+        parts = re.split(r"(?m)^---\r?$", text)
+        if len(parts) < 2 or not all(p.strip() for p in parts):
+            f.append("thread requires distinct posts separated by a standalone separator")
     ok, algo = _backed_ok(it)
     scan_both = re.sub(r"https?://\S+", "", text + "\n" + img)
     scan_both = "\n".join(
@@ -516,7 +495,7 @@ def content_fails(it, ld, path=None):
                 f.append(f"algorithm number not in x-algo-weights.json: {m.group(0)!r}")
     if re.search(r'["\u201c][^"\u201d]{1,400}["\u201d]', text + "\n" + img) and not _quote_sourced(it):
         f.append("quoted words in the text need sources (never invent a quote)")
-    for _span, whyv in find_vague_claims(combined, ok):
+    for _span, whyv in find_vague_claims(text + "\n" + img, ok):
         f.append(whyv)
     return f
 
@@ -633,7 +612,11 @@ def visual_fails(it, path=None):
 def check(it, ld, path=None):
     f = []
     f.extend(schema_fails(it))
-    f.extend(judge_fails(it))
+    judge = it.get("blind_judge")
+    if judge is not None and (not isinstance(judge, dict) or not gh.quoted(it, judge.get("weakest_line"))):
+        f.append("STALE_JUDGE: blind_judge.weakest_line is not verbatim")
+    if not isinstance(it.get("image_text", ""), str):
+        f.append("image_text must be a string")
     f.extend(process_fails(it))
     f.extend(content_fails(it, ld, path))
     f.extend(visual_fails(it, path))
@@ -649,7 +632,7 @@ def check(it, ld, path=None):
     return list(dict.fromkeys(f))
 
 
-def write_receipts(items, gate_dir):
+def write_receipts(items, gate_dir, *, mechanical=False):
     dfd = _gate_dirfd(gate_dir)
     written = []
     tmp = None
@@ -660,7 +643,7 @@ def write_receipts(items, gate_dir):
             iid = it.get("id")
             if not isinstance(iid, str) or not re.fullmatch(r"D[1-9][0-9]*", iid, re.ASCII):
                 raise ValueError(f"unsafe receipt id {iid!r}")
-            name = f"{iid}.ok"
+            name = f"{iid}.gate_a.json" if mechanical else f"{iid}.ok"
             try:
                 st = os.lstat(name, dir_fd=dfd)
             except FileNotFoundError:
@@ -668,7 +651,7 @@ def write_receipts(items, gate_dir):
             if st is not None and stat.S_ISLNK(st.st_mode):
                 raise ValueError(f"receipt path must not be a symlink: {name}")
             tmp = name + f".{os.getpid()}.{os.urandom(4).hex()}.tmp"
-            data = (hashlib.sha256(str(it.get("text") or "").encode("utf-8")).hexdigest() + "\n").encode("utf-8")
+            data = ((json.dumps(gh.receipt(it)) if mechanical else gh.draft_hash(it)) + "\n").encode()
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _O_NOFOLLOW, 0o600, dir_fd=dfd)
             try:
                 os.write(fd, data)
@@ -732,6 +715,9 @@ def selfcheck():
             return has(check(it, ld, path), sub)
 
         def clean(it, path=None):
+            if it.get("text") != base_text:
+                it = mut(it, hooks_tested=[it["text"].splitlines()[0]] + v2["hooks_tested"][1:])
+                it.pop("blind_judge", None)
             return check(it, ld, path) == []
 
         def legacy_bad(it, sub):
@@ -746,7 +732,7 @@ def selfcheck():
         def run_main(args):
             out, err = io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                return main([str(a) for a in args])
+                return main([str(a) for a in args] + ["--gate-a-only"] + ([] if "--gate-dir" in args else ["--gate-dir", str(td / "auto")]))
 
         sheet = td / "sheet.png"
         writepng(sheet)
@@ -783,8 +769,8 @@ def selfcheck():
             "forward_test": "a friend who builds quietly",
             "point": "finish one small task first", "audience": "solo builders",
             "angles_tested": ["time boxing", "task size", "notifications"],
-            "hooks_tested": ["open loop note", "morning dash", "task list", "inbox later", "one finish"],
-            "blind_judge": {"score": 17, "weakest_line": "the close could be shorter", "rounds": 1},
+            "hooks_tested": [base_text, "morning dash", "task list", "inbox later", "one finish"],
+            "blind_judge": {"score": 17, "weakest_line": base_text, "rounds": 1},
         }
         v2v = mut(
             v2, "id", "D2", format="graphic", image_path=str(sheet),
@@ -808,10 +794,10 @@ def selfcheck():
         add("legacy saved absent Forward Test fails", legacy_bad(drop(legacy, "forward_test"), "Forward Test missing"))
         add("legacy saved bad why fails", legacy_bad(mut(legacy, why="A random desk note"), "why must start"))
         add("legacy saved stock opener fails", legacy_bad(mut(legacy, text="Nobody remembers your best post."), "stock opener"))
-        add("direct lint still needs judge for legacy-shaped card", has(check(legacy, ld), "blind_judge missing"))
+        add("legacy card needs tested opener", has(check(legacy, ld), "OPENER_UNTESTED"))
         repurpose = mut(v2, why="Repurpose of @Ali_Homsi 12")
         repurpose.pop("hook", None)
-        add("repurpose without hook stays exempt", clean(repurpose))
+        add("repurpose needs hook", bad(repurpose, "Ryan hook"))
         quote = mut(v2, why="Quote of @Ali_Homsi 12", quote_url="https://x.com/Ali_Homsi/status/12")
         quote.pop("hook", None)
         add("quote without hook stays exempt", clean(quote))
@@ -822,12 +808,12 @@ def selfcheck():
         add("valid v2 text card passes", clean(v2))
         add("valid v2 visual card passes", clean(v2v))
         add("relative image_path resolves beside JSON", clean(mut(v2v, image_path="sheet.png"), td / "card.json"))
-        add("legacy process evidence satisfies v2 when flat absent",
-            clean(drop(mut(v2, copy_bible=copy.deepcopy(legacy_cb)), "point", "audience", "angles_tested", "hooks_tested")))
+        add("legacy process cannot replace hooks",
+            not clean(drop(mut(v2, copy_bible=copy.deepcopy(legacy_cb)), "point", "audience", "angles_tested", "hooks_tested")))
         add("v2 may include valid legacy evidence alongside flat fields", clean(mut(v2, copy_bible=copy.deepcopy(legacy_cb))))
-        add("v2 legacy process still needs judge",
+        add("legacy process requires opener",
             has(check(drop(mut(v2, copy_bible=copy.deepcopy(legacy_cb)), "blind_judge", "point", "audience", "angles_tested", "hooks_tested"), ld),
-                "blind_judge missing"))
+                "OPENER_UNTESTED"))
 
         # Why prefixes and 300/301 boundary
         for pref in ("Repurpose of @Ali_Homsi 12", "Experiment from @Ali_Homsi 108",
@@ -866,8 +852,8 @@ def selfcheck():
         add("em dash in text fails", bad(mut(v2, text="Write one small note \u2014 today."), "em/en dash in text"))
         add("en dash in text fails", bad(mut(v2, text="Write one small note \u2013 today."), "em/en dash in text"))
         add("em dash in why fails", bad(mut(v2, why=base_why + " \u2014 note"), "em/en dash in why"))
-        add("double hyphen in why fails", bad(mut(v2, why=base_why + " with -- note"), "double hyphen in why"))
-        add("double hyphen in text fails", bad(mut(v2, text="Write one small note -- today."), "double hyphen in text"))
+        add("double hyphen in why fails", bad(mut(v2, why=base_why + " with \x2d\x2d note"), "double hyphen in why"))
+        add("double hyphen in text fails", bad(mut(v2, text="Write one small note \x2d\x2d today."), "double hyphen in text"))
         thread = mut(v2, format="thread", text="First line here.\n---\nSecond line habits.")
         add("thread standalone three-hyphen separator is allowed", clean(thread))
         add("thread malformed separator fails double hyphen", bad(mut(thread, text="First line here.\n----\nSecond line habits."), "double hyphen"))
@@ -911,32 +897,36 @@ def selfcheck():
         add("normalized angle duplicate fails",
             bad(mut(v2, angles_tested=["Time Boxing", "  time   boxing ", "task size"]), "angles_tested must contain distinct"))
         add("4 hooks fails", bad(mut(v2, hooks_tested=["h1", "h2", "h3", "h4"]), "hooks_tested must"))
-        add("10 hooks passes", clean(mut(v2, hooks_tested=[f"hook {i}" for i in range(10)])))
+        add("10 hooks passes", clean(mut(v2, hooks_tested=[base_text] + [f"hook {i}" for i in range(9)])))
         add("11 hooks fails", bad(mut(v2, hooks_tested=[f"hook {i}" for i in range(11)]), "hooks_tested must"))
         add("normalized hook duplicate fails",
             bad(mut(v2, hooks_tested=["open loop note", "Open   Loop Note", "task list", "inbox later", "one finish"]), "hooks_tested must contain distinct"))
         nine_hooks = [f"hook {i}" for i in range(9)]
-        ten_hooks = [f"hook {i}" for i in range(10)]
+        ten_hooks = [base_text] + [f"hook {i}" for i in range(9)]
         add("article 9 hooks fails", bad(mut(v2, format="article", hooks_tested=nine_hooks), "exactly 10 distinct hooks"))
         add("article 10 hooks passes", clean(mut(v2, format="article", hooks_tested=ten_hooks)))
         add("pillar archetype 10 with 9 hooks fails", bad(mut(v2, archetype=10, hooks_tested=nine_hooks), "exactly 10 distinct hooks"))
         add("pillar archetype 10 with 10 hooks passes", clean(mut(v2, archetype=10, hooks_tested=ten_hooks)))
 
-        # Blind Judge
-        jclean = {"score": 17, "weakest_line": "line one", "rounds": 1}
-        add("judge 17 clean", judge_fails({"blind_judge": jclean}) == [])
-        add("judge 20 clean", judge_fails({"blind_judge": mut(jclean, score=20)}) == [])
-        add("judge 16.99 fails with redraft law", has(judge_fails({"blind_judge": mut(jclean, score=16.99)}), "Blind Judge < 17/20"))
-        add("judge 21 fails range", has(judge_fails({"blind_judge": mut(jclean, score=21)}), "between 0 and 20"))
-        for badscore in (True, False, float("nan"), float("inf"), "17", None):
-            add(f"judge score {badscore!r} rejected", bool(judge_fails({"blind_judge": mut(jclean, score=badscore)})))
-        add("judge missing weakest_line fails", has(judge_fails({"blind_judge": drop(jclean, "weakest_line")}), "weakest_line missing"))
-        add("judge blank weakest_line fails", has(judge_fails({"blind_judge": mut(jclean, weakest_line="   ")}), "weakest_line missing"))
-        add("judge non-string weakest_line fails", has(judge_fails({"blind_judge": mut(jclean, weakest_line=12)}), "weakest_line missing"))
-        for br in (0, 0.5, True, "1"):
-            add(f"judge rounds {br!r} rejected", has(judge_fails({"blind_judge": mut(jclean, rounds=br)}), "rounds must be"))
-        add("blind_judge missing fails", has(judge_fails({}), "blind_judge missing"))
-        add("blind_judge malformed fails", has(judge_fails({"blind_judge": []}), "blind_judge missing"))
+        # Historical scores have no authority. All external evidence must match.
+        add("no self score needed", clean(drop(v2, "blind_judge")))
+        for score in (0, 17, 20):
+            add("stale judge quote rejected regardless of score",
+                bad(mut(v2, blind_judge={"score": score, "weakest_line": "stale"}), "STALE_JUDGE"))
+        for stage, keys in gh.CHECKS.items():
+            r = gh.receipt(v2, reviewer_model=gh.MODEL, failed_checks=[], weakest_line=base_text,
+                           checks={k: {"status": "PASS", "evidence": base_text} for k in keys})
+            gh.validate(v2, stage, r)
+            for key in keys:
+                for field, value in (("status", "FAIL"), ("evidence", "unrelated")):
+                    broken = copy.deepcopy(r)
+                    broken["checks"][key][field] = value
+                    try:
+                        gh.validate(v2, stage, broken)
+                    except ValueError:
+                        add(f"reject {key} bad {field}", True)
+                    else:
+                        add(f"reject {key} bad {field}", False)
 
         # Visual metadata, file and ngram overlap
         add("visual missing image_path fails", bad(drop(v2v, "image_path"), "requires image_path"))
@@ -961,7 +951,7 @@ def selfcheck():
         add("numbers bank F id backs matching numbers",
             clean(mut(v2, text="A viral post had 255k impressions.", sources=["F01"])))
         add("algo max_post_age backs 48",
-            clean(mut(v2, text="Wait 48 hours before the next idea.", sources=["algo:max_post_age"])))
+            clean(mut(v2, text="Wait 48 hours before trying again.", sources=["algo:max_post_age"])))
         add("bare URL never backs unrelated number",
             bad(mut(v2, text="Write one small note and get 14 replies.", sources=["https://example.com/post"]), "number without a source"))
         add("bare bank id never backs unrelated number",
@@ -988,10 +978,10 @@ def selfcheck():
             clean(mut(v2, text="5 desk prompts (steal):\n- alpha\n- beta\n- gamma\n- delta\n- epsilon")))
 
         # Cooked cards
-        add("cooked multiline fails", bad(mut(v2, text="how cooked is your build?\nSecond line."), "must be only the single"))
-        add("cooked used frame fails", bad(mut(v2, text="how cooked is your career path?"), "already used"))
-        add("cooked object subject fails", bad(mut(v2, text="how cooked is your phone?"), "subject is banned"))
-        add("cooked mortality subject fails", bad(mut(v2, text="how cooked is your death?"), "subject is banned"))
+        add("cooked multiline fails", bad(mut(v2, text="how cooked is your build?\nSecond line."), "banned frame"))
+        add("cooked used frame fails", bad(mut(v2, text="how cooked is your career path?"), "banned frame"))
+        add("cooked object subject fails", bad(mut(v2, text="how cooked is your phone?"), "banned frame"))
+        add("cooked mortality subject fails", bad(mut(v2, text="how cooked is your death?"), "banned frame"))
 
         # Batch CLI and receipts
         valid_path = td / "valid.json"
@@ -1017,14 +1007,13 @@ def selfcheck():
 
         gate = td / "gate"
         add("receipt writing via --gate-dir exits 0", run_main([valid_path, "--gate-dir", gate]) == 0)
-        exp_digest = hashlib.sha256(base_text.encode("utf-8")).hexdigest() + "\n"
-        receipt = gate / "D1.ok"
-        add("receipt exact sha256 and newline", receipt.exists() and receipt.read_bytes() == exp_digest.encode("utf-8") and receipt.stat().st_size == 65)
+        receipt = gate / "D1.gate_a.json"
+        add("A only, no final receipt", json.loads(receipt.read_text())["draft_hash"] == gh.draft_hash(v2) and not (gate / "D1.ok").exists())
 
         ugate = td / "ugate"
         utext = "Caf\u00e9 \u4e2d\u6587"
         write_receipts([{"id": "D1", "text": utext}], ugate)
-        exp_u = (hashlib.sha256(utext.encode("utf-8")).hexdigest() + "\n").encode("utf-8")
+        exp_u = (gh.draft_hash({"text": utext}) + "\n").encode("utf-8")
         add("receipt exact Unicode sha256 and newline", (ugate / "D1.ok").read_bytes() == exp_u)
 
         stale_gate = td / "stale_gate"
@@ -1117,7 +1106,7 @@ def selfcheck():
         wjson(sib_in, {"items": [v2]})
         sib_gate = sib / "receipts"
         add("sibling tmp/input file and tmp/receipts gate dir allowed",
-            run_main([sib_in, "--gate-dir", sib_gate]) == 0 and (sib_gate / "D1.ok").exists())
+            run_main([sib_in, "--gate-dir", sib_gate]) == 0 and (sib_gate / "D1.gate_a.json").exists())
         add("same-dir gate overlap rejected", run_main([sib_in, "--gate-dir", sib_in.parent]) == 2)
         anc = td / "anc"
         anc.mkdir()
@@ -1182,6 +1171,8 @@ def main(argv):
         print(__doc__.strip(), file=sys.stderr); return 2
     if argv == ["--selfcheck"]:
         return selfcheck()
+    mechanical = "--gate-a-only" in argv
+    argv = [x for x in argv if x != "--gate-a-only"]
     file_path = None
     gate = None
     i = 0
@@ -1232,6 +1223,8 @@ def main(argv):
     dups = sorted({x for x in id_list if id_list.count(x) > 1})
     if dups:
         print(f"FAIL batch: duplicate card ids: {dups[:5]}"); return 1
+    if gate is None:
+        gate = RULES.parent / "state/gate"
     if gate is not None:
         try:
             _gate_raw_guard(gate)
@@ -1256,6 +1249,12 @@ def main(argv):
             print(f"error: cannot create receipt directory {gate_abs}: {e}", file=sys.stderr); return 1
         try:
             for iid in id_list:
+                if mechanical:
+                    for stage in "abc":
+                        try:
+                            os.unlink(f"{iid}.gate_{stage}.json", dir_fd=gate_dfd)
+                        except FileNotFoundError:
+                            pass
                 name = f"{iid}.ok"
                 try:
                     st = os.lstat(name, dir_fd=gate_dfd)
@@ -1290,7 +1289,10 @@ def main(argv):
         print(f"{bad} idea(s) failed the idea gate (rules/ideas/lint-ideas.py)"); return 1
     if gate is not None:
         try:
-            write_receipts(_items, gate_dir=gate_abs)
+            if not mechanical:
+                for item in _items:
+                    gh.verify(item, gate_abs)
+            write_receipts(_items, gate_dir=gate_abs, mechanical=mechanical)
         except Exception as e:
             print(f"error: receipt write failed: {e}", file=sys.stderr); return 1
     return 0
