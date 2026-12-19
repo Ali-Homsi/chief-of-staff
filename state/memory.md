@@ -270,3 +270,7 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **What** Ali rejected the hypothetical setups in D81 and D82. The same setup appears in D83 and D84. This is writing feedback, with no change to dashboard status.
 **How** Added the active correction to rules/writer/corrections.md, clarified rules/writer/formats/original-text.md and told rules/writer/gate-b-editor.md to fail invented scenes and dialogue in posts and graphics. A usable prompt can stand alone.
 **Follow-up** Use verified examples or give readers a direct task with their own material. Drop ideas that require an invented story.
+- 2026-12-19: ## 2026-12-19 - Explain the takeaway in the post
+**What** Ali rejected D80 because unfamiliar names and a collage did not explain the underlying stories or teach a useful edit.
+**How** Added the standalone reader check to rules/writer/corrections.md and clarified ORIGINAL_VALUE_ADD in rules/writer/gate-b-editor.md. Both apply to the public copy and image.
+**Follow-up** Verify the reader can use the lesson without opening the sources. Keep meaningful credit and cut irrelevant references.
