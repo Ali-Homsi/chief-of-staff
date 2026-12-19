@@ -23,7 +23,8 @@ Cut unsupported claims, including promises of speed or growth.
 Check every number against the original record.
 Use bank IDs for personal numbers and verified weights for algorithm claims.
 Use compact figures. Keep private targets and private plumbing out.
-Credit a borrowed idea and show what the reader gains beyond it.
+Keep research leads in private sources. Cut standalone lines about who did what.
+Credit a quote, result or borrowed method with the evidence. Explain what you make of it.
 
 ## Read aloud
 

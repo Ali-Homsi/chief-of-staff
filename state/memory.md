@@ -274,3 +274,7 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **What** Ali rejected D80 because unfamiliar names and a collage did not explain the underlying stories or teach a useful edit.
 **How** Added the standalone reader check to rules/writer/corrections.md and clarified ORIGINAL_VALUE_ADD in rules/writer/gate-b-editor.md. Both apply to the public copy and image.
 **Follow-up** Verify the reader can use the lesson without opening the sources. Keep meaningful credit and cut irrelevant references.
+- 2026-12-19: ## 2026-12-19 - Lead posts with a decision the evidence supports
+**What** Ali likes the question behind D80 and wants actual performance. D86 turns a background lead into an empty creator recap.
+**How** Updated the post router, voice guide, active corrections and Gate B. Reject removable attribution lines and advice based solely on a count of people using a tactic. Keep necessary credit with specific borrowed work.
+**Follow-up** Compare results with a stated baseline, explain the limits and show what the reader can do.

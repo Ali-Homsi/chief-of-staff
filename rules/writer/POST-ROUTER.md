@@ -24,7 +24,7 @@ Hold missing assets. Never change format to clear a gate.
 | Order | Explore 3 to 5 short angles including 2 unusual ones. Body first, Ryan hook last. |
 | Voice | Complete spoken sentences, natural capitals like I, T3 and Grok Bot. No doubled periods, long dashes, double hyphens or "I'd" frames. |
 | Claims | Back every numerical claim including spelled time, effort and results with facts or sources. Never invent stories. |
-| Value | Kill recaps. Give a new, public setup. Credit quoted or referenced creators naturally or on the sheet footer. Keep links and private operations out of copy. |
+| Value | Lead with Ali's finding or decision. Keep inspiration in sources. Credit borrowed work where used or on the sheet footer. Cut creator recaps. Keep links and private operations out of copy. |
 | Approval and Git | Hold for chat review. Check staged changes for secrets, keys, cookies and credentials before every commit. Commit every rule or code change clearly and push to origin main. |
 
 ## Body stage
