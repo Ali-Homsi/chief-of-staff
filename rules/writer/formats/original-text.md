@@ -4,11 +4,10 @@ Use text with no graphic or quote.
 Choose one problem.
 Name the reader who has it.
 Write the solution in the body.
-Show the starting situation.
+Start with the observed problem or the reader’s task.
 Identify the mistake or constraint.
 Explain the change.
-Give an example a reader can try.
-Put the complete example in the post.
+Include the real example or give the full instruction a reader can try on their own work.
 Make the result observable.
 Remove anything requiring a screenshot.
 If listing items, deliver every item.

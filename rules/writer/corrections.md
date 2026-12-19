@@ -7,11 +7,13 @@
 3. Cut generated looking PR tracking and vague paragraphs.
 4. Match sheet counts to the copy and name the actual steps.
 5. On revisions discard stale evidence and reread the finished copy.
+6. Skip hypothetical scenes in posts and graphics. Use a documented event, a real artifact or a prompt readers can run on their own material. Never invent a customer, conversation, bug or result to illustrate a point. Drop the angle if it depends on fiction.
 
 ## Archive
 
 Fields are date, card_or_source, rejected_excerpt, ali_feedback, fixed_or_rule. Feedback is summarized. Audit findings are separate from personal quotes.
 
+* 2026-12-19 | D81 and D82 | Say you’re testing your app / Say your support bot | Ali rejected the invented scenarios | Require a grounded example or a directly usable instruction.
 * 2026-12-18 | D64 to D68 plan audit | Everyone is posting viral | hook mechanics mismatch | compare exact template
 * 2026-12-18 | D64 audit | If you want to test whether Astra | stale review | require verbatim evidence
 * 2026-12-18 | D65 audit | five minutes | no backing | verify duration

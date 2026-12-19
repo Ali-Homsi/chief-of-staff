@@ -266,3 +266,7 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **How** Added tests for interrupted fact edits, stale reservations, metric spacing, reply wording, field boundaries and rejection replay. Corrected the quoted-author selfcheck fixture to use the normalized handle required by the dashboard. No cold delivery changes. The first isolated follow-up held on D49 malformed reviewer JSON. The rebased candidate and the final parser revision each passed an independent complete 14/14 evaluation. The final candidate passed 11 CoS selfchecks and 25 unit tests. The dashboard passed seven selfchecks, typecheck, build and eight browser test groups.
 
 **Follow-up** Manual review remains active. Gate saved cards again before delivery, because old receipts omit signed facts. Option B remains paused. The native Outliers Quote path is still open as task T3.
+- 2026-12-19: ## 2026-12-19 - Ground post examples in real work
+**What** Ali rejected the hypothetical setups in D81 and D82. The same setup appears in D83 and D84. This is writing feedback, with no change to dashboard status.
+**How** Added the active correction to rules/writer/corrections.md, clarified rules/writer/formats/original-text.md and told rules/writer/gate-b-editor.md to fail invented scenes and dialogue in posts and graphics. A usable prompt can stand alone.
+**Follow-up** Use verified examples or give readers a direct task with their own material. Drop ideas that require an invented story.
