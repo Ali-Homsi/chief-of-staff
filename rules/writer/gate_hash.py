@@ -80,6 +80,8 @@ def quote(d):
 def template(d):
     if quote(d):
         return None
+    if d.get('hook') == 'direct':
+        return 'direct'
     n = str(d.get('hook')).strip().removeprefix('#')
     path = Path(__file__).resolve().parents[1] / 'hooks/ryan-50-hooks.md'
     for line in path.read_text().splitlines():

@@ -278,3 +278,7 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **What** Ali likes the question behind D80 and wants actual performance. D86 turns a background lead into an empty creator recap.
 **How** Updated the post router, voice guide, active corrections and Gate B. Reject removable attribution lines and advice based solely on a count of people using a tactic. Keep necessary credit with specific borrowed work.
 **Follow-up** Compare results with a stated baseline, explain the limits and show what the reader can do.
+- 2026-12-19: ## 2026-12-19 - Start posts with the reader's question and Ali's answer
+**What** Keep the chosen question, compare different supported answers, then compare openings. A plain first line can win. Keep all signed checks, the quote exception and manual approval.
+**How** Updated rules/ideas/active-focus.md, the writer router, playbook, format and voice guidance, Gate B and C prompts, rules/writer/gate_hash.py and rules/ideas/lint-ideas.py. The exact direct opening still needs 3 to 5 angles and 5 to 10 openings, 10 for pillars. No dashboard changes.
+**Follow-up** At Saturday review distinguish unwanted topics, rewrites and unchanged acceptances across ten decisions. Compare similar published posts at similar ages. No lift claim or change to delivery.

@@ -423,8 +423,9 @@ def content_fails(it, ld, path=None):
         if not _finite_nonneg(age):
             f.append("source_age_h must be a finite non-negative number")
     hook_raw = it.get("hook")
+    direct = hook_raw == "direct"
     hook = None
-    if hook_raw is not None:
+    if hook_raw is not None and not direct:
         if isinstance(hook_raw, bool):
             hook = None
         elif isinstance(hook_raw, int):
@@ -442,7 +443,7 @@ def content_fails(it, ld, path=None):
             elif hook in (4, 31):
                 f.append(f"hook #{hook} is banned")
     if hook_raw is None and not gh.quote(it):
-        f.append("original post idea needs a Ryan hook # 1..50")
+        f.append("original post idea needs a Ryan hook # 1..50 or direct")
     first = text.strip().splitlines()[0] if text.strip() else ""
     def normal(line):
         return " ".join(line.translate(str.maketrans("‘’“”", "''\"\"")).split())
@@ -450,7 +451,12 @@ def content_fails(it, ld, path=None):
     if not gh.quote(it):
         if _is_str_list(candidates) and len({normal(x).casefold() for x in candidates}) != len(candidates):
             f.append("hooks_tested must contain distinct normalized hooks")
-        if not _is_str_list(candidates) or normal(first) not in map(normal, candidates):
+        if direct:
+            lines = text.splitlines()
+            first_line = lines[0] if lines else ""
+            if not first_line.strip() or not _is_str_list(candidates) or first_line not in candidates:
+                f.append("OPENER_UNTESTED: line 1 missing from hooks_tested")
+        elif not _is_str_list(candidates) or normal(first) not in map(normal, candidates):
             f.append("OPENER_UNTESTED: line 1 missing from hooks_tested")
     if re.search(r"\b(?:how\s+cooked|i['’]d)\b", text + "\n" + img, re.I):
         f.append("banned frame: how cooked or I'd")
@@ -855,6 +861,26 @@ def selfcheck():
         for h in (1, 50, "#5", "12"):
             add(f"valid hook {h!r} passes", clean(mut(v2, hook=h)))
         add("original idea needs a Ryan hook", bad(drop(v2, "hook"), "original post idea needs a Ryan hook"))
+        direct = mut(v2, hook="direct")
+        add("direct opening passes with fixture ranges", clean(direct))
+        add("direct template is literal direct", gh.template(direct) == "direct")
+        add("direct hook changes draft hash", gh.draft_hash(direct) != gh.draft_hash(v2))
+        add("direct still needs 3 angles",
+            bad(mut(direct, angles_tested=["time boxing", "task size"]), "angles_tested must list 3 to 5"))
+        add("direct still needs 5 hooks",
+            bad(mut(direct, hooks_tested=[base_text, "morning dash", "task list", "inbox later"]), "hooks_tested must list 5 to 10"))
+        for h in ("Direct", " direct ", "#direct"):
+            add(f"invalid direct variant {h!r} fails", bad(mut(v2, hook=h), "hook must be a Ryan hook #"))
+        add("direct spacing mismatch fails exact opener",
+            bad(mut(direct, text="Write one small note  before lunch and finish it.\nSecond line."), "OPENER_UNTESTED"))
+        add("direct blank leading line fails opener",
+            bad(mut(direct, text="\n" + base_text), "OPENER_UNTESTED"))
+        add("direct empty text fails opener guard", bad(mut(direct, text=""), "OPENER_UNTESTED"))
+        add("direct malformed hooks list fails opener guard", bad(mut(direct, hooks_tested="nope"), "OPENER_UNTESTED"))
+        add("quote with direct and tested openings passes mechanics",
+            clean(mut(quote, hook="direct", hooks_tested=v2["hooks_tested"])))
+        add("quote with direct alone fails", bad(mut(quote, hook="direct"), "OPENER_UNTESTED"))
+        add("quote without hooks keeps null template", gh.template(quote) is None)
         add("2 angles fails", bad(mut(v2, angles_tested=["angle a", "angle b"]), "angles_tested must"))
         add("5 angles passes", clean(mut(v2, angles_tested=["angle a", "angle b", "angle c", "angle d", "angle e"])))
         add("6 angles fails", bad(mut(v2, angles_tested=["angle a", "angle b", "angle c", "angle d", "angle e", "angle f"]), "angles_tested must"))

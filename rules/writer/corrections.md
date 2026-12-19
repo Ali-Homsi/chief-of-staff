@@ -2,19 +2,19 @@
 
 ## Active Rules (Max 8)
 
-1. Match the actual hook mechanic and test the final first line.
-2. Cut unsupported outcomes, elapsed times and vague promises. Show the mechanism behind a design tradeoff.
-3. Cut generated looking PR tracking and vague paragraphs.
-4. Match sheet counts to the copy and name the actual steps.
-5. On revisions discard stale evidence and reread the finished copy.
-6. Skip hypothetical scenes in posts and graphics. Use a documented event, a real artifact or a prompt readers can run on their own material. Never invent a customer, conversation, bug or result to illustrate a point. Drop the angle if it depends on fiction.
-7. Lead with Ali's take. Cut standalone creator recaps. Keep inspiration private and credit borrowed material where used. Explain enough for a stranger to act.
-8. For a trend, answer the reader's decision. Frequency shows adoption. To judge performance, compare measured outcomes with a fair baseline and state the limit. Never infer cause from reach.
+1. Use a direct opening or match the declared Ryan mechanic. Check the actual first line.
+2. Cut vague filler, generated PR tracking and unsupported promises. Explain the tradeoff.
+3. Never invent a scene, conversation, bug, customer or result, even in a graphic. Work from an observed event, real artifact or a prompt readers can use on their material.
+4. Lead with Ali's take. Never tag or name a creator to say what they wrote, shared, tested or did. Keep inspiration and credit in sources or the borrowed sheet's footer.
+5. For performance advice, show outcomes against a fair baseline and state the limit. Frequency measures adoption. Compare similar ages. Distinguish reach from saves. Never infer cause or follows from views.
+6. Match sheet counts and actual steps. On revisions discard stale evidence and reread the finished copy.
+7. Keep personal facts only when they help this reader decide.
 
 ## Archive
 
 Fields are date, card_or_source, rejected_excerpt, ali_feedback, fixed_or_rule. Feedback is summarized. Audit findings are separate from personal quotes.
 
+* 2026-12-19 | D89 | @freddyfvng shared that receipt and is testing a longer back half | Ali rejects any line that tags someone and says what they did | No creator mention or attribution line in copy. Credit stays in the source record or sheet footer.
 * 2026-12-19 | D86 | @BHolmesDev wrote about using past work to test AI agents. | Ali wants his own take and rejects filler attribution | Keep research leads in the source record. Credit material actually used and explain the decision it changes.
 * 2026-12-19 | D80 | One hook between them | Ali liked the topic and wanted to know how well the hook performed. The references and rewrites left that unanswered. | Compare actual outcomes and show readers how to decide whether to try it.
 * 2026-12-19 | D81 and D82 | Say you’re testing your app / Say your support bot | Ali rejected the invented scenarios | Require a grounded example or a directly usable instruction.

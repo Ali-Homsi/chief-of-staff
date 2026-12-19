@@ -1,23 +1,5 @@
 # Standalone post
 
-Use text with no graphic or quote.
-Choose one problem.
-Name the reader who has it.
-Write the solution in the body.
-Start with the observed problem or the reader’s task.
-Identify the mistake or constraint.
-Explain the change.
-Include the real example or give the full instruction a reader can try on their own work.
-Make the result observable.
-Remove anything requiring a screenshot.
-If listing items, deliver every item.
-Keep links in private sources.
-End on a useful detail.
-Check the post works alone.
-Then choose the Ryan frame.
-Make the promise specific.
-Use the chosen candidate exactly.
-Check for unsupported results.
-Check the final sentence aloud.
-Keep the format locked.
-Send through the router gates.
+Use text with no graphic or quote. Give the shortest answer that still makes sense without the source. Keep a real detail the reader can check. A surprising finding, an opinion that changes a decision or a complete instruction can each stand on its own. If Ali is still working on it, show what he tried, what happened and what remains uncertain.
+
+Remove the headline and read the rest. Does it deliver the point? If the first line already carries it, keep that line and cut the explanation the reader can infer. Deliver any promised count. Keep URLs in sources. Return to the router for the opening and gates.

@@ -1,28 +1,50 @@
-# Active Focus & Curiosity Lens (RAS Filter)
+# What Ali covers
 
-Inspired by Dan Koe's Reticular Activating System (RAS) principle: ideation improves sharply when the scanner knows what Ali is actively building, testing, and curious about this week.
+## Active focuses
 
-The morning post-ideation pipeline (`state/idea_hunt_helper.py`) boosts candidate threads, follower questions, primary-source gems, and Trend Catcher waves that intersect with these active focuses. Update this file whenever Ali shifts projects.
+- X growth
+- Small accounts
+- First followers
+- Reply strategy
+- Pinned tweet
+- Opening line
+- Writing hooks
+- Account analytics
+- Profile visits
+- Views and bookmarks
+- Verified impressions
+- Grok Bot
+- Grok Bots
+- Agent workflows
+- Agent setup
+- Agent review
+- Agent memory
+- Agent prompts
+- T3 Code
+- Agent instructions
+- Skill audit
+- Coding agents
+- AI code review
 
-## Active Focuses (Updated Dec 16, 2026 from Ali's Last 7 Days of Public Posts & Replies)
+## Editorial focus
 
-1. **Copy-Paste Grok Bot & AI Agent Workflows (Public, General, Directly Usable)**
-   - Drop-in prompts and 1-sheet setups any reader can paste and run (skill audits, Level 0 to 7 agent evolution, zero-cost tool/API integrations like Monid, practical routines that solve a real everyday pain). Must be 100% self-contained and copyable.
-2. **Practical T3 Code and Agent Workflows**
-   - Prioritize a specific task Ali already does, a problem he ran into, or a setup he has shared publicly. Model choice can be part of the solution.
-   - Ali rarely wants to test AI models (Dec 17, 2026 Damascus). Skip pitches that require running a benchmark, replaying old tasks on a new model, or comparing outputs blind. Leave room for an occasional test Ali specifically wants to share.
-3. **X Growth Systems for Small Builders (`<5k` Followers)**
-   - Proven high-bookmark formats, practical copywriting mechanics, small-creator growth observations (like hidden view counts or returning mutuals), and early waves where Ali adds a genuinely new angle or usable prompt.
-4. **Fast Viral AI & Tech Trends Twisted in Ali's Favor (Added Dec 17, 2026)**
-   - Catch breaking viral AI capability demos (especially `has:videos` breakouts like GPT-6.3 Astra lip reading, PIN guessing, anime redraws, new frontier model tricks) and broad internet-wide builder waves early via `idea_pop_02` and `idea_pop_03`.
-   - Always pitch a concrete, high-curiosity twist Ali can run fast (an untouched viral clip/mystery, a sharp anti-hype verification, or a usable builder workflow) instead of a dry news recap or blind model-comparison benchmark.
+Write for builders with fewer than 5k followers who want to grow on X or get useful work out of AI agents.
+Start with a real decision they face. An answer can come from Ali's work, a primary source he checked, or a comparison he can show. A broad trend needs a specific reason these builders care.
 
-## Explicit Non-Focuses & Hard Exclusions (Filter Out)
+Keep an eye on recurring reader questions, small accounts with repeat hits, useful visual references and early demos. Use a demo when the finding changes a real task. Skip generic model races, benchmarks or blind comparisons unless Ali asks. Prompts must work on the reader's own material. Keep public setups self-contained.
 
-- **Internal CoS plumbing / private workarounds Ali has never shared publicly** (specifically: using Grok Bot as a read-only X-data workaround / tier workaround, internal billing or public-account approval walls, gate scripts, or lint checklists)
-- **Zero-value recaps of someone else's already-clear post** (especially re-explaining `@ThePeterMick`'s X algorithm updates without a genuinely new angle or copyable tool)
-- **Forced insertion of Ali's banked facts** into unrelated posts
-- Generic "top 10 GitHub repos / AI tools" roundups
-- Unverified breaking-news recaps where Ali has not tested the tool
-- Mobile iOS / Pura app / TikTok slideshow marketing (parked per `RULES.md` §12)
-- Engagement-bait / connect-farming prompts
+The miner matches every token in each active bullet. Keep the phrases short. Details belong here. A match is a lead. Read the actual post and replies before selecting it.
+
+## Explicit non-focuses
+
+- Connect farming
+- Engagement bait
+- Private workarounds
+- Internal billing
+- Lint checklists
+- Mobile app marketing
+- Mobile iOS
+
+## Editorial exclusions
+
+Keep private projects, mobile app marketing, internal operations and account workarounds out of public copy. Skip generic tool or repository roundups, recaps, unsupported breaking news and irrelevant personal statistics. Never use private credentials or personal metrics as filler. Respect all retired sources and the parked topics in RULES.md section 12.

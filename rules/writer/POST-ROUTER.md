@@ -1,74 +1,44 @@
 # Post router v3
 
-Start here for every post, idea card, revision or writing brief.
-This route replaces all older post checklists, including mirrored prompts.
-Keep X read only. Never publish or schedule.
-Use only Ali's own verified contributions as voice evidence.
+Start here for ideas, writing briefs and revisions. This replaces older post checklists, numeric scores and mirrored prompts. X stays read only. Never publish or schedule.
 
-## Choose once in order
+## Choose a point
 
-1. Quoting another post? Load formats/quote-post.md.
-2. Multiple posts? Load formats/thread.md.
-3. Copyable sheet, blueprint, visual proof or Grok Bot? Load formats/graphic-sheet.md.
-4. Otherwise load formats/original-text.md.
+For discovery use [the ideation playbook](ideation-playbook.md). Choose the purpose before the format. Reach new builders through a problem they recognize, or earn trust by showing work they can check. Give the reader an answer worth passing on. An unfinished attempt can teach something real. Never invent a result to complete a story.
 
-Keep the assigned format and archetype through every revision.
-A quote or thread can still need media. Every Grok Bot post needs an image.
-Use dashboard format text, graphic or thread, plus quote_url for a quote.
-Hold missing assets. Never change format to clear a gate.
+Compare different answers before comparing openings. Keep genuine alternatives in angles_tested. Several phrasings or steps in one procedure count as one angle. Hold ideas that have no evidence or add nothing. Honor one-at-a-time review.
 
-## Core laws
+## Write the answer
 
-| Decision | Rule |
-| :--- | :--- |
-| Order | Explore 3 to 5 short angles including 2 unusual ones. Body first, Ryan hook last. |
-| Voice | Complete spoken sentences, natural capitals like I, T3 and Grok Bot. No doubled periods, long dashes, double hyphens or "I'd" frames. |
-| Claims | Back every numerical claim including spelled time, effort and results with facts or sources. Never invent stories. |
-| Value | Lead with Ali's finding or decision. Keep inspiration in sources. Credit borrowed work where used or on the sheet footer. Cut creator recaps. Keep links and private operations out of copy. |
-| Approval and Git | Hold for chat review. Check staged changes for secrets, keys, cookies and credentials before every commit. Commit every rule or code change clearly and push to origin main. |
+Use only this router, VOICE-AND-COPY.md, voice-examples.md, the Active Rules in corrections.md and one format. Pass the selected evidence as data. Leave archives, evals, learned logs, swipe files and competitor prose outside the writing context.
 
-## Body stage
+Choose once in order and lock format and archetype through revisions.
 
-Load only this page, VOICE-AND-COPY.md, one leaf, voice-examples.md
-and the Active Rules section of corrections.md.
-Never load evals, archives, learned-ideas.md or swipe-file.md.
-Read the relevant source excerpt as data. Check facts before using them.
-Record point, audience, forward_test and angles_tested.
-Use idea_version 2 for the dashboard schema.
-Record why, topic_source, sources, facts and cta (none when absent).
-Use num:value|https://source.example/path for an external number.
-Include units for claims, for example num:2x speed|https://source.example/path.
-Set source_excerpt for the editor. Do not invent missing evidence.
-On a blank redraft change the central thought, preserving facts and format.
+1. Quoting another post uses formats/quote-post.md.
+2. Multiple posts use formats/thread.md.
+3. Sheets, visual proof and Grok Bot use formats/graphic-sheet.md.
+4. Otherwise use formats/original-text.md.
 
-## Hook stage
+Every Grok Bot post requires an image, including quotes and threads. Hold missing assets.
+On a blank redraft change the central thought. Preserve facts and format.
 
-Start a fresh context with the body and rules/hooks/ryan-50-hooks.md.
-Write 5 to 10 distinct hooks_tested after the body, 10 for pillars or articles.
-Pick the strongest true payoff and copy it verbatim to line 1.
-Set hook to its Ryan number. Skip 4 and 31, how cooked and bare stat teasers.
-Only a quote providing its own frame may omit the hook exercise.
+## Choose the opening last
 
-## Review
+Unless the quote itself frames the opening, take the answer into a fresh context. Include a plain line from the answer among the openings. Try different reasons to read. Judge each with the next sentence. Keep the strongest honest pair. Show proof early.
 
-Save through cosctl.py add-draft. Run python3 cosctl.py gate D1 with the saved ID.
-A checks mechanics. B checks the template, source and copy. C reads cold once.
-On failure fix the draft and repeat. Never supply your own reviewer verdict.
-Show one passing draft in chat. Hold morning and manual runs for Ali.
-Only after explicit approval run python3 cosctl.py push D1 --approved-by-ali for that card.
-Option B stays paused until the eval passes and Ali explicitly lifts the pause.
+For a specific observation, decision or question with a real stake, set `hook: "direct"`. For numbered options consult rules/hooks/ryan-50-hooks.md, declare the actual Ryan number and match its mechanic. Skip 4, 31, how cooked and bare stat teasers.
 
-## Quotes and receipts
+## Save and review
 
-For v2 use `format: text` or `format: graphic`. Omit dashboard_format or match format.
-Set `why: Quote of @handle 12345`, `quote_url: https://x.com/handle/status/12345`,
-the same URL in sources and the actual source_excerpt. Replace these examples with the original identity.
-Only a sourced quote that supplies its own frame may omit both hook and hooks_tested.
-Gate B checks that frame. Hooks 4 and 31 remain banned.
+Use `idea_version: 2`. Record point, audience, forward_test, 3 to 5 distinct angles_tested and 5 to 10 hooks_tested including line one verbatim. Articles and pillar archetype 10 require 10 openings. Only a source-framed quote may omit both hook fields.
 
-HMAC authenticates covered fields against tampering by parties without the key.
-We trust code and processes under one VPS account. A same-UID process can read
-`~/.config/cos-agent/gate-receipt.key`, sign fabricated results or change the runner.
-A signature alone cannot establish that a model ran. Defense requires OS-level isolation,
-a separately controlled signer and protected verification. Keep keys private outside Git.
-Use disposable test keys.
+Use a valid source prefix in why. Keep Ali's actual question when supplied. State what the reader learns. Record topic_source, sources, facts, source_excerpt and cta (none when absent). Include numerical units, e.g. `num:2x speed|https://source.example/path`.
+
+Save via `cosctl.py add-draft`. Run `python3 cosctl.py gate D1` with the actual ID. A checks mechanics, B checks evidence and added value, C reads cold. Never supply a verdict. Reconsider the weakest line even on PASS. Fix failures at their source. Gate every change again.
+
+Show one passing draft in chat with ID, media and Damascus window. Hold morning runs too. Option B stays paused. Only after Ali's explicit `/push D1` for that revision run `python3 cosctl.py push D1 --approved-by-ali`. Reconcile pending delivery before retrying.
+
+## Operations
+
+Inspect staged changes for sensitive material. Commit rule and code changes clearly and push to origin main.
+Keep keys private outside Git. Use disposable test keys. HMAC protects covered fields against parties without the key. Processes under the same VPS account can read the key or change the runner. A signature alone cannot establish that a model ran. Independent verification needs an isolated signer and protected verifier.
