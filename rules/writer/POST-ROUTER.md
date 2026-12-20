@@ -7,7 +7,7 @@ V4 stays isolated. Never send it this stack. Every draft or revision requires an
 Discovery uses [ideation](ideation-playbook.md). Apply [Ryan's guide](https://x.com/ryangrowthh/status/2118723940638138486) here without loading it.
 
 1. Picture one builder on X. What hurts, how familiar is it, what must they decide?
-2. Keep one point. Can a stranger name the object, stakes and consequence? For steps show input, action and observable result. A finding needs an implication. An opinion needs a reason.
+2. One point. Name the object and stakes. Trace input, action and result. Show how to find each requested metric and what result calls for what action. Explain findings and opinions.
 3. Prove it early. Keep units, dates and limits. Never invent outcomes.
 4. Speak plainly to one person. Use active verbs and words a 12-year-old follows. Vary sentence length, one thought per line, short phone blocks. Cut filler.
 5. Pay off the opening. End with a useful conclusion, small next action or real question suited to trust. No engagement asks.
