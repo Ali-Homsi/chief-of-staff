@@ -1,0 +1,53 @@
+# Blank cold redrafts, evidence for the retry
+
+Read the [approved brief](2026-12-22-cold-blank-redraft.md) and [first findings](2026-12-22-cold-blank-redraft-fix1.md). Work only on the assigned fragment for the dashboard cold worker. Compare with the frozen blank-complete-fix1.py. The writer, independent comparison, final gate, single retry and hold behavior are still required.
+
+### Mandatory implementation context
+
+Read the paths below first, relative to `~/cos-agent/`. This is implementation planning. No live drafts or model evaluation.
+
+`rules/INDEX.md`, `rules/memory/chief-of-staff-rules.md`, `rules/ali-facts.md`, `rules/writer/slop-banlist.md`, `rules/reply-bot/learned-preferences.md`, `rules/reply-bot/numbers-bank.md`, `rules/memory/chief-of-staff-supplement-20261207.md`, `rules/memory/chief-of-staff-supplement-20261208-stanley.md`, `rules/archive/post-rules-v2/stanley-copywriting-bible.md`, `rules/writer/story-bible.md`, `rules/memory/chief-of-staff-supplement-20261208-copybible.md`, `rules/archive/post-rules-v2/stanley-reach-hard-rules.md`, `rules/reply-bot/reply-rules.md`, `rules/archive/post-rules-v2/voice-doc.md`, `rules/bots/copy-humanizer/profile.md`, `rules/replies/REPLY-RULES.md`, `rules/replies/REPLY-ROUTER.md`, `rules/replies/REPLY-VOICE.md`, `rules/replies/intents/*.md`, `rules/cold-reply-search.md`, `rules/reply-bot/lanes.json`, `rules/reply-bot/breakout-list.md`, `rules/reply-bot/pool-README.md`, `rules/competitors/watchlist.md`, `rules/competitors/reply-radar.md`, `rules/reply-bot/cold-reply-exclusions-2026-12-06.json`, `rules/RULES.md`, `rules/strategy/grok-bridge.md`
+
+Output requirement to preserve verbatim where this pipeline delivers a cold reply
+
+| **Cold reply** | Reply files (incl. `rules/archive/post-rules-v2/stanley-copywriting-bible.md`, `rules/archive/post-rules-v2/stanley-reach-hard-rules.md` §2/§4/§5) plus `rules/cold-reply-search.md` (sections 11 to 13), `rules/reply-bot/lanes.json`, `rules/reply-bot/breakout-list.md`, `rules/reply-bot/pool-README.md`, `rules/competitors/watchlist.md`, `rules/competitors/reply-radar.md`, `rules/reply-bot/cold-reply-exclusions-2026-12-06.json` | traction gate and ranking per `rules/cold-reply-search.md` (prefer taking-off / popping); existing-replies tone check (Grok Bot X API first, record actual reads per cold-reply-search.md section 13, `tone: read`); `rules/replies/gate-replies.sh <drafts.json> <candidates.json>` (includes Copy Humanizer pack: learned-preferences and slop-banlist, plus stiff-opener check); send-worthy note; report X reads used |
+
+The named draft gate requires actual tone and review receipts in this repo. Preserve it exactly. Do not execute it for code review. No tests or selfchecks may run. For implementation the orchestrator compiles changes and checks the entry point, then requires independent read-only correctness and adversarial reviews of the same diff. Respond with the exact files, changes, deviations and checks left unrun.
+
+Read both projects’ `AGENTS.md`, `~/Repos/agent-rules/README.md` and linked guidance. Read `docs/briefs/2026-12-18-cold-pi.md`, `docs/plans/2026-12-18-cold-reply-rules-v3-plan.md`, `state/reply_gate_runner.py`, `rules/replies/reply_gate_hash.py`, `rules/replies/lint-replies.py`, stage B and C prompts, and the dashboard’s `scripts/cos_redraft.py`, `scripts/grok_import.py` candidate functions and `web/app/api/run/route.ts` redraft branch. Use Ponytail and Caveman under `~/Repos/x-creation-publerfix/.claude/skills` and matching planning, incremental, security and review guides under its `.commandcode/skills`.
+
+Use fresh Pi agents on `commandcode/deepseek/deepseek-v4.1-flash` for slices. One assigned fragment or file per implementer plus a progress box and deviations report in the assigned T3 worktree. Read, grep, find, ls, edit and write tools only. No shell writes, commits, pushes, builds, tests, selfcheck execution, live state, inbox, DB access, models, X, dashboard actions, secrets, profiles, services, settings, dependencies, deploys or restarts. Never access `~/.config/x-creation`, `~/.local/share/x-creation`, `~/.pi/agent/models.json` or `~/.config/deploy`. No changes to mirror, x-web, systemd or crontab. Only production file in scope is `x-creation/scripts/cos_redraft.py`. No schema, new CLI or other operational changes.
+
+## Second review findings
+
+The checker can make the single retry unwinnable. A first proposal containing only first-person hypothetical advice and function words passes the attempted-line filter, while no excerpt from it can ever satisfy the comparison. The blanket exclusion of meta words also removes meaningful domain terms. For example, a saved version asking “what about views?” has no possible valid excerpt. Preserve every saved or displayed line. Continue to require every indexed comparison. Never silently remove saved history to pass a review.
+
+### Quoted evidence and attempts
+
+Write only completely defined replacements for the two functions _blank_concrete and _blank_c_reject, in the scratch file blank-E2.pyfrag. Preserve the signatures. Allow actual domain terms such as view, views, post, posts, reply, replies, message, messages, draft and drafts as concrete tokens in quotes and grounding. Keep the existing function-word exclusion. Do not change the generic point and reason checks or permit generic labels alone to count. Reuse this same concrete-token requirement before appending a failed generated attempt to the retry list. A failed “!!!” or “I’d do this” has no usable thought. A failed attempt about views must remain in the retry, exactly once. No retroactive filtering of saved or displayed history, no change to the review shape or retries.
+
+### Malformed lines
+
+In the scratch file blank-F2.pyfrag only, supply a complete replacement for _blank_parse_writer. A JSON draft with a line break is currently rejected but its point is lost. For a decoded string containing an internal line break, including a Unicode line separator, return a failure with _BLANK_REASON_FORMAT and a whitespace-flattened attempted line only for the retry history. Never make that text the accepted draft. Do not use any other field as an attempted line. Keep all existing metadata and type checks, never try to recover a draft by scraping broken JSON, and keep successful one-line results unchanged.
+
+### Offline assertions
+
+Use the scratch file blank-D5.pyfrag only, a short sequence of unindented assertions for insertion in _d2_blank_checks at its end. Check a meaningful prior about views against a new point with grounded quotes, function-word-only evidence, no append of an advice-only failed attempt, a substantive one appended once, and internal newline and Unicode separator failures retaining just the flattened attempt. No real I/O or calls to models or shared gates. Use only these local validators and synthetic strings. Keep the assertions compact.
+
+### Link card integrity
+
+A non-null but corrupted saved link card such as an unmatched brace becomes None in _json_obj, and the tone check does not bind link cards. In blank-G2.pyfrag only, supply the existing _blank_revision function with one small extra check. Require a present card to decode to a JSON object with nonempty string title and url. An absent SQL NULL card remains valid. Optional description and domain may be absent, string or None. Hold via ValueError for invalid data before model work. Preserve all history, row and query checks and the exact tuple. Leave the quote and other paths alone. The real input is a serialized JSON string, per grok_import._card_json and xclient.card_of. Reuse an existing helper where suitable.
+
+### Preserve one history record
+
+A saved old_text can contain U+0085, U+2028 or U+2029. Writing those literally into the JSONL log breaks every later reader using splitlines. Never alter the historical text. In blank-H2.pyfrag provide a complete replacement for _log_redraft with a keyword-only boolean parameter ensure_ascii defaulting to False, and pass that parameter to its one json.dumps. In blank-H2-call.pyfrag supply only the complete call expression from _blank_c_redraft to _log_redraft with ensure_ascii=True added. No outer indentation. The orchestrator splices this single statement. No other callers or behavior change. This opt-in must be used only by blank cold success. No changes to the log file or a shared gate. Keep the existing best-effort behavior and ordering.
+
+The offline assertions in D5 should also include a short, pure Python check of the opt-in with an in-memory mock or the existing isolated root scratch directory. Use a dedicated test log there only. Require one splitlines entry and an exact old_text round trip through json.loads for all three separators. No live paths, model or external calls. Only the original worker selfcheck will exercise this. Never run the check yourself.
+
+### Recognize a repeated rejection
+
+The shared gate removes leading mentions before comparing tokens. For example, two lines that start with different handles can be identical to that gate. An exact ValueError with message “repeated rejection” from redraft_check is a definite content failure. Recognize it in _blank_c_gate_content_failure so it consumes the existing retry only if still available. Keep unfamiliar errors, audit failures, missing or stale context, malformed reviews and network failures as immediate holds. In blank-I2.pyfrag supply only this complete replacement function. Add an exact-match positive and a near-match negative to the D5 offline assertions.
+
+### Distinct comparison explanations
+
+The independent validator treats a duplicated explanation plus a final period as a second explanation. In blank-J2.pyfrag supply full replacements for _blank_check_review and _blank_reviewer_system only. Use the sequence returned by _blank_words to identify repeated explanations, ignoring punctuation, case and whitespace. Keep the existing minimums, indexing, literal excerpts, grounding and distinct central thoughts. Ask for a specific reason per index and explain that punctuation, spacing and case differences do not count. Remove any claim of deterministic detection of all semantic paraphrases of the explanation. Keep the semantic requirement for genuinely different reply points. Two rejections can describe nearly identical thoughts, so do not impose the point-similarity threshold between their explanations. It would reject valid comparisons which share the same candidate and differ on a specific term in the earlier text. In a separate blank-J2-case.pyfrag provide a short positive and punctuation-only duplicate case for insertion at the end of _d2_blank_checks, zero outer indentation. Use dedicated local names. No exercise execution.
