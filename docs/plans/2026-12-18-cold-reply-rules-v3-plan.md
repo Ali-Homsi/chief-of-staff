@@ -7,7 +7,37 @@ and redraft history. Increase the in-memory export cap when necessary. Compare a
 known versions. The exporter only supplies the latest draft. Leave approvals and
 uncertain authorship out of voice retrieval. Keep cardless rows with their source
 confidence. Subtract contiguous matches and review stitched insights separately.
-A blank redraft rejects only the thought on that card.
+A blank redraft rejects the thought on that card. It creates no global preference.
+
+**Dec 22, dashboard cold redrafts.** A missing, empty or whitespace-only note
+rejects the current point and every earlier version on the same cold card.
+Check copied wording first. Have a separate reader compare the proposed
+point with each rejection, then require the existing reply gates and a final
+check of the card. The worker has one retry to find a different point. Keep
+the current draft if the evidence is missing, review fails or the card changes.
+Written directions and other routes keep their existing behavior. See the
+[worker brief](../briefs/2026-12-22-cold-blank-redraft.md).
+
+**Dec 22, published reply outcomes.** After unpacking each requested cold hunt
+and before slicing the candidates, run the usual
+`python3 -B state/reply_learn.py sync --backfill-since 2026-11-10` once.
+The same local pass refreshes the private `state/reply-outcomes.json` report
+from saved receipts. It adds no requests. The [observation brief](../briefs/2026-12-22-reply-outcomes.md)
+defines which replies qualify and how to count them.
+
+The observation period covers replies published from Dec 22, 2026 at 16:00
+to Jan 5, 2027 at 16:00 Damascus, excluding the end instant. Keep older
+replies and deliberately selected checks separate. Compare impressions,
+likes, reposts, saves, quotes and replies at similar ages. Count each reply
+once per age band and once overall. Show missing coverage and unknown metrics.
+Review only verified human contributions with parent context by topic and
+intent. Unchanged approvals and uncertain contributions get counts only.
+
+Follower conversion remains the goal. The current connection lacks attributed
+follows, profile visits and the event times and actor IDs needed to match likes
+with follows in either order. Leave these fields unknown.
+Review coverage and the public evidence with Ali after the observation period.
+No automatic change to voice, ranking, search allocation or draft selection.
 
 Read the source before promoting a stance. Key stance-reviews.json by the digest of
 the array containing ID, text and ordered topics. Record source, status, claim and
@@ -42,8 +72,9 @@ and duplicates including manual replies. Explore three distinct thoughts. Gate A
 checks the batch. B checks fit and facts. C sees the parent, draft and any rhythm
 warning. A dry run cannot issue receipts. A failure revokes the same hash until
 a new pass. Audit both current status and the latest event at import. A later pass
-cannot clear an earlier violation. Append order breaks timestamp ties. A redraft gets three attempts
-with prior findings and fresh certification. A hold never submits.
+cannot clear an earlier violation. Append order breaks timestamp ties. The dashboard
+blank cold route has the two-attempt limit above. Elsewhere this plan allows three
+attempts with prior findings and fresh certification. A hold never submits.
 
 ## Deployment boundary
 

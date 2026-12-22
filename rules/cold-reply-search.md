@@ -123,10 +123,15 @@ Use the six dashboard types, tone evidence and public bank facts as directed by 
    ```sh
    python3 -B state/cold_hunt_helper.py unpack-bundle "inbox/grok/$id.json" \
      --out-candidates "$R/pool.json" --out-tones "$R/tones.json" \
-     --out-followup state/cold-next.json --target 30 --extra-exclude "$R/exclude.json"
+     --out-followup state/cold-next.json --target 30 --extra-exclude "$R/exclude.json" &&
+   python3 -B state/reply_learn.py sync --backfill-since 2026-11-10 &&
    python3 -B state/cold_hunt_helper.py slice-pool "$R/pool.json" \
      --tone-file "$R/tones.json" --out-dir "$R/slices" --workers 4
    ```
+   **Reply outcomes, Dec 22 Damascus.** The single sync above also refreshes `state/reply-outcomes.json` privately on the VPS. Report gaps or a failed refresh. Never spend an extra read to fill them. Compare likes, impressions, reposts, saves, quotes and replies at similar ages. Leave follows, profile visits and like/follow matches unknown until a source supports them. Keep unchanged approvals and uncertain authorship out of writing lessons.
+
+   Observe replies published from Dec 22, 2026 at 16:00 until Jan 5, 2027 at 16:00 Damascus. Keep the earlier baseline and selected checks separate. Review the evidence with Ali before using any outcome to change search, ranking or drafting. Continue applying Ali’s explicit feedback and verified edits as usual.
+
    `slice-pool` filters to evidence-ready candidates, keeps same-author rows in the same slice so parallel workers never collide on an author, and writes `slice-1.json..slice-N.json`.
 4. Apply Gate 2 to each author group. Run the v3 router and certification workflow below on each slice. Keep qualifying surplus. Verify accepted counts with the exporter.
 

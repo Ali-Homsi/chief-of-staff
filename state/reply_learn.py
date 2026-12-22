@@ -1,6 +1,6 @@
 """Local only. Fail on incomplete input rather than treating missing drafts as manual."""
 
-import argparse, collections, datetime as dt, difflib, importlib.util, json, re, subprocess
+import argparse, collections, datetime as dt, difflib, importlib.util, json, re, subprocess, sys, tempfile
 from pathlib import Path
 from reply_graph import ALIASES, LINKS, ROOT, GRAPH, topics, route, LEAVES, digest
 
@@ -112,7 +112,7 @@ def parent_texts(obj):
             yield str(tid), obj["text"]
 
 
-def sources(data, home=HOME, parents=None, verified=None):
+def sources(data, home=HOME, parents=None, verified=None, observer=None):
     rows = {}
     for f in sorted((home / "inbox/grok").glob("*.json")):
         doc = json.loads(f.read_text())
@@ -126,6 +126,8 @@ def sources(data, home=HOME, parents=None, verified=None):
                     if verified is not None:
                         verified[r["id"]] = (ref["id"], strip(r["text"]), f.name)
                     rows[r["id"]] = (r["created_at"], ref["id"], r["text"])
+        if observer is not None:
+            observer(f.stem, doc)
     for r in data["own_posts"]:
         if r["is_reply"] and r["in_reply_to_tweet_id"]:
             rows[r["tweet_id"]] = (r["created_at"], r["in_reply_to_tweet_id"], r["text"])
@@ -162,6 +164,22 @@ def history(data):
 
 def clean(s):
     return re.sub(r"[\u2013\u2014]|-{2,}", ", ", s)
+
+
+def _guarded_observer(outcomes, warn):
+    failed = False
+
+    def observe(stem, doc):
+        nonlocal failed
+        if failed:
+            return
+        try:
+            outcomes.observe(stem, doc)
+        except Exception:
+            failed = True
+            warn()
+
+    return observe, lambda: failed
 
 
 def sync(data, since):
@@ -202,7 +220,30 @@ def sync(data, since):
     rejects = []
     approvals = set()
     parents, verified, filtered = {}, {}, []
-    for id, (time, p, s) in sorted(sources(data, parents=parents, verified=verified).items()):
+    outcomes = None
+    observer = None
+    observe_failed = None
+    if since == START:
+        try:
+            from reply_outcomes import Outcomes
+
+            outcomes = Outcomes(
+                data["generated_at"],
+                req_dir=HOME / "state/grok-requests",
+                normalize=strip,
+            )
+        except Exception:
+            print("warning: reply outcomes observer unavailable; report not replaced", file=sys.stderr)
+        else:
+            observer, observe_failed = _guarded_observer(
+                outcomes,
+                lambda: print(
+                    "warning: reply outcomes observation failed; report not replaced",
+                    file=sys.stderr,
+                ),
+            )
+    rows = sources(data, parents=parents, verified=verified, observer=observer)
+    for id, (time, p, s) in sorted(rows.items()):
         if time[:10] < max(since, START):
             continue
         days.add(time[:10])
@@ -299,7 +340,6 @@ def sync(data, since):
         if any(flags.values()):
             n["status"] = "blocked"
     GRAPH.parent.mkdir(exist_ok=True)
-    import tempfile
 
     with tempfile.NamedTemporaryFile(mode="w", dir=GRAPH.parent, delete=False) as tmp:
         tmp.write(json.dumps(dict(nodes=nodes, edges=edges), ensure_ascii=True, indent=1) + "\n")
@@ -372,6 +412,19 @@ def sync(data, since):
                 ),
                 file=f,
             )
+    if outcomes is not None and not observe_failed():
+        try:
+            summary = outcomes.write(
+                HOME / "state/reply-outcomes.json",
+                replies=data["replies"],
+                rows=rows,
+                nodes=nodes,
+                approvals=approvals,
+            )
+        except Exception:
+            print("warning: reply outcomes write failed; existing report preserved", file=sys.stderr)
+        else:
+            print(summary)
 
 
 if __name__ == "__main__":
@@ -384,6 +437,59 @@ if __name__ == "__main__":
         assert classify("@x HELLO.. https://t.co/a", ["wrong", "hello!"])[1] == ""
         assert classify("hello, I prefer compiling locally", ["hello"])[1] == "I prefer compiling locally"
         assert classify("hello", [])[0] == "OFF_DASHBOARD_MANUAL"
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / "inbox/grok").mkdir(parents=True)
+            (home / "data").mkdir()
+            (home / "state").mkdir()
+            (home / "data/shadowban-check-20261213.json").write_text('{"posts":[]}')
+            (home / "state/voice-5d-dec13.json").write_text("[]")
+            doc = {
+                "manual_replies": [{
+                    "id": "11",
+                    "author_id": "471053515",
+                    "created_at": "2026-11-10T00:00:00Z",
+                    "text": "@x hi",
+                    "referenced_tweets": [{"type": "replied_to", "id": "10"}],
+                }]
+            }
+            (home / "inbox/grok/abc.json").write_text(json.dumps(doc))
+            data = {"own_posts": [], "replies": []}
+            rows = sources(data, home=home)
+            seen = []
+            assert sources(data, home=home, observer=lambda stem, d: seen.append((stem, d))) == rows
+            assert seen == [("abc", doc)]
+            assert rows == {"11": ("2026-11-10T00:00:00Z", "10", "@x hi")}
+
+        class Good:
+            def __init__(self):
+                self.seen = []
+
+            def observe(self, stem, doc):
+                self.seen.append(stem)
+
+        good = Good()
+        observe, failed = _guarded_observer(good, lambda: None)
+        observe("one", {})
+        assert good.seen == ["one"] and not failed()
+
+        class Bad:
+            def __init__(self):
+                self.seen = []
+
+            def observe(self, stem, doc):
+                self.seen.append(stem)
+                raise RuntimeError("secret detail")
+
+        bad = Bad()
+        warnings = []
+        observe, failed = _guarded_observer(bad, lambda: warnings.append("warn"))
+        observe("two", {})
+        observe("three", {})
+        assert bad.seen == ["two"] and failed() and warnings == ["warn"]
+        from reply_outcomes import selfcheck as outcomes_selfcheck
+
+        outcomes_selfcheck()
         print("learn PASS")
     elif a.action:
         sync(export(a.backfill_since), a.backfill_since)
