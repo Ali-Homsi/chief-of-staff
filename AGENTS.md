@@ -53,10 +53,11 @@ Your working directory is `~/cos-agent`. Everything you may touch is listed belo
 - IMPLEMENTATION WORK FOLLOWS `~/Repos/agent-rules` (Ali, Dec 8). Any change to code, scripts, config or a host setup
   runs Ali's canonical loop from `~/Repos/agent-rules/` (read `README.md` first): planner writes one brief in
   `docs/briefs/`, then implementer agents do one task each, then a read-only reviewer plus an independent adversarial
-  reviewer read the same diff. Apply the review stop rule in `~/Repos/agent-rules/agent-loop.md` before any fix or retry. Models: planner `gpt-6.3-astra` via Codex, implementer
-  `openrouter/particle-ai/particle-1:free` falling back to `commandcode/deepseek/deepseek-v4.1-flash`, both reviewers
-  `commandcode/deepseek/deepseek-v4.1-flash`. I orchestrate and write briefs, docs and rules; I do not write code
-  myself. No test runs unless Ali asks (keep the offline `--selfcheck` code consistent, Ali tests). Split DeepSeek work
+  reviewer read the same diff. Apply the review stop rule in `~/Repos/agent-rules/agent-loop.md` before any fix or retry.
+  Follow `~/Repos/agent-rules/models.md` for role assignments, retries and outages. Codex Astra handles planning
+  and adversarial review. Pi with Command Code DeepSeek V4.1 Flash Latest handles implementation, fixes and
+  correctness review. I orchestrate and write briefs, docs and rules.
+  Implementers write the code. No test runs unless Ali asks (keep the offline `--selfcheck` code consistent, Ali tests). Split DeepSeek work
   upfront into small slices. Full detail: `rules/RULES.md` section 18.
 - Read-only on `~/grokbot-mirror` and `~/Repos/x-creation`. Never write, move or delete there. Never touch the mirror
   sync, x-web, deploys, systemd or crontab, and never run `post_main.py`, `ideas.py bookmarks`, `burner_browser.py

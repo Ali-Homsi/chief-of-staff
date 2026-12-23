@@ -298,3 +298,7 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **What** Apply the global review stop rule before commissioning any fix, retry or further review, including after a handoff.
 **How** Updated ~/Repos/agent-rules/agent-loop.md, orchestrator.md and README.md. Ran sh ~/Repos/sync-agent-rules.sh and checked 22 local copies. AGENTS.md and rules/RULES.md now point to the rule.
 **Follow-up** The single live capture attempt ended with SIGTERM. Verify the next scheduled export before using conversion data. Do not retry the live job under the one-time exception.
+- 2026-12-23: ## 2026-12-23 - Correct the manual reply capture record and review assignments
+**What** The separately approved 01:35 Damascus retry succeeded for analytics. It stored 309 distinct replies with 13 X-attributed follows across 11 replies. The bookmark importer stopped on its first lookup with 20 unsaved. The subtype was unavailable. Neither manual permission remains active.
+**How** The local export for 2026-12-22T22:35:05Z showed missing likes, bookmarks, reposts and replies. Keep gaps unknown, withhold affected rates, separate profile visits from follows and never sum daily snapshots. See rules/RULES.md section 10 and state/capture-20261223/verification.md. AGENTS.md and section 18 now follow the canonical adversarial review assignment.
+**Follow-up** Check a fresh batch after 10:00 Damascus. The one-time read-only check is scheduled at 11:00 Damascus. Keep weighting off pending evidence.
