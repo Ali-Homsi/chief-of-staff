@@ -302,3 +302,7 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **What** The separately approved 01:35 Damascus retry succeeded for analytics. It stored 309 distinct replies with 13 X-attributed follows across 11 replies. The bookmark importer stopped on its first lookup with 20 unsaved. The subtype was unavailable. Neither manual permission remains active.
 **How** The local export for 2026-12-22T22:35:05Z showed missing likes, bookmarks, reposts and replies. Keep gaps unknown, withhold affected rates, separate profile visits from follows and never sum daily snapshots. See rules/RULES.md section 10 and state/capture-20261223/verification.md. AGENTS.md and section 18 now follow the canonical adversarial review assignment.
 **Follow-up** Check a fresh batch after 10:00 Damascus. The one-time read-only check is scheduled at 11:00 Damascus. Keep weighting off pending evidence.
+- 2026-12-26: ## 2026-12-26 - Report elapsed time for every cold reply fetch
+**What** Ali wants the duration in every cold reply summary. Give the total time to the last verified dashboard acceptance, time to the first accepted batch and provider fetch time separately.
+**How** Follow the timing rule at the top of rules/cold-reply-search.md. Use Ali’s original request, the provider receipt, the complete result’s arrival and the matching dashboard acceptance times. Mark missing timings and partial results explicitly.
+**Follow-up** Apply on the next requested fetch without making extra calls.
