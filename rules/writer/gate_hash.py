@@ -11,7 +11,7 @@ from pathlib import Path
 
 FIELDS = ('text', 'image_text', 'image_path', 'format', 'dashboard_format', 'hook', 'quote_url',
           'why', 'facts', 'sources', 'source_excerpt')
-MODEL = 'commandcode/deepseek/deepseek-v4.1-flash'
+MODEL = 'gpt-6.2-sol'
 CHECKS = {
     'b': 'RYAN_HOOK_MATCH HOOK_PAYOFF ONE_POINT_CONCRETE_EXAMPLE ORIGINAL_VALUE_ADD VOICE_AND_CORRECTIONS NATURAL_CLOSER PUBLIC_SAFE'.split(),
     'c': 'COLD_READ_CLARITY SCROLL_STOP_PULL NATURAL_HUMAN_TONE'.split(),

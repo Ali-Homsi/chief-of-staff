@@ -306,3 +306,7 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **What** Ali wants the duration in every cold reply summary. Give the total time to the last verified dashboard acceptance, time to the first accepted batch and provider fetch time separately.
 **How** Follow the timing rule at the top of rules/cold-reply-search.md. Use Ali’s original request, the provider receipt, the complete result’s arrival and the matching dashboard acceptance times. Mark missing timings and partial results explicitly.
 **Follow-up** Apply on the next requested fetch without making extra calls.
+- 2026-12-27: ## 2026-12-27 - Sol post reviews
+**What** Each post editor and reader now runs separately on GPT-6.2 Sol. All evidence checks and Ali’s exact revision approval stay in place.
+**How** Updated state/post_gate_runner.py for isolated Codex execution and rules/writer/gate_hash.py for the Sol model check. The two independent reviews passed by inspection.
+**Follow-up** Regate earlier unsent drafts before reuse. Hold if Sol is unavailable.

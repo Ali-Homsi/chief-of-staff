@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
-import shutil
+import re
 import subprocess
 import sys
 import tempfile
@@ -87,11 +87,62 @@ def resolve(stage, data, raw):
     return answer
 
 
+def _sol_text(system, prompt, timeout=180) -> str:
+    model = gh.MODEL
+    if model != 'gpt-6.2-sol':
+        raise ValueError('Post reviewer model must be gpt-6.2-sol')
+
+    codex = max(
+        (path for path in (Path.home() / '.nvm/versions/node').glob('*/bin/codex')
+         if re.fullmatch(r'v?[0-9]+(?:\.[0-9]+)*', path.parents[1].name)
+         and path.is_file() and os.access(path, os.X_OK)),
+        key=lambda path: tuple(int(part) for part in path.parents[1].name.lstrip('v').split('.')),
+        default=None,
+    )
+    if codex is None:
+        raise ValueError('Codex CLI unavailable')
+
+    env = {key: os.environ[key] for key in ('HOME', 'CODEX_HOME', 'LANG', 'LC_ALL')
+           if key in os.environ}
+    env['PATH'] = str(codex.parent) + ':/usr/bin:/bin'
+    with tempfile.TemporaryDirectory() as work:
+        output = Path(work) / 'answer.txt'
+        try:
+            result = subprocess.run(
+                [
+                    codex, 'exec', '--ignore-user-config', '--ignore-rules',
+                    '--ephemeral', '--skip-git-repo-check', '-s', 'read-only',
+                    '--no-subagents', '--disable', 'shell_tool', '--disable', 'unified_exec',
+                    '--disable', 'plugins', '--disable', 'apps', '--disable', 'hooks',
+                    '-c', 'web_search="disabled"', '-c', 'model_reasoning_effort="low"',
+                    '-c', 'developer_instructions=' + json.dumps(system, ensure_ascii=False),
+                    '-m', model, '-o', output, '-',
+                ],
+                cwd=work,
+                input=prompt,
+                text=True,
+                encoding='utf-8',
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=timeout,
+                env=env,
+            )
+        except OSError:
+            raise ValueError('Codex CLI unavailable') from None
+        except subprocess.TimeoutExpired:
+            raise ValueError('Codex CLI timed out') from None
+        if result.returncode:
+            raise ValueError('Codex CLI failed')
+        try:
+            answer = output.read_text(encoding='utf-8').strip()
+        except (OSError, UnicodeError):
+            raise ValueError('Codex CLI returned no answer') from None
+        if not answer:
+            raise ValueError('Codex CLI returned no answer')
+        return answer
+
+
 def live(stage, data):
-    pi = shutil.which('pi') or next((str(p) for p in sorted(
-        (Path.home() / '.nvm/versions/node').glob('*/bin/pi'), reverse=True)), None)
-    if not pi:
-        raise ValueError('Pi unavailable')
     prompt = (WRITER / ('gate-b-editor.md' if stage == 'b' else 'gate-c-reader.md')).read_text()
     shape = {'checks': {key: {'status': 'PASS or FAIL', 'evidence_id': 'line ID',
                               'reason': 'explanation'} for key in gh.CHECKS[stage]}}
@@ -103,15 +154,8 @@ def live(stage, data):
     prompt += ('\nThe public line index repeats the copy for reference only. Use its exact T (text) '
                'or I (image_text) IDs. Never supply literal quotations in ID fields.')
     prompt += '\nUse this exact JSON shape, including the outer checks key.\n' + json.dumps(shape)
-    args = [pi, '--no-session', '--no-tools', '--no-mcp', '--no-context-files',
-            '--no-extensions', '--no-skills', '--model', gh.MODEL, '--system-prompt', prompt, '-p']
-    with tempfile.TemporaryDirectory() as work:
-        result = subprocess.run(args, cwd=work, input=review_input(data),
-                                capture_output=True, timeout=180, text=True,
-                                env=dict(os.environ, PATH=str(Path(pi).parent) + ':' + os.environ['PATH']))
-    if result.returncode:
-        raise ValueError(f'Pi review {stage} unavailable (exit {result.returncode})')
-    raw = result.stdout.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
+    raw = _sol_text(prompt, review_input(data))
+    raw = raw.strip().removeprefix('```json').removeprefix('```').removesuffix('```').strip()
     return resolve(stage, data, raw)
 
 
