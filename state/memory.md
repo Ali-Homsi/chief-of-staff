@@ -369,3 +369,12 @@ Keep technical tangents and manufactured outrage out. Check raw source IDs manua
 **How** Merge be9cbb2. Use rules/agent-capacity.md from rules/INDEX.md. Existing review and provider limits apply.
 
 **Follow-up** Runtime savings remain unmeasured.
+- 2026-12-30: COMPUTE WINS.
+
+## 2026-12-30 - Single reply evidence traversal
+
+**What** Collect parent text and manual replies together.
+
+**How** Merge a2aae75. In state/reply_learn.py keep source precedence and release the parent map after attribution.
+
+**Follow-up** Runtime savings remain unmeasured.
