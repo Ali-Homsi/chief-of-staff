@@ -1,6 +1,8 @@
 """Frozen historical replay. No production receipts or audit writes."""
 import concurrent.futures, json, sys
+from itertools import islice
 from pathlib import Path
+from threading import Lock
 import datetime as dt
 
 HERE = Path(__file__).resolve().parent
@@ -41,12 +43,126 @@ def replay(row):
     return result
 
 
+def _replay_group(cases, run_case=replay):
+    """Replay with bounded dispatch and return verdicts in fixture order."""
+    workers = 5
+    rows = iter(cases)
+    pending = {}
+    results = []
+    dispatch_lock = Lock()
+    failed = False
+
+    def run(row):
+        nonlocal failed
+        try:
+            return run_case(row)
+        except BaseException:
+            # Publish failure before the executor marks the future complete.
+            with dispatch_lock:
+                failed = True
+            raise
+
+    pool = concurrent.futures.ThreadPoolExecutor(workers)
+    try:
+        while True:
+            for row in islice(rows, workers - len(pending)):
+                with dispatch_lock:
+                    if failed:
+                        break
+                    pending[pool.submit(run, row)] = len(results)
+                    results.append(None)
+            if not pending:
+                return results
+            done, _ = concurrent.futures.wait(
+                pending, return_when=concurrent.futures.FIRST_COMPLETED,
+            )
+            for future in done:
+                results[pending.pop(future)] = future.result()
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
+
+
+def selfcheck():
+    """Exercise replay dispatch offline with controlled future completions."""
+    from unittest.mock import patch
+
+    jobs = {}
+    submitted = []
+    completed = []
+    failure = RuntimeError("review unavailable")
+    fail = False
+    wait = concurrent.futures.wait
+
+    def run_case(case):
+        completed.append(case)
+        if fail and case == 3:
+            raise failure
+        return {"case": case, "C": "FAIL" if case == 4 else "PASS"}
+
+    class FakePool:
+        def __init__(self, max_workers):
+            assert max_workers == 5
+
+        def submit(self, run, case):
+            submitted.append(case)
+            future = concurrent.futures.Future()
+            jobs[future] = (run, case)
+            assert len(jobs) <= 5
+            return future
+
+        def shutdown(self, *, wait, cancel_futures):
+            assert wait and cancel_futures
+            for future in jobs:
+                future.cancel()
+
+    def complete(future):
+        run, case = jobs.pop(future)
+        try:
+            result = run(case)
+        except RuntimeError as error:
+            future.set_exception(error)
+        else:
+            future.set_result(result)
+
+    def finish(pending, *, return_when):
+        if not any(future.done() for future in pending):
+            complete(next(reversed(jobs)))
+        finished = wait(pending, return_when=return_when)
+        if fail and completed == [4]:
+            # A second completion can arrive after wait takes its snapshot.
+            complete(next(reversed(jobs)))
+        return finished
+
+    cases = list(range(8))
+    with (
+        patch.object(concurrent.futures, "ThreadPoolExecutor", FakePool),
+        patch.object(concurrent.futures, "wait", finish),
+    ):
+        assert _replay_group([], run_case) == []
+        assert submitted == []
+        results = _replay_group(cases, run_case)
+        assert submitted == cases and completed[0] == 4
+        assert [result["case"] for result in results] == cases
+        assert results[4]["C"] == "FAIL"
+
+        submitted.clear()
+        completed.clear()
+        fail = True
+        try:
+            _replay_group(cases, run_case)
+        except RuntimeError as error:
+            assert error is failure
+        else:
+            raise AssertionError("replay exception was swallowed")
+        assert submitted == cases[:5] and completed == [4, 3]
+        assert len(jobs) == 3 and all(future.cancelled() for future in jobs)
+
+
 if __name__ == "__main__":
     output = {}
     for group, filename in (("dev", "cases.json"), ("holdout", "holdout.json")):
         cases = json.loads((HERE / filename).read_text())
-        with concurrent.futures.ThreadPoolExecutor(5) as pool:
-            results = list(pool.map(replay, cases))
+        results = _replay_group(cases)
         output[group] = results
         for label in ("FAIL", "PASS"):
             pairs = [r for c,r in zip(cases,results) if c["expect"] == label]
