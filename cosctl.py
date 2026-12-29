@@ -18,7 +18,9 @@
   cosctl.py grok-idea-bundle [--days 7] [--max-results 50] [--dry-run] [--wait] [--timeout 300]   one staged raw ideation fetch bundle (async)
   cosctl.py grok-request <id>          print the staged request state/grok-requests/<id>.json, read-only
   cosctl.py show                       memory, open tasks, drafts
-  cosctl.py --selfcheck                offline rate-limiter, staging and bundle checks (no X read)
+  cosctl.py show --brief               memory, open tasks, and draft IDs with saved/pushed status
+  cosctl.py show --draft D3            print one full draft as JSON
+  cosctl.py --selfcheck                offline startup, rate-limiter, staging and bundle checks (no X read)
 No X write exists here. Nothing posts, replies, likes or DMs."""
 import contextlib, json, math, os, re, shutil, stat, subprocess, sys, tempfile, threading, time
 from pathlib import Path
@@ -3166,12 +3168,121 @@ def parallel_selfcheck() -> int:
     return 0
 
 
+def show_cmd(rest):
+    if len(rest) == 2 and rest[0] == "--draft":
+        try:
+            canon = _canon_did(rest[1])
+        except ValueError:
+            print("draft id must look like D<number>", file=sys.stderr)
+            return 2
+        try:
+            draft = _draft_by_id(canon)
+        except TypeError:
+            print("invalid drafts list", file=sys.stderr)
+            return 2
+        if draft is None:
+            print(f"No draft {canon}.", file=sys.stderr)
+            return 2
+        print(json.dumps(draft, indent=1))
+        return 0
+
+    if rest and rest != ["--brief"]:
+        print("usage: cosctl.py show [--brief | --draft D3]", file=sys.stderr)
+        return 2
+    if not rest:
+        Path(DIR, "state").mkdir(parents=True, exist_ok=True)
+    print(cos.MEM.read_text() if cos.MEM.exists() else "(no memory)")
+    print(json.dumps([t for t in cos.jload(cos.TASKS, []) if not t.get("done")], indent=1))
+    drafts = cos.jload(cos.DRAFTS, [])
+    if not rest:
+        print(json.dumps(drafts, indent=1))
+        return
+
+    print("Drafts")
+    if not isinstance(drafts, list):
+        print("(invalid drafts list)")
+    else:
+        for draft in drafts:
+            try:
+                canon = _canon_did(draft.get("id")) if isinstance(draft, dict) else None
+            except ValueError:
+                canon = None
+            if canon is None:
+                print("(invalid draft record)")
+                continue
+            status = "pushed" if draft.get("pushed") else "saved"
+            print(f"{canon} {status}")
+    print("Use cosctl.py show --draft D3 to read one full draft.")
+    return 0
+
+
+def _show_selfcheck():
+    from io import StringIO
+    from unittest.mock import patch
+
+    def run(*args):
+        out, err = StringIO(), StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = main(["show", *args])
+        return rc, out.getvalue(), err.getvalue()
+
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            state = root / "state"
+            with patch.object(sys.modules[__name__], "DIR", root), patch.multiple(
+                cos, DIR=root, MEM=state / "memory.md", TASKS=state / "tasks.json",
+                DRAFTS=state / "drafts.json",
+            ):
+                hint = "Use cosctl.py show --draft D3 to read one full draft.\n"
+                assert run("--brief") == (0, "(no memory)\n[]\nDrafts\n" + hint, ""), "empty brief"
+                rc, out, err = run("--draft", "D3")
+                assert rc == 2 and not out and err and not state.exists(), "empty lookup and read-only state"
+
+                rc, out, err = run()
+                assert rc is None and out == "(no memory)\n[]\n[]\n" and not err, "empty legacy show"
+                assert state.is_dir(), "legacy state directory"
+
+                memory = "Fixture mémoire\n"
+                task = {"id": "T1", "text": "open task ☃"}
+                saved = {"id": " d7 ", "pushed": False, "text": "BODY_SAVED 雪"}
+                pushed = {"id": "D3", "pushed": True, "text": "BODY_PUSHED été", "extra": [1, 2]}
+                legacy = {"id": "D5", "text": "BODY_LEGACY"}
+                drafts = [saved, "INVALID_ROW", {"id": "INVALID_ID", "text": "BODY_INVALID"}, pushed, legacy]
+                cos.MEM.write_text(memory, encoding="utf-8")
+                cos.jsave(cos.TASKS, [task, {"id": "T2", "done": True, "text": "COMPLETED_TASK"}])
+                cos.jsave(cos.DRAFTS, drafts)
+
+                prefix = memory + "\n" + json.dumps([task], indent=1) + "\n"
+                rc, out, err = run()
+                legacy_output = prefix + json.dumps(drafts, indent=1) + "\n"
+                assert rc is None and out.encode() == legacy_output.encode() and not err, "exact legacy bytes"
+                brief = prefix + "Drafts\nD7 saved\n(invalid draft record)\n(invalid draft record)\nD3 pushed\nD5 saved\n"
+                assert run("--brief") == (0, brief + hint, ""), "brief order, status, and omission of draft bodies"
+                assert run("--draft", " d3 ") == (0, json.dumps(pushed, indent=1) + "\n", ""), "one full draft"
+
+                for args in [("--bad",), ("--brief", "D3"), ("--draft",), ("--draft", "D3", "D7"),
+                             ("--draft", "D0"), ("--draft", "D99")]:
+                    rc, out, err = run(*args)
+                    assert rc == 2 and not out and err, f"show arguments {args!r}"
+
+                cos.jsave(cos.DRAFTS, None)
+                assert run("--brief") == (0, prefix + "Drafts\n(invalid drafts list)\n" + hint, ""), "invalid list"
+                rc, out, err = run("--draft", "D3")
+                assert rc == 2 and not out and err, "lookup in an invalid list"
+    except AssertionError as e:
+        print(f"cosctl show selfcheck: FAIL ({e})")
+        return 1
+    print("cosctl show selfcheck: OK")
+    return 0
+
+
 def main(a):
     if not a:
         print(__doc__); return
     c, rest = a[0], a[1:]
     if c in ("remember", "task", "done", "draft", "push", "add-draft", "update-draft", "gate",
-             "redraft-result", "show", "x"):
+             "redraft-result", "x"):
         Path(DIR, "state").mkdir(parents=True, exist_ok=True)
     if c == "remember": print(cos.run_action("remember", " ".join(rest), {"x": 0}))
     elif c == "task": print(cos.run_action("task", " ".join(rest), {"x": 0}))
@@ -3210,9 +3321,7 @@ def main(a):
         print(result)
         return int(result.startswith("redraft-result failed"))
     elif c == "show":
-        print(cos.MEM.read_text() if cos.MEM.exists() else "(no memory)")
-        print(json.dumps([t for t in cos.jload(cos.TASKS, []) if not t.get("done")], indent=1))
-        print(json.dumps(cos.jload(cos.DRAFTS, []), indent=1))
+        return show_cmd(rest)
     elif c == "x":
         out = run_x(rest)
         print(out)
@@ -3227,7 +3336,7 @@ def main(a):
                 "grok-idea-bundle": grok_bridge.idea_bundle_cmd,
                 "grok-request": grok_bridge.request_cmd}[c](rest)
     elif c == "--selfcheck":
-        return (selfcheck() or parallel_selfcheck() or __import__("grok_bridge").selfcheck()
+        return (_show_selfcheck() or selfcheck() or parallel_selfcheck() or __import__("grok_bridge").selfcheck()
                 or __import__("grok_bundle_adapter").selfcheck())
     else:
         print(__doc__)
