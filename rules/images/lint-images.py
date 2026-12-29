@@ -55,7 +55,11 @@ def jpeg_dims(data):
         if marker in (0x00, 0xD9, 0xDA, 0xFF) or length < 2 or i + 2 + length > n:
             return None
         if marker in (0xC0, 0xC1, 0xC2):
-            if length < 7:
+            if length < 8:
+                return None
+            component_count = data[i + 9]
+            # The length includes eight fixed bytes and three bytes per component.
+            if component_count == 0 or length != 8 + 3 * component_count:
                 return None
             h, w = struct.unpack(">HH", data[i + 5:i + 9])
             return w, h
@@ -64,16 +68,21 @@ def jpeg_dims(data):
 
 
 def webp_dims(data):
-    if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+    if len(data) < 20 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         return None
+    riff_size = int.from_bytes(data[4:8], "little")
     kind = data[12:16]
-    if kind == b"VP8 " and len(data) >= 30 and data[23:26] == b"\x9d\x01\x2a":
+    chunk_size = int.from_bytes(data[16:20], "little")
+    # The RIFF size covers the WEBP tag, the chunk header, and the padded payload.
+    if riff_size < 12 + chunk_size + (chunk_size & 1) or riff_size % 2:
+        return None
+    if kind == b"VP8 " and chunk_size >= 10 and len(data) >= 30 and data[23:26] == b"\x9d\x01\x2a":
         w, h = struct.unpack("<HH", data[26:30])
         return w & 0x3FFF, h & 0x3FFF
-    if kind == b"VP8L" and len(data) >= 25 and data[20] == 0x2F:
+    if kind == b"VP8L" and chunk_size >= 5 and len(data) >= 25 and data[20] == 0x2F:
         bits = struct.unpack("<I", data[21:25])[0]
         return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
-    if kind == b"VP8X" and len(data) >= 30:
+    if kind == b"VP8X" and chunk_size >= 10 and len(data) >= 30:
         w = 1 + int.from_bytes(data[24:27], "little")
         h = 1 + int.from_bytes(data[27:30], "little")
         return w, h
@@ -248,6 +257,26 @@ def selfcheck():
         ("invalid JPEG marker", b"\xff\xd8\xff\x00\x00\x02" + sof, None),
         ("invalid JPEG frame length", b"\xff\xd8" + sof[:2] + b"\x00\x02" + sof[4:], None),
         ("unsupported header", b"GIF89a", None),
+        ("JPEG frame without component count", b"\xff\xd8\xff\xc0\x00\x07" + sof[4:9], None),
+        ("JPEG frame with zero components", b"\xff\xd8\xff\xc0\x00\x08" + sof[4:9] + b"\x00", None),
+        ("JPEG frame with too few components", b"\xff\xd8" + sof[:9] + b"\x02" + sof[10:], None),
+        ("JPEG frame with extra component bytes", b"\xff\xd8\xff\xc0\x00\x0e" + sof[4:] + b"\x02\x11\x00", None),
+        ("progressive color JPEG", b"\xff\xd8\xff\xc2\x00\x11" + sof[4:9] + b"\x03\x01\x22\x00\x02\x11\x01\x03\x11\x01", dimensions),
+        ("zero-length VP8X chunk", vp8x[:16] + struct.pack("<I", 0) + vp8x[20:], None),
+        ("short declared VP8 chunk", vp8[:16] + struct.pack("<I", 9) + vp8[20:], None),
+        ("short declared VP8L chunk", vp8l[:16] + struct.pack("<I", 4) + vp8l[20:], None),
+        ("RIFF shorter than VP8 header", vp8[:4] + struct.pack("<I", 20) + vp8[8:], None),
+        ("RIFF shorter than VP8X header", vp8x[:4] + struct.pack("<I", 20) + vp8x[8:], None),
+        ("RIFF omits VP8L padding", vp8l[:4] + struct.pack("<I", 17) + vp8l[8:], None),
+        ("VP8 chunk extends past RIFF", vp8[:16] + struct.pack("<I", 18) + vp8[20:], None),
+        ("odd RIFF size", vp8x[:4] + struct.pack("<I", 23) + vp8x[8:], None),
+        ("larger VP8 chunk",
+         vp8[:4] + struct.pack("<I", 30) + vp8[8:16] + struct.pack("<I", 18) + vp8[20:] + b"\x00" * 8,
+         dimensions),
+        ("larger odd VP8L chunk",
+         vp8l[:4] + struct.pack("<I", 26) + vp8l[8:16] + struct.pack("<I", 13) + vp8l[20:] + b"\x00" * 9,
+         dimensions),
+        ("VP8X with a following VP8 chunk", vp8x[:4] + struct.pack("<I", 40) + vp8x[8:] + vp8[12:], dimensions),
     ]
     sample = tmp / "dimension-header"
     for name, data, expected in dimension_cases:
