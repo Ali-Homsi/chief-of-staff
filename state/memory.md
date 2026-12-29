@@ -342,3 +342,12 @@ Updated the post router, idea playbook, Ryan opening guide, corrections and both
 **Follow-up**
 
 Keep technical tangents and manufactured outrage out. Check raw source IDs manually. Recheck each revision and obtain explicit approval before delivery.
+- 2026-12-30: COMPUTE WINS.
+
+## 2026-12-30 - Compact draft startup
+
+**What** Load the index at startup and a full card on demand.
+
+**How** Merge 686c62e. Use cosctl.py show --brief or show --draft D3. Bare show stays unchanged.
+
+**Follow-up** Runtime savings remain unmeasured.

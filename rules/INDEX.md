@@ -2,6 +2,8 @@
 
 Added Dec 7, 2026 (COS-83 parity, after Ali: "I expect the COS on the VPS to have exactly the same setup you have"). This folder is the full rule set the Grok Bot Chief of Staff and its teammate bots follow. Paths are relative to `~/cos-agent/` on xvps (box: `/workspace/x-growth/`). The sync keeps both sides identical every 60s; `state/parity-latest.md` shows the last parity check.
 
+On the VPS, use `python3 ~/cos-agent/cosctl.py show --brief` for the startup check. Read the full draft with `show --draft D3` using its actual ID before working on that card. Bare `show` includes every draft body.
+
 ## Post writing v3 takes precedence
 
 For all posts, ideas, articles, titles and post redrafts, start at [the router](writer/POST-ROUTER.md) and follow only its staged loads. This replaces sections 0, 1 and 3b for that work, including helper briefs. Manual chat approval is active.
