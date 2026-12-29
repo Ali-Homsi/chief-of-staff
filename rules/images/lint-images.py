@@ -51,8 +51,13 @@ def jpeg_dims(data):
     while i + 8 < n:
         if data[i] != 0xFF:
             return None
+        # Skip fill bytes and leave i at the marker's final 0xFF prefix.
+        while i + 1 < n and data[i + 1] == 0xFF:
+            i += 1
+        if i + 8 >= n:
+            return None
         marker, length = data[i + 1], struct.unpack(">H", data[i + 2:i + 4])[0]
-        if marker in (0x00, 0xD9, 0xDA, 0xFF) or length < 2 or i + 2 + length > n:
+        if marker in (0x00, 0xD9, 0xDA) or length < 2 or i + 2 + length > n:
             return None
         if marker in (0xC0, 0xC1, 0xC2):
             if length < 8:
@@ -76,15 +81,27 @@ def webp_dims(data):
     # The RIFF size covers the WEBP tag, the chunk header, and the padded payload.
     if riff_size < 12 + chunk_size + (chunk_size & 1) or riff_size % 2:
         return None
-    if kind == b"VP8 " and chunk_size >= 10 and len(data) >= 30 and data[23:26] == b"\x9d\x01\x2a":
+    if (
+        kind == b"VP8 "
+        and chunk_size >= 10
+        and len(data) >= 30
+        and not (data[20] & 1)  # Only keyframes have dimension fields.
+        and data[23:26] == b"\x9d\x01\x2a"
+    ):
         w, h = struct.unpack("<HH", data[26:30])
-        return w & 0x3FFF, h & 0x3FFF
+        w, h = w & 0x3FFF, h & 0x3FFF
+        return (w, h) if w and h else None
     if kind == b"VP8L" and chunk_size >= 5 and len(data) >= 25 and data[20] == 0x2F:
         bits = struct.unpack("<I", data[21:25])[0]
+        # Bit 28 is the alpha flag. Bits 29 to 31 store the version.
+        if bits >> 29:
+            return None
         return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
-    if kind == b"VP8X" and chunk_size >= 10 and len(data) >= 30:
+    if kind == b"VP8X" and chunk_size == 10 and len(data) >= 30:
         w = 1 + int.from_bytes(data[24:27], "little")
         h = 1 + int.from_bytes(data[27:30], "little")
+        if w * h > 0xFFFFFFFF:
+            return None
         return w, h
     return None
 
@@ -277,6 +294,26 @@ def selfcheck():
          vp8l[:4] + struct.pack("<I", 26) + vp8l[8:16] + struct.pack("<I", 13) + vp8l[20:] + b"\x00" * 9,
          dimensions),
         ("VP8X with a following VP8 chunk", vp8x[:4] + struct.pack("<I", 40) + vp8x[8:] + vp8[12:], dimensions),
+        ("JPEG with APP1 marker fill", b"\xff\xd8\xff\xff\xe1\xe1\xe0" + b"\x00" * 57822 + sof, dimensions),
+        ("JPEG with SOF0 marker fill", b"\xff\xd8\xff\xff" + sof, dimensions),
+        ("JPEG with truncated marker fill", b"\xff\xd8" + b"\xff" * 16, None),
+        ("VP8 interframe", vp8[:20] + b"\x11" + vp8[21:], None),
+        ("VP8 zero width", vp8[:26] + struct.pack("<HH", 0xC000, 600), None),
+        ("VP8 zero height", vp8[:26] + struct.pack("<HH", 800, 0xC000), None),
+        ("VP8 dimension bounds with scale bits", vp8[:26] + struct.pack("<HH", 0xFFFF, 0xC001), (16383, 1)),
+        ("VP8L nonzero version", vp8l[:21] + struct.pack("<I", 799 | (599 << 14) | (1 << 29)), None),
+        ("VP8L maximum dimensions with alpha",
+         vp8l[:21] + struct.pack("<I", 0x3FFF | (0x3FFF << 14) | (1 << 28)),
+         (16384, 16384)),
+        ("oversized VP8X chunk",
+         vp8x[:4] + struct.pack("<I", 24) + vp8x[8:16] + struct.pack("<I", 12) + vp8x[20:] + b"\x00\x00",
+         None),
+        ("VP8X all-ones canvas dimensions", vp8x[:24] + b"\xff" * 6, None),
+        ("VP8X canvas one pixel over the limit", vp8x[:24] + (65535).to_bytes(3, "little") * 2, None),
+        ("VP8X maximum canvas area with alpha",
+         vp8x[:20] + b"\x10\x00\x00\x00" + (65534).to_bytes(3, "little") + (65536).to_bytes(3, "little"),
+         (65535, 65537)),
+        ("VP8X maximum canvas width", vp8x[:24] + b"\xff\xff\xff\x00\x00\x00", (1 << 24, 1)),
     ]
     sample = tmp / "dimension-header"
     for name, data, expected in dimension_cases:
