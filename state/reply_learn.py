@@ -97,16 +97,21 @@ OPINION = re.compile(
 GLOBAL = re.compile(r"\b(?:ever|never|always|stop it with|stop using|ban (?:this|such)|clear AI slop sign|all replies|from now on)\b", re.I)
 
 
-def parent_texts(obj):
+def parent_texts(obj, *, manual_rows=None):
     if isinstance(obj, list):
         for v in obj:
-            yield from parent_texts(v)
+            yield from parent_texts(v, manual_rows=manual_rows)
     elif isinstance(obj, dict):
         for k, v in obj.items():
             if k in ("parents", "threads", "tweets", "includes") or str(k).isdigit() or isinstance(v, (list, dict)):
                 if str(k).isdigit() and isinstance(v, dict) and v.get("text"):
                     yield str(k), v["text"]
-                yield from parent_texts(v)
+                if manual_rows is not None and k == "manual_replies" and isinstance(v, list):
+                    # The manual walk yields these rows directly and skips their descendants.
+                    manual_rows.extend(v)
+                    yield from parent_texts(v)
+                else:
+                    yield from parent_texts(v, manual_rows=manual_rows)
         tid = obj.get("id") or obj.get("tweet_id")
         if tid and obj.get("text"):
             yield str(tid), obj["text"]
@@ -116,9 +121,12 @@ def sources(data, home=HOME, parents=None, verified=None, observer=None):
     rows = {}
     for f in sorted((home / "inbox/grok").glob("*.json")):
         doc = json.loads(f.read_text())
-        if parents is not None:
-            parents.update(parent_texts(doc))
-        for r in manual(doc):
+        if parents is None:
+            manual_rows = manual(doc)
+        else:
+            manual_rows = []
+            parents.update(parent_texts(doc, manual_rows=manual_rows))
+        for r in manual_rows:
             if str(r.get("author_id")) != "471053515":
                 continue
             for ref in r.get("referenced_tweets", []):
@@ -281,6 +289,7 @@ def sync(data, since):
         )
         if OPINION.search(a):
             events.append((time, "stance:" + id, a, ts, "voice:" + id, provenance))
+    del parents
     for time, id, s in sorted(steers):
         if time[:10] < since or s.startswith(("dropped: leftover native", "bulk_cleared")):
             continue
@@ -444,22 +453,72 @@ if __name__ == "__main__":
             (home / "state").mkdir()
             (home / "data/shadowban-check-20261213.json").write_text('{"posts":[]}')
             (home / "state/voice-5d-dec13.json").write_text("[]")
-            doc = {
-                "manual_replies": [{
-                    "id": "11",
-                    "author_id": "471053515",
-                    "created_at": "2026-11-10T00:00:00Z",
-                    "text": "@x hi",
-                    "referenced_tweets": [{"type": "replied_to", "id": "10"}],
-                }]
+            at = "2026-11-10T00:00:00Z"
+            reply = {
+                "id": "11",
+                "author_id": "471053515",
+                "created_at": at,
+                "text": "@x hi",
+                "referenced_tweets": [{"type": "replied_to", "id": "10"}],
             }
-            (home / "inbox/grok/abc.json").write_text(json.dumps(doc))
-            data = {"own_posts": [], "replies": []}
-            rows = sources(data, home=home)
-            seen = []
-            assert sources(data, home=home, observer=lambda stem, d: seen.append((stem, d))) == rows
-            assert seen == [("abc", doc)]
-            assert rows == {"11": ("2026-11-10T00:00:00Z", "10", "@x hi")}
+            hidden = dict(reply, id="12", text="nested reply")
+            other = dict(reply, id="13", author_id="other")
+            early = {
+                "includes": [[{"manual_replies": [
+                    dict(reply, includes=[[{"manual_replies": [hidden]}]]),
+                    other,
+                ]}]],
+                "10": {"text": "earlier parent"},
+                "20": {
+                    "id": "20",
+                    "text": "key and object parent",
+                    "threads": [{"tweet_id": "20", "text": "child parent"}],
+                },
+                "30": {"text": "export-only parent"},
+            }
+            newer = dict(reply, text="@x newer bundle")
+            later = dict(reply, id="14", text="@x later reply")
+            late = [
+                {"manual_replies": {"wrapped": [{"manual_replies": [newer, later]}]}},
+                {"tweet_id": "20", "text": "latest parent"},
+            ]
+            docs = [("a", early), ("z", late)]
+            expected_parents = {}
+            for stem, doc in reversed(docs):
+                (home / "inbox/grok" / (stem + ".json")).write_text(json.dumps(doc))
+            for _, doc in docs:
+                manual_rows = []
+                pairs = list(parent_texts(doc, manual_rows=manual_rows))
+                assert pairs == list(parent_texts(doc))
+                assert manual_rows == list(manual(doc))
+                expected_parents.update(pairs)
+            assert [text for tid, text in parent_texts(early) if tid == "20"] == [
+                "key and object parent", "child parent", "key and object parent",
+            ]
+
+            data = {"own_posts": [{
+                "tweet_id": "14", "is_reply": True, "in_reply_to_tweet_id": "30",
+                "created_at": at, "text": "exported reply",
+            }], "replies": []}
+            parents = {}
+            for parent_map in (None, parents):
+                verified, seen = {}, []
+                rows = sources(data, home=home, parents=parent_map, verified=verified,
+                               observer=lambda stem, doc: seen.append((stem, doc)))
+                assert seen == docs
+                assert list(rows.items()) == [
+                    ("11", (at, "10", "@x newer bundle")),
+                    ("14", (at, "30", "exported reply")),
+                ]
+                assert verified == {
+                    "11": ("10", "newer bundle", "z.json"),
+                    "14": ("10", "later reply", "z.json"),
+                }
+            assert parents == expected_parents
+            assert parents["10"] == "earlier parent"
+            assert parents["12"] == "nested reply"
+            assert parents["20"] == "latest parent"
+            assert parents["30"] == "export-only parent"
 
         class Good:
             def __init__(self):
