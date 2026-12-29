@@ -351,3 +351,12 @@ Keep technical tangents and manufactured outrage out. Check raw source IDs manua
 **How** Merge 686c62e. Use cosctl.py show --brief or show --draft D3. Bare show stays unchanged.
 
 **Follow-up** Runtime savings remain unmeasured.
+- 2026-12-30: COMPUTE WINS.
+
+## 2026-12-30 - One reply audit scan per stable batch
+
+**What** Verify the full log once per batch while enforcing revocation.
+
+**How** Merge fbc8a5a. In state/reply_gate_runner.py recheck file identity and require the same matches on a stable rescan.
+
+**Follow-up** Runtime savings remain unmeasured.
