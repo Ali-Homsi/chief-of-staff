@@ -23,6 +23,8 @@ Hard rules from those files: no X actions ever, no em dashes (zero, even though 
 
 For device registration on xvps, follow [RULES.md section 20](RULES.md#20-register-a-device-on-alis-tailnet-xvps-only). Use `sudo -n /usr/local/sbin/tailnet-add` as `xcreation` for Ali's approved request only.
 
+For batches of agents, heavy media jobs or interrupted work on the VPS, use the [capacity and recovery guide](agent-capacity.md). It covers shared resource limits, scratch space and resuming a partial batch. Keep the assigned models and all approval and review requirements.
+
 ## 1. Helper brief rule (the root cause of card #11)
 
 Every brief to a helper (DeepSeek, T3 sub-thread, any agent) must: (a) list every file in section 0 plus the files of its output type below as a mandatory first read, (b) paste the "must" bullets of its output type verbatim, (c) name the gate command it must pass and require the gate output in its reply. Never call a number "verified" unless it is in `rules/reply-bot/numbers-bank.md` or `rules/writer/x-algo-weights-verified.md`. A brief that only says "follow the rules" is invalid. After the helper returns, run the gate yourself again. Anti-gaming (Ali, Dec 7): a draft's format and archetype are locked from the idea or source (repurpose keeps format). When a gate fails, fix the content; never switch format or archetype, or drop the image requirement, to pass. An image-needed card waits for its image (held, not pushed). A text list or swipe-file title must deliver the promised items in the body. **Reply and clip redraft rule (Ali, Dec 7):** always use `pi` DeepSeek agents (`providerInstanceId: "pi"`, `model: "commandcode/deepseek/deepseek-v4.1-flash"`) for redrafting, with a complete brief under this section.

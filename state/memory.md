@@ -360,3 +360,12 @@ Keep technical tangents and manufactured outrage out. Check raw source IDs manua
 **How** Merge fbc8a5a. In state/reply_gate_runner.py recheck file identity and require the same matches on a stable rescan.
 
 **Follow-up** Runtime savings remain unmeasured.
+- 2026-12-30: COMPUTE WINS.
+
+## 2026-12-30 - Agent capacity and recovery
+
+**What** Size batches to shared headroom and resume only missing work.
+
+**How** Merge be9cbb2. Use rules/agent-capacity.md from rules/INDEX.md. Existing review and provider limits apply.
+
+**Follow-up** Runtime savings remain unmeasured.
