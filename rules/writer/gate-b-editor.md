@@ -12,4 +12,6 @@ For a repurpose, apply ORIGINAL_VALUE_ADD to the original audience and appeal de
 
 For a sourced upgrade, apply ORIGINAL_VALUE_ADD to the practical decision of a founder who builds with AI. Reject specialist trivia, outrage without a reason, or proof of a different point. Check the stated alternative or limit against the evidence. A feature can make a workflow possible without proving better results. In HOOK_PAYOFF check that the answer arrives early and that any comparison keeps its original task, versions, population and measure. In VOICE_AND_CORRECTIONS distinguish Ali's verified use of a tool from a proposed use and from independent research. A curiosity hook never licenses an invented percentage. Keep these checks in the existing fields.
 
+In VOICE_AND_CORRECTIONS read the first-person lines, instructions and image together. Flag an implied endorsement that conflicts with Ali's confirmed position even if the draft calls it a suggestion. Check who plans, builds and reviews against the supplied evidence. A sourced question or neutral comparison alone is not an endorsement.
+
 Cite the public line supporting each judgment. For FAIL select the offending line or the closest one for an omission. Never cite template text or private evidence as a public line. Avoid long dashes and double hyphens in reasons.

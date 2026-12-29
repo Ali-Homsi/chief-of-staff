@@ -90,6 +90,11 @@ Retired F51, Dec 17, 2026 Damascus. Reply 2132534889001914707 matches the genera
 - [F55] Ali reported a slideshow hit 200k views in 6 days, his biggest at that point. No claim about signups, installs or revenue. | source: https://x.com/Ali_Homsi/status/2132947112711410103 | Dec 15, 2026 Damascus
 - [F56] Ali reported a spam rejection citing templates for an app he built from scratch in Swift with 30+ TestFlight builds. No app name or outcome. | source: https://x.com/Ali_Homsi/status/2132945891623571643 | Dec 15, 2026 Damascus
 
+## Coding workflow confirmed by Ali on Dec 29, 2026
+
+- [F57] Ali uses T3 Code. His repository instructions give planning and review to Astra and implementation to DeepSeek V4.1 Flash. A fresh Astra agent reviews the changes. The model building a feature differs from the one planning it and independently reviewing it. Other checks can also run. | source: Ali's direct D130 correction, Dec 29, 2026 Damascus, and the repository role rules. Ali described this split at https://x.com/Ali_Homsi/status/2135368767987146762 and T3 Code use at https://x.com/Ali_Homsi/status/2132240023449743507
+- [F58] Ali never uses Opus 5.6 and opposes Anthropic and its models. This is his stated preference. It says nothing about a specific model's measured results or whether he ever used an earlier Claude version. | source: Ali's direct D130 correction, Dec 29, 2026 Damascus. Earlier context at https://x.com/Ali_Homsi/status/2134345910851174432 and https://x.com/Ali_Homsi/status/2132221085726744580
+
 ## Claim rules for drafts (hard, added Dec 6, 2026 after an audit of the VPS cold batch)
 
 - A first-person claim in a draft (i, i've, my, mine, me, we) must come from one bullet above and say no more than that bullet says. Put the bullet ids in the draft's `facts` field, for example `"facts": ["F15", "F29"]`. No ids, no first-person claim.

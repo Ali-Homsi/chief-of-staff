@@ -30,6 +30,10 @@ For each researched idea compare [Ryan's openings](../hooks/ryan-founder-opening
 
 For Post Lab sourced work on the VPS, use the [private operator procedure](/home/xcreation/post-lab-v6/docs/breakouts.md#founder-review-for-sourced-ideas). Automatic candidates retain their direct openings. A numbered rewrite is a fresh manual candidate.
 
+For a first-person workflow or recommendation, check [Ali’s current position](../ali-facts.md#current) before writing. Supply the verified roles and any relevant conflict to the writer and evidence editor. Check implied endorsements in the hook, body and graphic together. Keep the question from a source even when Ali’s answer uses different tools.
+
+Use a dark background with readable text and links for private HTML post reviews. Keep the actual post images in their approved style.
+
 ## Write
 
 Load only this router, VOICE-AND-COPY.md, voice-examples.md, Active Rules in corrections.md and one format. Supply selected evidence and the short audience brief as data. Exclude archives, logs and competitor prose.
