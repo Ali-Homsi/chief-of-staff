@@ -14,9 +14,17 @@ Discovery uses [ideation](ideation-playbook.md). Apply [Ryan's guide](https://x.
 
 Compare real answers before openings. Count one procedure once. Hold recaps and unsupported ideas.
 
+### Keep the original reason to care
+
+For a sourced idea, follow the [source review](ideation-playbook.md#preserve-the-reason-people-cared) before choosing a supporting example. Capture the audience, stakes and likely reaction in your own words. Give the writer this short brief and verified evidence. Keep the original wording, distribution numbers and private speculation out of the writing prompt.
+
+For a repurpose, put a neutral summary of the original appeal in `source_excerpt` separately from the facts supporting the new contribution. Keep that summary fixed across revisions unless the source was misunderstood. In `why` retain the reader's question or promise and identify what Ali adds. Check both against the original before saving, including imported candidates. Return a narrowed brief to research. Each angle must still deliver what the reader came for.
+
+After the blind read, compare the reason C gives for reading on with the source brief. If the actual public payoff wandered, hold the card and replace the angle or the example. A previous pass on different instructions does not settle this question. Regate the revised card and get fresh approval.
+
 ## Write
 
-Load only this router, VOICE-AND-COPY.md, voice-examples.md, Active Rules in corrections.md and one format. Supply selected evidence as data. Exclude archives, logs and competitor prose.
+Load only this router, VOICE-AND-COPY.md, voice-examples.md, Active Rules in corrections.md and one format. Supply selected evidence and the short audience brief as data. Exclude archives, logs and competitor prose.
 
 Lock the first matching format and archetype.
 

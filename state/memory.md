@@ -310,3 +310,19 @@ The isolated X candidate passed 7 selfchecks, SQLite v57 integrity, Node 22 type
 **What** Each post editor and reader now runs separately on GPT-6.2 Sol. All evidence checks and Ali’s exact revision approval stay in place.
 **How** Updated state/post_gate_runner.py for isolated Codex execution and rules/writer/gate_hash.py for the Sol model check. The two independent reviews passed by inspection.
 **Follow-up** Regate earlier unsent drafts before reuse. Hold if Sol is unavailable.
+
+- 2026-12-29: Post writing update.
+
+## 2026-12-29 - Preserve why readers cared about a source
+
+**What**
+
+Ali wants sourced posts to preserve the original reader interest while adding an independent contribution.
+
+**How**
+
+The ideation playbook and router retain the reader, stakes and reason to care before selecting proof. The editor checks the original promise separately from the evidence. The blind reader identifies what actually earns attention.
+
+**Follow-up**
+
+Revisit narrowed briefs before reuse. Recheck revised cards and obtain approval of the exact revision. Treat likely appeal as a hypothesis.

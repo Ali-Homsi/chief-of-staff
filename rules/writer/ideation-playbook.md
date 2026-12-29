@@ -10,6 +10,18 @@ For a fresh hunt run `python3 state/idea_learn_helper.py sync --apply` then `pyt
 * For a trend, ask what familiar problem a new capability changes. For an outlier, check the account's usual results at a similar post age. Distinguish several authors using one format from one author succeeding repeatedly. Borrow a structure only when Ali has his own material.
 * As a trial, aim for roughly half the posts to reach new readers through familiar problems. Earn trust with useful work and honest setbacks too. Check the published mix on Saturday. Never fill slots to hit the ratio.
 
+### Preserve the reason people cared
+
+Before looking for a new example, read the original in context, including the visual or quoted item and available direct replies. For another language, check the meaning and tone. Write a short private note.
+
+1. Who had something at stake? What did they expect, and what surprised, helped, amused or divided them? State the question or promise in fresh words while the source is in front of you.
+2. Name the strongest observable clue. A reply can show disagreement, a clear shortcut can explain a save, and a visual reveal can carry the joke. Distinguish what people did from your explanation. Record a competing explanation such as timing or a prominent quote. Reach alone cannot tell you why a post spread. Mark missing evidence and uncertainty.
+3. What can Ali add that earns that same response? Put the new evidence beside the original promise. If the audience would need a different reason to care, change the example or set the idea aside. Never rebuild a missing screenshot, personal story or unverified claim out of invented details.
+
+For an upgrade, keep the same people, stakes and underlying question. Ali can disagree or answer it differently. For a format transfer, verify a fresh need on the new subject and preserve the original reveal and proof method. For a quote or a timely take, keep the primary event and the reason it matters in view. A useful shortcut can stay a shortcut. Never manufacture an argument to make it interesting.
+
+For example, when builders are arguing over what they still need to understand if AI writes the code, a skipped test can show where judgment matters. A guide to the colors on a pull request answers a different question.
+
 ## Decide what to say
 
 Name one reader and the decision they face. Preserve the question Ali actually chose. Point to the evidence that answers it. If the evidence answers a different question, flag the gap before writing. Find a relevant moment in Ali's notes, corrections or documented work. Verify authorship before learning his voice. The story bible is a lead only. Respect newer corrections, retired sources and private topics. Ask one precise question only when Ali knows the missing detail.
