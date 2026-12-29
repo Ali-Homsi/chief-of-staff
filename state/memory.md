@@ -387,3 +387,12 @@ Keep technical tangents and manufactured outrage out. Check raw source IDs manua
 **How** Merge c70e575. In state/sheet_renderer.py check the zlib stream, expected length and row filters in 64 KiB slices.
 
 **Follow-up** Runtime savings remain unmeasured.
+- 2026-12-30: COMPUTE WINS.
+
+## 2026-12-30 - Bound historical reply replay
+
+**What** Stop starting cases after a fatal reviewer exception.
+
+**How** Merge 3dbc7b4. In evals/reply-rules-v3/run_eval.py cap pending cases at five. Keep normal FAIL results and fixture order.
+
+**Follow-up** Runtime savings remain unmeasured.
