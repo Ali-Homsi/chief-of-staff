@@ -90,6 +90,8 @@ For work outside the post router, read `rules/RULES.md` and the files it links. 
 
 ## Post writing v3
 
+For Post Lab v6 use [the isolated v6 route](rules/writer/postlab-v6.md) before any historical idea or voice load. For a dashboard Redraft run `python3 ~/cos-agent/cosctl.py v6-card <idea-id>` first. When v6 is confirmed, use its current feedback, source, visual and 24-hour rules. Other cards keep their existing process.
+
 For all post writing, ideation, redrafts and hook briefs, rules/writer/POST-ROUTER.md replaces earlier reading lists and writer gates in this file. Keep other workflows unchanged. Run `python3 cosctl.py gate D3` for every post mode. Gate A runs lint-ideas, lint-drafts, lint-images when visual and the legacy supplement when applicable. B and C follow in order. Show the gated card in chat. Only after Ali explicitly approves that revision with `/push D3`, run `python3 cosctl.py push D3 --approved-by-ali`. A Redraft click scopes one replacement. Keep its claim open while waiting for approval. Report refusals and hold conflicts for investigation. Exit 3 means delivery is pending. Run `python3 cosctl.py delivery-status D3` to reconcile without sending again. Report success only for a confirmed import. Option B remains paused.
 
 ## Drafts

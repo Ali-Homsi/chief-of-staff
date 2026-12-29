@@ -71,6 +71,8 @@ Every designed graphic shares **one cohesive visual DNA** (warm-paper `#F4F3EF`,
 
 ## 4. Content & Anti-Slop Rules for Visuals
 
+- 2026-12-30 Damascus, Post Lab v6 only. Keep the typography, palette and signature. Prefer a graph that shows the measured relationship clearly over another set of bars. Use paired dots for measured comparisons like D146, a line for ordered observations and a scatter plot for paired quantities across cases. Label units, sample and source. Vary the layout across the batch. Follow the [v6 graph choice](../writer/postlab-v6.md#choose-the-graph-from-the-evidence) and skip older edit history below.
+
 - **Image must earn its tap:** Pick the format from Section 1's decision matrix BEFORE rendering. Never bolt on a decorative graphic for a 2-line opinion post, and never force a 1-prompt post into a tall 4-section blueprint.
 - **No post/image duplication:** If the post text holds the steps, use `concept_hero`. If the image holds the prompt, checklist, or directory, keep the post text as a concise pointer or framing hook.
 - **Zero em dashes or en dashes:** Use middots (`·`), colons, periods, or commas.
@@ -79,6 +81,8 @@ Every designed graphic shares **one cohesive visual DNA** (warm-paper `#F4F3EF`,
 - **Required draft metadata:** Every rendered graphic records `image_path`, full `image_text` (all visible words and digits on the graphic), concise `alt`, and `source_line` when digits appear.
 
 ## 5. Learned Visual Preferences (Auto-Updated From Ali's Edits)
+
+- 2026-12-30 Damascus, Ali on D146. For v6 use the graph preference in section 4. Existing preferences in this section remain available to the other routes.
 
 Every time Ali requests a visual edit in chat or the dashboard (colors, typography, density, card layout, diagram style, pills, watermark), append a dated bullet below immediately so every future graphic follows it.
 

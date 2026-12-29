@@ -1,5 +1,7 @@
 # Finding a post for Ali
 
+**Post Lab v6** follows the [isolated feedback and sourcing rules](postlab-v6.md) first. Use its private refresh in place of the shared learner and mine. Its limit is 24 hours for original posts in every language, checked again at delivery. The 48-hour hunting window, older personalized guidance and weekly learning process below are for other routes only.
+
 Use this for discovery under [the post router](POST-ROUTER.md). Send the writer a question, Ali's strongest answer and its evidence. Leave the research notes here.
 
 ## Find a real question

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fresh tool-free reviews. Dry runs use disposable receipts only."""
 import argparse
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -11,8 +12,29 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WRITER = ROOT / 'rules/writer'
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(WRITER))
 import gate_hash as gh
+
+
+def is_v6(d):
+    if 'postlab_v6' not in d:
+        return False
+    if d['postlab_v6'] is not True:
+        raise ValueError('Invalid Post Lab v6 marker')
+    return True
+
+
+V6_EDITOR_GUIDANCE = (
+    'Use the current evidence and the existing rubric. Apply mechanical copy checks to the '
+    'visible copy: plain language, compact verified numbers, and no long dashes, hashtags, '
+    'engagement asks, or public body links. Judge visuals by the evidence they show. For '
+    'measured data, prefer a legible graph that matches the relationship: a line for a '
+    'series, paired dots or a slope for paired measurements, a scatter plot for association, '
+    'or dots for a comparison. A table, diagram, real capture, or prose can be clearer when '
+    'the evidence calls for it. Check exact labels, units, limits, and mobile readability. '
+    'Never infer trends or invent values.'
+)
 
 
 def inputs(d, stage):
@@ -20,8 +42,11 @@ def inputs(d, stage):
     if stage == 'b':
         data.update({k: d.get(k) for k in ('format', 'why', 'facts', 'sources', 'source_excerpt', 'hook', 'quote_url')})
         data['template'] = gh.template(d)
-        for name in ('VOICE-AND-COPY', 'voice-examples', 'corrections'):
-            data[name] = (WRITER / (name + '.md')).read_text().split('## Archive')[0]
+        if is_v6(d):
+            data['editor_guidance'] = V6_EDITOR_GUIDANCE
+        else:
+            for name in ('VOICE-AND-COPY', 'voice-examples', 'corrections'):
+                data[name] = (WRITER / (name + '.md')).read_text().split('## Archive')[0]
     return data
 
 
@@ -144,6 +169,10 @@ def _sol_text(system, prompt, timeout=180) -> str:
 
 def live(stage, data):
     prompt = (WRITER / ('gate-b-editor.md' if stage == 'b' else 'gate-c-reader.md')).read_text()
+    if stage == 'b' and 'editor_guidance' in data:
+        prompt = prompt.replace(' Apply the active corrections.', '')
+        prompt += '\n' + data['editor_guidance']
+        data = {key: value for key, value in data.items() if key != 'editor_guidance'}
     shape = {'checks': {key: {'status': 'PASS or FAIL', 'evidence_id': 'line ID',
                               'reason': 'explanation'} for key in gh.CHECKS[stage]}}
     if stage == 'c':
@@ -224,6 +253,33 @@ def pipeline(d, folder, reviewer):
         return review(d, folder, reviewer) and (reviewer is not live or subprocess.run(command).returncode == 0)
 
 
+def check_direct_draft(d):
+    marked = is_v6(d)
+    target = d.get('replaces_idea_id')
+    did = d.get('id')
+    if marked or target is not None or did:
+        from state import postlab_v6
+    try:
+        rows = json.loads((ROOT / 'state/drafts.json').read_text())
+    except FileNotFoundError:
+        rows = []
+    if did:
+        for saved in rows:
+            if saved.get('id') != did:
+                continue
+            saved_marked = saved.get('postlab_v6') is True
+            if postlab_v6._seed(saved) is not None or (
+                    saved_marked and postlab_v6._claims_v6_confirmation(saved)):
+                raise ValueError('Confirmed Post Lab v6 deliveries cannot be re-gated')
+            if saved_marked and not marked:
+                raise ValueError('Missing Post Lab v6 marker for saved draft')
+    if marked:
+        postlab_v6.check(d, now=datetime.now(timezone.utc))
+        return
+    if target is not None and postlab_v6.parent_for(target, rows) is not None:
+        raise ValueError('Missing Post Lab v6 marker for replacement')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--draft', type=Path, required=True)
@@ -233,7 +289,10 @@ def main():
     try:
         d = json.loads(args.draft.read_text())
         if 'items' in d:
+            if 'postlab_v6' in d:
+                raise ValueError('Post Lab v6 marker belongs on the draft')
             d, = d['items']
+        check_direct_draft(d)
         return 0 if run(d, args.gate_dir, args.dry_run) else 1
     except (ValueError, KeyError, TypeError, OSError, subprocess.TimeoutExpired) as exc:
         print(f'Review failed: {exc}')

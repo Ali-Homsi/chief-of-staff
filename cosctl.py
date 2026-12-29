@@ -4,6 +4,8 @@
   cosctl.py task "<text>" | done T3    task list
   cosctl.py draft "<format>" "<text>"  save a draft (id D#), NOT pushed
   cosctl.py delivery-status D3        reconcile without submitting
+  cosctl.py v6-card <idea-id>          read the confirmed Post Lab route
+  cosctl.py v6-links                   rebuild private Post Lab source link manifests
   cosctl.py push D3 --approved-by-ali   ONLY when Ali types /push D3: sends that draft to the dashboard Ideas queue
   cosctl.py add-draft <file.json>      (parallel Redraft threads) save one full draft item under a lock; prints its unique D# id
   cosctl.py update-draft D3 <file.json>  change fields of an unpushed draft under the same lock
@@ -23,10 +25,12 @@
   cosctl.py --selfcheck                offline startup, rate-limiter, staging and bundle checks (no X read)
 No X write exists here. Nothing posts, replies, likes or DMs."""
 import contextlib, json, math, os, re, shutil, stat, subprocess, sys, tempfile, threading, time
+from datetime import datetime, timezone
 from pathlib import Path
 _saved_argv = sys.argv[:]
 sys.argv = sys.argv[:1]
 from state import post_gate_runner as post_gate
+from state import postlab_v6, postlab_v6_links
 from rules.writer import gate_hash as gh
 MANUAL_REVIEW_MODE = True
 import cos  # same dir; reuses run_action / push_draft (cos.py has no side effects on import)
@@ -2244,8 +2248,10 @@ def _publish_receipt(canon, content, extension="ok"):
         os.close(gd)
 
 
-def _draft_by_id(canon):
-    for x in cos.jload(cos.DRAFTS, []):
+def _draft_by_id(canon, *, rows=None):
+    if rows is None:
+        rows = cos.jload(cos.DRAFTS, [])
+    for x in rows:
         if not isinstance(x, dict):
             continue
         try:
@@ -2306,11 +2312,19 @@ def _item_from_file(path, *, require_text=True):
     obj = _load_json_strict(path)
     if not isinstance(obj, dict):
         raise ValueError("the file must hold one draft object (or {items:[one]}) with a text")
+    if "postlab_import" in obj:
+        raise ValueError("Post Lab v6 import metadata is server-managed")
     if "items" in obj:
+        if "postlab_v6" in obj:
+            raise ValueError("Post Lab v6 marker must be on the draft item")
         items = obj.get("items")
         if not isinstance(items, list) or len(items) != 1 or not isinstance(items[0], dict):
             raise ValueError("the file must hold exactly one draft object (or {items:[one]})")
         obj = items[0]
+        if "postlab_import" in obj:
+            raise ValueError("Post Lab v6 import metadata is server-managed")
+    if "postlab_v6" in obj and obj["postlab_v6"] is not True:
+        raise ValueError("Invalid Post Lab v6 marker")
     has_text, has_draft = "text" in obj, "draft" in obj
     if has_text and has_draft and obj.get("text") != obj.get("draft"):
         raise ValueError("supplied text and draft disagree")
@@ -2363,6 +2377,8 @@ def add_draft_cmd(path):
         return 2, f"add-draft failed: {e}"
     try:
         did = cos.add_draft(item)
+    except ValueError as e:
+        return 2, f"add-draft failed: {e}"
     except OSError:
         return 1, "add-draft failed: could not save draft (locked write failed)"
     canon = did
@@ -2452,7 +2468,10 @@ def update_draft_cmd(did, path):
         if prob:
             return 1, f"update-draft failed: {prob}"
         fields = {k: v for k, v in merged.items() if k not in ("id", "pushed", "saved", "accepted_ext_id")}
-        ok, msg = cos.update_draft(canon, fields)
+        try:
+            ok, msg = cos.update_draft(canon, fields)
+        except ValueError as e:
+            return 1, f"update-draft failed: {e}"
         if not ok:
             return 1, msg
         try:
@@ -2575,6 +2594,12 @@ def _gate_early_fail(canon, verify_only, line):
 
 
 def _gate_unlocked(canon, runner=None, *, verify_only=False):
+    rows = cos.jload(cos.DRAFTS, [])
+    d = _draft_by_id(canon, rows=rows)
+    if d is not None and (postlab_v6._seed(d) is not None or (
+            d.get("postlab_v6") is True and postlab_v6._claims_v6_confirmation(d))):
+        # Both gate modes can invalidate receipts on failure.
+        return 1, f"postlab-v6: FAIL\nGATE FAIL for {canon}: confirmed delivery has immutable gate receipts."
     if not verify_only:
         try:
             _invalidate_receipt(canon)
@@ -2582,9 +2607,13 @@ def _gate_unlocked(canon, runner=None, *, verify_only=False):
             return 1, (f"receipt: FAIL\ncould not invalidate the gate receipt for {canon}\n"
                        f"GATE FAIL for {canon} (push only on PASS: cosctl.py push {canon} --approved-by-ali)")
     runner = runner or _default_runner
-    d = _draft_by_id(canon)
     if d is None:
         return _gate_early_fail(canon, verify_only, f"draft: FAIL\nNo draft {canon}.")
+    try:
+        cos._validate_saved_route(d, rows)
+        postlab_v6.check(d, now=datetime.now(timezone.utc))
+    except ValueError as e:
+        return _gate_early_fail(canon, verify_only, f"postlab-v6: FAIL\n{e}")
     try:
         mode = draft_mode(d)
     except ValueError as e:
@@ -3291,6 +3320,116 @@ def _show_selfcheck():
     return 0
 
 
+def _v6_saved_rows():
+    rows = json.loads(cos.DRAFTS.read_text(encoding="utf-8"))
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise ValueError("Invalid saved drafts")
+    return rows
+
+
+def v6_card_cmd(args):
+    if len(args) != 1 or not re.fullmatch(r"[1-9][0-9]*", args[0]):
+        print("usage: cosctl.py v6-card <idea-id>", file=sys.stderr)
+        return 2
+    try:
+        idea_id = int(args[0])
+        row = postlab_v6.parent_for(idea_id, _v6_saved_rows())
+        result = {"idea_id": idea_id, "postlab_v6": row is not None}
+        if row is not None:
+            handle, status = postlab_v6.source_identity(row)
+            result.update(draft_id=row["id"], accepted_ext_id=row["accepted_ext_id"],
+                          original=row.get("topic_source", f"https://x.com/{handle}/status/{status}"))
+    except (OSError, ValueError):
+        print("v6-card failed: invalid target, saved drafts or ancestry", file=sys.stderr)
+        return 2
+    print(json.dumps(result))
+    return 0
+
+
+def v6_links_cmd(args):
+    if args:
+        print("usage: cosctl.py v6-links", file=sys.stderr)
+        return 2
+    try:
+        rows = _v6_saved_rows()
+    except (OSError, ValueError):
+        print("v6-links failed: saved drafts unavailable or invalid", file=sys.stderr)
+        return 2
+
+    targets = set()
+    written = failed = 0
+    for row in rows:
+        draft_id, ext_id = row.get("id"), row.get("accepted_ext_id")
+        for idea_id, (seed_id, seed_ext, _) in postlab_v6.SEEDS.items():
+            if draft_id == seed_id or ext_id == seed_ext:
+                targets.add(idea_id)
+        if "postlab_import" not in row:
+            continue
+        proof = row["postlab_import"]
+        idea_id = proof.get("idea_id") if isinstance(proof, dict) else None
+        if type(idea_id) is int and idea_id > 0:
+            targets.add(idea_id)
+        else:
+            failed += 1
+            safe_id = (
+                draft_id if isinstance(draft_id, str) and re.fullmatch(r"D[1-9][0-9]{0,5}", draft_id)
+                else "unknown draft"
+            )
+            print(f"v6-links failed for {safe_id}: invalid confirmation", file=sys.stderr)
+
+    def reservation_problem(row):
+        try:
+            path = cos.reservation(row)
+            try:
+                path.lstat()
+            except FileNotFoundError:
+                return None
+            attempt = cos._read_reservation(path)
+            attempt_id = attempt["draft_id"]
+            attempt_ext = attempt["ext_id"]
+            if (not re.fullmatch(r"D[1-9][0-9]{0,5}", attempt_id)
+                    or not re.fullmatch(rf"vpscos-{attempt_id}-[a-f0-9]{{8}}", attempt_ext)
+                    or cos.reservation({"id": attempt_id, "replaces_idea_id": attempt["target"]}) != path):
+                raise ValueError("Invalid reservation identity")
+            matching = [candidate for candidate in rows if candidate.get("id") == attempt_id]
+            if len(matching) != 1 or cos.reservation(matching[0]) != path:
+                raise ValueError("Invalid reservation draft")
+            validated = cos._attempt(matching[0], path)
+            if cos._checksum(validated) != cos._checksum(attempt):
+                raise ValueError("Changed reservation")
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            return "invalid delivery reservation, reconciliation required"
+        if attempt_id == row["id"]:
+            return "unresolved delivery, reconciliation required"
+        # A different draft can reserve the same replacement target.
+        return None
+
+    by_ext = {row["accepted_ext_id"]: row for row in rows if isinstance(row.get("accepted_ext_id"), str)}
+    for idea_id in sorted(targets):
+        try:
+            row = postlab_v6.parent_for(idea_id, rows)
+        except ValueError:
+            failed += 1
+            print(f"v6-links failed for idea {idea_id}: invalid ancestry", file=sys.stderr)
+            continue
+        # B2 validated this entire chain, including unique external IDs and links.
+        while row is not None:
+            problem = reservation_problem(row)
+            if problem:
+                failed += 1
+                print(f"v6-links failed for {row['id']}: {problem}", file=sys.stderr)
+            else:
+                try:
+                    postlab_v6_links.write_manifest(cos.DIR, row, idea_id)
+                    written += 1
+                except (OSError, ValueError):
+                    failed += 1
+                    print(f"v6-links failed for {row['id']}: manifest unavailable", file=sys.stderr)
+            row = by_ext.get(row.get("postlab_parent_ext_id"))
+    print(json.dumps({"written": written, "failed": failed}))
+    return 2 if failed else 0
+
+
 def main(a):
     if not a:
         print(__doc__); return
@@ -3309,6 +3448,10 @@ def main(a):
         rc, txt = delivery_status_cmd(rest[0])
         print(txt)
         return rc
+    elif c == "v6-card":
+        return v6_card_cmd(rest)
+    elif c == "v6-links":
+        return v6_links_cmd(rest)
     elif c == "push":
         if not rest or rest[1:] not in ([], ["--approved-by-ali"]):
             print("usage: cosctl.py push D3 --approved-by-ali"); return 2

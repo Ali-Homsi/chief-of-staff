@@ -6,6 +6,8 @@ On the VPS, use `python3 ~/cos-agent/cosctl.py show --brief` for the startup che
 
 ## Post writing v3 takes precedence
 
+For Post Lab v6 and its Redraft clicks, read [the isolated route](writer/postlab-v6.md) before any personalization. It replaces the historical idea and voice loads for v6 only.
+
 For all posts, ideas, articles, titles and post redrafts, start at [the router](writer/POST-ROUTER.md) and follow only its staged loads. This replaces sections 0, 1 and 3b for that work, including helper briefs. Manual chat approval is active.
 
 ## 0. Always load for other work

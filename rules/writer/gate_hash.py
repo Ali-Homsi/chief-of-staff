@@ -22,6 +22,13 @@ def draft_hash(d, *, image_bytes=None):
     def norm(x):
         return x.replace('\r\n', '\n').replace('\r', '\n').rstrip('\n') if isinstance(x, str) else x
     obj = {k: norm(d.get(k, '')) for k in FIELDS}
+    if d.get('postlab_v6') is True:
+        v6_fields = (
+            'postlab_v6', 'topic_source', 'postlab_published_at', 'postlab_parent_ext_id',
+            'replaces_idea_id', 'redraft_token', 'point', 'angles_tested', 'hooks_tested',
+            'postlab_intent', 'postlab_generated', 'postlab_history_complete',
+        )
+        obj['postlab_v6'] = {key: d[key] for key in v6_fields if key in d}
     raw_path = d.get('image_path')
     path = Path(raw_path).expanduser() if raw_path else None
     if image_bytes is None and path and path.is_file():

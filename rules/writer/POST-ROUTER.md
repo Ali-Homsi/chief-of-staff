@@ -2,6 +2,8 @@
 
 V4 stays isolated. Never send it this stack. Every draft or revision requires an independent PASS. No scores, publishing or scheduling.
 
+For Post Lab v6, start with [the v6 route](postlab-v6.md) before discovery, writing or loading personal examples. For a dashboard Redraft resolve the card with `python3 ~/cos-agent/cosctl.py v6-card <idea-id>` first. V6 uses the isolated refresh, a 24-hour limit on original X posts through submission and the graph guidance there. The shared idea history, voice examples and personalized corrections below apply only outside v6.
+
 ## Ryan's checklist
 
 Discovery uses [ideation](ideation-playbook.md). Apply [Ryan's guide](https://x.com/ryangrowthh/status/2118723940638138486) here without loading it.
@@ -36,7 +38,7 @@ Use a dark background with readable text and links for private HTML post reviews
 
 ## Write
 
-Load only this router, VOICE-AND-COPY.md, voice-examples.md, Active Rules in corrections.md and one format. Supply selected evidence and the short audience brief as data. Exclude archives, logs and competitor prose.
+For v6 follow [the v6 route](postlab-v6.md) and one format. For other routes load only this router, VOICE-AND-COPY.md, voice-examples.md, Active Rules in corrections.md and one format. Supply selected evidence and the short audience brief as data. Exclude archives, logs and competitor prose.
 
 Lock the first matching format and archetype.
 

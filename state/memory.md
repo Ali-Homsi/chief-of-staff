@@ -396,3 +396,12 @@ Keep technical tangents and manufactured outrage out. Check raw source IDs manua
 **How** Merge 3dbc7b4. In evals/reply-rules-v3/run_eval.py cap pending cases at five. Keep normal FAIL results and fixture order.
 
 **Follow-up** Runtime savings remain unmeasured.
+- 2026-12-30: Post Lab v6 has a separate route for original sources, learning and graph selection.
+
+## 2026-12-30 - Post Lab v6 feedback and original links
+
+**What** Start the v6 record at midnight Damascus on December 30. Prioritize rising posts and enforce a 24-hour limit on original X sources through delivery. The four approved imports used one batch exception. Keep every supporting link with its revision. Prefer a graph when it shows the comparison clearly.
+
+**How** Follow rules/writer/postlab-v6.md before new work. Use cosctl.py v6-card for redrafts and v6-links for confirmed import repairs. Refresh with python -m plv6.founder_feedback sync inside Post Lab v6. Keep unrelated history, unchanged posts, generated alternatives and cuts out of voice examples. Deployed the approved Post Ideas link display from x-creation 1f3bcf0 and verified the restarted x-web service and open cards.
+
+**Follow-up** Refresh before each hunt and review any eligible human additions. Keep normal gates and revision approval. Never resubmit the batch. No X activity or new generation for this delivery.

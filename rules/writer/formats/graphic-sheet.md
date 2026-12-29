@@ -1,5 +1,7 @@
 # Graphic or sheet
 
+For Post Lab v6, [choose a graph from the evidence](../postlab-v6.md#choose-the-graph-from-the-evidence) before choosing a sheet layout. Use the current visual standards without loading historical edit examples.
+
 Use graphic and keep the visual central.
 Choose one copyable payload.
 Make the post explain why it matters.

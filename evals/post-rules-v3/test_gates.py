@@ -3,6 +3,8 @@ import os
 import subprocess
 import copy
 import json
+import io
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import runpy
 import sys
@@ -735,6 +737,644 @@ class Gates(unittest.TestCase):
             db.write_text(json.dumps([dict(self.d, image_text='edited')]))
             self.assertNotEqual(0, cosctl.push_cmd('D123',approved_by_ali=True,push=lambda _: self.fail())[0])
             self.assertFalse(list(folder.iterdir()))
+
+
+    def v6(self, **fields):
+        published = datetime(2026, 12, 30, tzinfo=timezone.utc)
+        epoch = datetime(2010, 11, 4, 1, 42, 54, 657000, tzinfo=timezone.utc)
+        status = ((published - epoch) // timedelta(milliseconds=1)) << 22
+        url = f'https://x.com/author/status/{status}'
+        draft = dict(self.d, postlab_v6=True, postlab_published_at=published.isoformat(),
+                     topic_source=url, sources=[url], why=f'Repurpose of @author {status}')
+        draft.update(fields)
+        return draft, published
+
+    def seed(self):
+        status = '2137693464934650130'
+        return dict(id='D166', pushed=True, accepted_ext_id='vpscos-D166-f3b30de0',
+                    why=f'Repurpose of @iamtavianmaalik {status}',
+                    sources=[f'https://x.com/iamtavianmaalik/status/{status}'])
+
+    @contextlib.contextmanager
+    def v6_workspace(self, rows):
+        cos = cosctl.cos
+        root = self.path
+        db = root / 'state/drafts.json'
+        db.parent.mkdir(exist_ok=True)
+        db.write_text(json.dumps(rows))
+        with patch.multiple(cos, DIR=root, DRAFTS=db, RDIR=root/'redraft',
+                            DRAFTS_LOCK=root/'drafts.lock'), patch.object(
+                                cosctl, '_idea_cli_lock', lambda _: contextlib.nullcontext()):
+            yield db
+
+    def test_v6_intake_and_ancestry(self):
+        from state.postlab_v6 import parent_for, prepare
+
+        cos = cosctl.cos
+        draft, _ = self.v6()
+        with self.v6_workspace([]) as db:
+            for fields in ({'postlab_import': {}}, {'accepted_ext_id': 'vpscos-D1-aaaaaaaa'},
+                           {'pushed': True}):
+                with self.subTest(forged=fields), self.assertRaises(ValueError):
+                    cos.add_draft(dict(draft, **fields))
+            did = cos.add_draft(draft)
+            self.assertTrue(cos.update_draft(did, {'point': 'new angle'})[0])
+            saved, = json.loads(db.read_text())
+            for key in ('postlab_v6', 'postlab_published_at', 'topic_source', 'sources'):
+                self.assertEqual(saved[key], draft[key])
+            self.assertIs(saved['postlab_v6'], True)
+            for fields in ({'postlab_v6': False}, {'topic_source': draft['topic_source'] + '1'},
+                           {'postlab_import': {}}, {'postlab_published_at': None}):
+                with self.subTest(update=fields):
+                    self.assertFalse(cos.update_draft(did, fields)[0])
+                    self.assertEqual(json.loads(db.read_text()), [saved])
+
+        for fields in ({'postlab_v6': value} for value in (False, 1, None, 'true')):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                prepare(dict(draft, **fields), [])
+        for fields in ({'sources': []}, {'postlab_import': {}}, {'why': 'No source post'},
+                       {'postlab_published_at': None}, {'topic_source': None}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                prepare(dict(draft, **fields), [])
+        with self.assertRaises(ValueError):
+            prepare({k: v for k, v in draft.items() if k != 'postlab_v6'}, [])
+
+        file = self.path / 'intake.json'
+        for invalid in ({'items': [dict(draft, postlab_v6=1)]},
+                        {'items': [dict(draft, postlab_import={})]},
+                        {'items': [self.d], 'postlab_v6': True}):
+            file.write_text(json.dumps(invalid))
+            with self.subTest(envelope=invalid), self.assertRaises(ValueError):
+                cosctl._item_from_file(file)
+
+        seed = self.seed()
+        self.assertEqual(parent_for(952, [seed])['accepted_ext_id'], seed['accepted_ext_id'])
+        with self.assertRaises(ValueError):
+            parent_for(952, [dict(seed, accepted_ext_id='vpscos-D166-aaaaaaaa')])
+        self.assertIsNot(prepare(dict(self.d, replaces_idea_id=999), [seed]).get('postlab_v6'), True)
+        status = int(seed['sources'][0].rsplit('/', 1)[1])
+        time = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(
+            milliseconds=(status >> 22) + 1288834974657)
+        base = {k: v for k, v in self.d.items() if k != 'topic_source'}
+        first = prepare(dict(base, replaces_idea_id=952, why=seed['why'],
+                             postlab_published_at=time.isoformat()), [seed])
+        self.assertIs(first['postlab_v6'], True)
+        self.assertEqual(first['topic_source'], seed['sources'][0])
+        accepted = dict(first, id='D167', pushed=True, accepted_ext_id='vpscos-D167-bbbbbbbb',
+                        postlab_import=dict(idea_id=952, batch_id='vpscos-1798588800', file_sha='a'*64,
+                                            parent_ext_id=seed['accepted_ext_id']))
+        rows = [accepted, seed]
+        second = prepare(dict(base, replaces_idea_id=952, why=seed['why']), rows)
+        self.assertEqual(second['postlab_parent_ext_id'], accepted['accepted_ext_id'])
+        self.assertEqual(second['postlab_published_at'], time.isoformat())
+        with self.assertRaises(ValueError):
+            prepare(dict(second, topic_source=draft['topic_source']), rows)
+
+    def test_v6_signed_identity(self):
+        import hashlib
+
+        draft, _ = self.v6(replaces_idea_id=952, redraft_token='owner',
+                           postlab_parent_ext_id='vpscos-D166-f3b30de0')
+        # Snapshot the v3 projection independently of the v6 extension.
+        fields = ('text', 'image_text', 'image_path', 'format', 'dashboard_format', 'hook',
+                  'quote_url', 'why', 'facts', 'sources', 'source_excerpt')
+        legacy = {key: self.d.get(key, '') for key in fields}
+        legacy['image_sha256'] = ''
+        encoded = json.dumps(legacy, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
+        self.assertEqual(gh.draft_hash(self.d), hashlib.sha256(encoded).hexdigest())
+        receipts = {stage: gh.receipt(draft, stage, **(
+            {} if stage == 'a' else dict(reviewer_model=gh.MODEL, failed_checks=[],
+                                        **runner.mock(stage, dict(draft, template=gh.template(draft))))))
+                    for stage in 'abc'}
+        for key, value in dict(postlab_v6=False, topic_source='other', postlab_published_at='other',
+                               replaces_idea_id=953, postlab_parent_ext_id='other', redraft_token='new',
+                               point='new', angles_tested=['new'], hooks_tested=['new']).items():
+            with self.subTest(key=key):
+                for stage, receipt in receipts.items():
+                    with self.assertRaises(ValueError):
+                        gh.validate(dict(draft, **{key: value}), stage, receipt)
+
+    def test_v6_source_clock(self):
+        from state.postlab_v6 import check
+
+        draft, published = self.v6()
+        support = ['http://eegilbert.org/papers/chi14.faces.bakhshi.pdf',
+                   'https://x.com/another/status/1234567890123456789']
+        for age in (timedelta(hours=24, seconds=-1), timedelta(hours=24)):
+            check(dict(draft, sources=[*support, *draft['sources']]), now=published + age)
+        for age in (timedelta(hours=24, microseconds=1), timedelta(microseconds=-1)):
+            with self.subTest(age=age), self.assertRaises(ValueError):
+                check(draft, now=published + age)
+        for fields in ({'postlab_published_at': None},
+                       {'postlab_published_at': (published + timedelta(seconds=1)).isoformat()},
+                       {'quote_url': support[1]}, {'why': draft['why'].replace('@author', '@other')},
+                       {'sources': [*draft['sources'], draft['topic_source'].replace('/author/', '/other/')]}):
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                check(dict(draft, **fields), now=published + timedelta(hours=1))
+        fresh, _ = self.v6()
+        stale = self.seed()
+        url, = stale['sources']
+        stamp = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(
+            milliseconds=(int(url.rsplit('/', 1)[1]) >> 22) + 1288834974657)
+        old = dict(draft, topic_source=url, why=stale['why'], postlab_published_at=stamp.isoformat(),
+                   sources=[url, fresh['topic_source']])
+        with self.assertRaises(ValueError):
+            check(old, now=published)
+        check(self.d, now=published)
+        check(dict(self.d, topic_source=url, sources=[url]), now=published)
+
+    def test_v6_original_and_primary_quote_urls(self):
+        from state.postlab_v6 import check
+
+        draft, published = self.v6()
+        original = draft['topic_source']
+        for host in ('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'):
+            url = original.replace('x.com/author', f'{host}/Author')
+            check(dict(draft, topic_source=url, sources=[url]), now=published)
+        for url in (original.replace('https:', 'http:'),
+                    original.replace('x.com', 'X.COM'),
+                    original.replace('x.com', 'mobile.x.com'),
+                    original + '?ref=fixture', original + '/'):
+            with self.subTest(original=url), self.assertRaises(ValueError):
+                check(dict(draft, topic_source=url, sources=[url]), now=published)
+        for alias in (original.replace('x.com/author', 'X.COM/other'),
+                      original.replace('x.com/author', 'www.twitter.com/other') + '?ref=fixture'):
+            with self.subTest(alias=alias), self.assertRaises(ValueError):
+                check(dict(draft, sources=[original, alias]), now=published)
+
+        status = int(original.rsplit('/', 1)[1])
+        for offset in (-25, -24, 0, 1):
+            quote_id = status + ((offset * 3600000) << 22) + 1
+            quote_url = f'https://www.twitter.com/Quoted/status/{quote_id}'
+            with self.subTest(quote_offset_hours=offset):
+                check(dict(draft, sources=[original, quote_url]), now=published)
+                repurpose = dict(draft, quote_url=quote_url, sources=[original, quote_url])
+                if offset in (-24, 0):
+                    check(repurpose, now=published)
+                else:
+                    with self.assertRaises(ValueError):
+                        check(repurpose, now=published)
+        for url in (original.replace('x.com/author', 'mobile.x.com/author'),
+                    original.replace('https:', 'http:'), original + '?ref=fixture'):
+            with self.subTest(primary_quote=url), self.assertRaises(ValueError):
+                check(dict(draft, quote_url=url, sources=[original, url]), now=published)
+
+    def test_v6_initial_save_requires_valid_generated_history_for_completeness(self):
+        cos = cosctl.cos
+        root, _ = self.v6(postlab_history_complete=True)
+        seed = self.seed()
+        original, = seed['sources']
+        status = int(original.rsplit('/', 1)[1])
+        published = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(
+            milliseconds=(status >> 22) + 1288834974657)
+        replacement = dict(self.d, replaces_idea_id=952, topic_source=original,
+                           why=seed['why'], postlab_published_at=published.isoformat(),
+                           postlab_history_complete=True)
+        histories = ({}, {'postlab_generated': None}, {'postlab_generated': 'unverified'},
+                     {'postlab_generated': [7]}, {'postlab_generated': ['']},
+                     {'postlab_generated': ['  ']}, {'postlab_generated': []},
+                     {'postlab_generated': ['Earlier generated draft']})
+        for candidate in (root, replacement):
+            for history in histories:
+                complete = history.get('postlab_generated') in ([], ['Earlier generated draft'])
+                with self.subTest(target=candidate.get('replaces_idea_id'), history=history):
+                    with self.v6_workspace([seed]) as db:
+                        try:
+                            did = cos.add_draft(dict(candidate, **history))
+                        except ValueError:
+                            self.assertFalse(complete)
+                            self.assertEqual(json.loads(db.read_text()), [seed])
+                            continue
+                        saved_seed, saved = json.loads(db.read_text())
+                        self.assertEqual(saved_seed, seed)
+                        self.assertEqual(saved['id'], did)
+                        self.assertIs(saved['postlab_v6'], True)
+                        self.assertEqual(saved['topic_source'], candidate['topic_source'])
+                        self.assertEqual(saved.get('postlab_parent_ext_id'),
+                                         seed['accepted_ext_id'] if candidate is replacement else None)
+                        self.assertEqual(saved.get('postlab_history_complete') is True, complete)
+                        if complete:
+                            self.assertEqual(saved['postlab_generated'], history['postlab_generated'])
+
+    def test_v6_generated_history_updates(self):
+        from state.postlab_v6 import prepare
+
+        original, _ = self.v6(postlab_generated=['Prior generated version'],
+                              postlab_history_complete=True)
+        unchanged = prepare(dict(original, point='New angle'), [], prior=original)
+        self.assertIs(unchanged['postlab_history_complete'], True)
+        self.assertEqual(unchanged['postlab_generated'], original['postlab_generated'])
+        for changes in (dict(text='Revised draft'), dict(hooks_tested=['Revised hook'])):
+            candidate = dict(original, postlab_generated=[], **changes)
+            updated = prepare(candidate, [], prior=original)
+            retained = updated['postlab_generated']
+            self.assertTrue(set(original['postlab_generated'] + original['hooks_tested']
+                                + [original['text']]).issubset(retained))
+            self.assertEqual(len(retained), len(set(retained)))
+            self.assertIsNot(updated.get('postlab_history_complete'), True)
+            confirmed = prepare(dict(updated, postlab_history_complete=True), [], prior=updated)
+            self.assertIs(confirmed['postlab_history_complete'], True)
+        for invalid in (None, 'unverified', [7]):
+            candidate = dict(original, postlab_generated=invalid)
+            with self.subTest(history=invalid):
+                try:
+                    saved = prepare(candidate, [], prior=original)
+                except ValueError:
+                    continue
+                self.assertIsNot(saved.get('postlab_history_complete'), True)
+        seed = self.seed()
+        with self.assertRaises(ValueError):
+            prepare(dict(seed, text='Later edit'), [seed], prior=seed)
+
+    def test_confirmed_v6_gate_receipts_and_direct_invocation(self):
+        root = self.seed()
+        finalized, published = self.v6(
+            id='D175', pushed=True, accepted_ext_id='vpscos-D175-aaaaaaaa',
+            postlab_import=dict(idea_id=1000, batch_id='vpscos-1798588800',
+                                file_sha='a'*64, parent_ext_id=None))
+        invalid_legacy = dict(self.d, idea_version=99)
+        gate = self.path / 'state/gate'
+        gate.mkdir(parents=True)
+        with self.v6_workspace([root, finalized, invalid_legacy]) as db, patch.object(
+                runner, 'ROOT', self.path), patch.object(runner, 'run',
+                    side_effect=AssertionError('review attempted')) as review:
+            before = db.read_bytes()
+
+            def unexpected_validator(*args, **kwargs):
+                self.fail('validator attempted')
+
+            for saved in (root, finalized):
+                did = saved['id']
+                receipts = [gate / f'{did}.{ext}' for ext in
+                            ('ok', 'gate_a.json', 'gate_b.json', 'gate_c.json')]
+                for receipt in receipts:
+                    receipt.write_bytes(b'prior receipt')
+                for verify_only in (False, True):
+                    with self.subTest(did=did, verify_only=verify_only):
+                        rc, _ = cosctl.gate_locked(did.lower(), runner=unexpected_validator,
+                                                   verify_only=verify_only)
+                        self.assertNotEqual(rc, 0)
+                        self.assertEqual([path.read_bytes() for path in receipts],
+                                         [b'prior receipt'] * len(receipts))
+                        self.assertEqual(db.read_bytes(), before)
+
+                from state import postlab_v6
+                real_check = postlab_v6.check
+                direct = self.path / 'confirmed.json'
+                with patch.object(postlab_v6, 'check',
+                                  side_effect=lambda d, **_: real_check(d, now=published)):
+                    for payload in (saved, dict(self.d, id=did)):
+                        direct.write_text(json.dumps(payload))
+                        with patch.object(sys, 'argv', ['post_gate_runner.py', '--draft',
+                                str(direct), '--gate-dir', str(self.path/'direct')]):
+                            self.assertEqual(runner.main(), 1)
+            review.assert_not_called()
+            stale = gate / 'D123.ok'
+            stale.write_bytes(b'prior receipt')
+            self.assertNotEqual(cosctl.gate_locked('D123', runner=unexpected_validator)[0], 0)
+            self.assertFalse(stale.exists())
+
+    def test_v6_editor_routing(self):
+        draft, published = self.v6(facts=['Evidence'], source_excerpt='Current excerpt')
+        writer = self.path / 'writer'
+        writer.mkdir()
+        for name in ('VOICE-AND-COPY', 'voice-examples', 'corrections'):
+            (writer / f'{name}.md').write_text('legacy sample')
+        with patch.object(runner, 'WRITER', writer):
+            legacy = runner.inputs(self.d, 'b')
+            self.assertEqual(legacy['voice-examples'], 'legacy sample')
+            self.assertEqual(legacy['corrections'], 'legacy sample')
+
+        calls = []
+
+        def editor(stage, data):
+            calls.append(stage)
+            if stage == 'b':
+                for key in ('facts', 'sources', 'source_excerpt'):
+                    self.assertEqual(data[key], draft[key])
+                self.assertEqual(data['template'], gh.template(draft))
+                self.assertNotIn('legacy sample', str(data))
+            else:
+                self.assertEqual(set(data), {'text', 'image_text'})
+            return runner.mock(stage, data)
+
+        def validators(argv, **kwargs):
+            if '--gate-a-only' in argv:
+                snap, = json.loads(Path(argv[2]).read_text())['items']
+                folder = Path(argv[argv.index('--gate-dir') + 1])
+                folder.mkdir(exist_ok=True)
+                (folder/'D123.gate_a.json').write_text(json.dumps(gh.receipt(snap)))
+            return subprocess.CompletedProcess(argv, 0, 'OK', '')
+
+        opened = Path.read_text
+
+        def read(path, *args, **kwargs):
+            self.assertNotIn(path.name, ('voice-examples.md', 'corrections.md'))
+            return opened(path, *args, **kwargs)
+
+        # Freeze the check at its public boundary so the fixture works with either clock import.
+        from state import postlab_v6
+        real_check = postlab_v6.check
+        with self.v6_workspace([draft]), patch.object(Path, 'read_text', read), patch.object(
+                runner, 'ROOT', self.path), patch.object(
+                runner, 'live', side_effect=editor), patch.object(
+                    runner.subprocess, 'run', side_effect=validators), patch.object(
+                        postlab_v6, 'check', side_effect=lambda d, **_: real_check(d, now=published)):
+            file = self.path / 'direct.json'
+            file.write_text(json.dumps(draft))
+            with patch.object(sys, 'argv', ['post_gate_runner.py', '--draft', str(file),
+                                           '--gate-dir', str(self.path/'direct')]):
+                self.assertEqual(runner.main(), 0)
+            rc, log = cosctl.gate_cmd('D123', runner=validators)
+            self.assertEqual(rc, 0, log)
+            self.assertEqual(calls, ['b', 'c', 'b', 'c'])
+            file.write_text(json.dumps(dict(draft, postlab_v6=1)))
+            with patch.object(sys, 'argv', ['post_gate_runner.py', '--draft', str(file),
+                                           '--gate-dir', str(self.path/'invalid')]):
+                self.assertEqual(runner.main(), 1)
+            self.assertEqual(calls, ['b', 'c', 'b', 'c'])
+        self.assertEqual(set(runner.inputs(self.d, 'c')), {'text', 'image_text'})
+
+    def test_v6_delivery_clock_and_confirmation(self):
+        from state import postlab_v6
+
+        cos = cosctl.cos
+        seed = self.seed()
+        url, = seed['sources']
+        created = datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(
+            milliseconds=(int(url.rsplit('/', 1)[1]) >> 22) + 1288834974657)
+        deadline = created + timedelta(days=1)
+        expired = deadline + timedelta(microseconds=1)
+        gate = self.path / 'state/gate'
+        gate.mkdir(parents=True)
+        img = self.path / 'proof.png'
+        img.write_bytes(b'local proof')
+        media = 'a'*32 + '.png'
+        flock = cos.flock
+        real_check = postlab_v6.check
+
+        events = ('lint', 'upload', 'global-lock', 'edit', 'immediate', 'timeout', 'reject', 'claim-close')
+        for index, event in enumerate(events, 170):
+            with self.subTest(event=event), contextlib.ExitStack() as stack:
+                current = deadline
+                draft, _ = self.v6(topic_source=url, why=seed['why'], sources=seed['sources'],
+                                   postlab_published_at=created.isoformat(), replaces_idea_id=952,
+                                   redraft_token='owner', postlab_parent_ext_id=seed['accepted_ext_id'],
+                                   id=f'D{index}')
+                if event in ('lint', 'upload', 'edit', 'timeout'):
+                    draft.update(format='graphic', image_path=str(img))
+                did = draft['id']
+                db = stack.enter_context(self.v6_workspace([seed, draft]))
+                for stage in 'abc':
+                    fields = {} if stage == 'a' else dict(reviewer_model=gh.MODEL, failed_checks=[],
+                                                          **runner.mock(stage, dict(draft, template=gh.template(draft))))
+                    (gate/f'{did}.gate_{stage}.json').write_text(json.dumps(gh.receipt(draft, stage, **fields)))
+                (gate/f'{did}.ok').write_text(gh.draft_hash(draft) + '\n')
+                claim = cos.RDIR/'claims/idea-952.json'
+                cos.jsave(claim, dict(state='open', token='owner'))
+                actions, raw_sends, proof = [], [], {}
+                confirmed = event in ('immediate', 'reject', 'claim-close')
+
+                @contextlib.contextmanager
+                def hold(path):
+                    nonlocal current
+                    with flock(path):
+                        if event == 'global-lock' and path.name == 'push-global.lock':
+                            current = expired
+                        yield
+
+                def fake(argv, **kwargs):
+                    nonlocal current
+                    if 'cos-status' in argv:
+                        if not confirmed:
+                            raise subprocess.TimeoutExpired('status', 1)
+                        return subprocess.CompletedProcess(argv, 0, json.dumps(proof).encode(), b'')
+                    if '--forced' not in argv:
+                        actions.append('lint')
+                        if event == 'lint':
+                            current = expired
+                        return subprocess.CompletedProcess(argv, 0, 'OK', '')
+                    action = kwargs['env']['SSH_ORIGINAL_COMMAND']
+                    actions.append(action)
+                    if action == 'media':
+                        if event == 'upload':
+                            current = expired
+                        if event == 'edit':
+                            db.write_text(json.dumps([seed, dict(draft, point='edited during upload')]))
+                        return subprocess.CompletedProcess(argv, 0, media.encode(), b'')
+                    self.assertEqual(action, 'drop')
+                    raw = kwargs['input']
+                    raw_sends.append(raw)
+                    doc = json.loads(raw)
+                    item, = doc['items']
+                    self.assertEqual(doc['schema'], 'grok.ideas.v1')
+                    self.assertEqual(set(item), {'id', 'draft_id', 'text', 'format', 'why',
+                                                  'quote_url', 'images', 'replaces_idea_id'})
+                    self.assertNotIn(url.encode(), raw)
+                    proof.update(version=1, area='ideas', bot='vps-cos', batch_id=doc['batch_id'],
+                                 status='accepted', reason='accepted', ext_id=item['id'], row_ref='952',
+                                 file_sha=cos.hashlib.sha256(raw).hexdigest())
+                    if event == 'reject':
+                        proof.update(status='rejected', row_ref=None, reason='active_queue')
+                    if event == 'timeout':
+                        raise subprocess.TimeoutExpired('drop', 1)
+                    return subprocess.CompletedProcess(argv, 0, b'', b'')
+
+                stack.enter_context(patch.object(cos, 'flock', hold))
+                stack.enter_context(patch.object(cos.subprocess, 'run', side_effect=fake))
+                stack.enter_context(patch.object(postlab_v6, 'check',
+                                                side_effect=lambda d, **_: real_check(d, now=current)))
+                if event == 'claim-close':
+                    close_claim = stack.enter_context(patch.object(cos, '_claim_close', return_value=None))
+                self.assertEqual(cosctl.push_cmd(did)[0], 1)
+                self.assertEqual(actions, [])
+                links = self.path/'state/postlab-v6-links'
+                if event == 'immediate':
+                    blocked = self.path/'redirect'
+                    blocked.mkdir()
+                    links.symlink_to(blocked, target_is_directory=True)
+
+                def validators(argv):
+                    if '--gate-a-only' in argv:
+                        snap, = json.loads(Path(argv[2]).read_text())['items']
+                        folder = Path(argv[argv.index('--gate-dir') + 1])
+                        (folder/f'{did}.gate_a.json').write_text(json.dumps(gh.receipt(snap)))
+                    return subprocess.CompletedProcess(argv, 0, 'OK', '')
+
+                result, log = cosctl.push_cmd(did, approved_by_ali=True, runner=validators)
+                reservation = cos.reservation(draft)
+                if event == 'claim-close':
+                    self.assertNotEqual(result, 0)
+                    close_claim.assert_called_once_with(952, 'owner', did, 'owner')
+                    self.assertEqual(cos.idea_claim(952)['state'], 'open')
+                    self.assertTrue(reservation.exists())
+                    saved_rows = json.loads(db.read_text())
+                    saved = saved_rows[-1]
+                    self.assertIs(saved['pushed'], True)
+                    self.assertEqual(saved['postlab_import']['file_sha'], proof['file_sha'])
+                    manifest = links / f"{saved['accepted_ext_id']}.json"
+                    reserved = reservation.read_bytes()
+
+                    def repair():
+                        stdout, stderr = io.StringIO(), io.StringIO()
+                        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                            code = cosctl.main(['v6-links'])
+                        return code, json.loads(stdout.getvalue()), stderr.getvalue()
+
+                    with patch.object(cos.subprocess, 'run',
+                                      side_effect=AssertionError('transport invoked')):
+                        code, counts, errors = repair()
+                        self.assertNotEqual(code, 0)
+                        self.assertEqual(counts, dict(written=1, failed=1))
+                        self.assertIn(did, errors)
+                        self.assertIn('reconcil', errors.lower())
+                        self.assertFalse(manifest.exists())
+                        self.assertEqual(reservation.read_bytes(), reserved)
+                        self.assertEqual(json.loads(db.read_text()), saved_rows)
+
+                        attempt = cos._read_reservation(reservation)
+                        later_id = 'D199'
+                        later = dict(draft, id=later_id, postlab_parent_ext_id=saved['accepted_ext_id'])
+                        db.write_text(json.dumps([*saved_rows, later]))
+                        later_attempt = dict(attempt, draft_id=later_id,
+                                             ext_id='vpscos-D199-bbbbbbbb',
+                                             saved_hash=cos._saved_identity(later),
+                                             reviewed=gh.draft_hash(later),
+                                             batch_id='vpscos-1798588801', file_sha='b'*64)
+                        partial_attempt = {key: later_attempt[key] for key in ('draft_id', 'ext_id', 'target')}
+                        reservation.unlink()
+                        cos._reserve(reservation, partial_attempt)
+                        code, counts, errors = repair()
+                        self.assertNotEqual(code, 0)
+                        self.assertEqual(counts, dict(written=1, failed=1))
+                        self.assertIn(did, errors)
+                        self.assertIn('reconcil', errors.lower())
+                        self.assertFalse(manifest.exists())
+                        self.assertEqual(cos._read_reservation(reservation), partial_attempt)
+
+                        reservation.unlink()
+                        cos._reserve(reservation, later_attempt)
+                        self.assertEqual(cos.reservation(later), reservation)
+                        self.assertEqual(cos._attempt(later, reservation), later_attempt)
+                        code, counts, _ = repair()
+                        self.assertEqual(code, 0)
+                        self.assertEqual(counts, dict(written=2, failed=0))
+                        self.assertTrue(manifest.exists())
+                        self.assertEqual(cos._read_reservation(reservation), later_attempt)
+
+                        manifest.unlink()
+                        reservation.write_text('broken fixture')
+                        code, counts, _ = repair()
+                        self.assertNotEqual(code, 0)
+                        self.assertEqual(counts, dict(written=1, failed=1))
+                        self.assertFalse(manifest.exists())
+                        self.assertEqual(reservation.read_text(), 'broken fixture')
+                    self.assertEqual(len(raw_sends), 1)
+                    continue
+                if event in ('lint', 'upload', 'edit', 'global-lock'):
+                    self.assertEqual(result, 1)
+                    self.assertEqual(actions, {'lint': ['lint'], 'upload': ['lint', 'media'],
+                                               'edit': ['lint', 'media'], 'global-lock': []}[event])
+                    self.assertFalse(reservation.exists())
+                    self.assertEqual(cos.idea_claim(952)['state'], 'open')
+                    continue
+                if event == 'reject':
+                    self.assertEqual(result, 1, log)
+                    self.assertFalse(reservation.exists())
+                    self.assertNotIn('postlab_import', json.loads(db.read_text())[-1])
+                    self.assertEqual(cos.idea_claim(952)['state'], 'open')
+                    continue
+                if event == 'timeout':
+                    self.assertEqual(result, 3)
+                    self.assertTrue(reservation.exists())
+                    self.assertNotIn('postlab_import', json.loads(db.read_text())[-1])
+                    accepted_proof = proof.copy()
+                    confirmed = True
+                    for invalid in (dict(status='duplicate'), dict(row_ref='0952'), dict(file_sha='b'*64)):
+                        proof.update(accepted_proof, **invalid)
+                        self.assertNotEqual(cosctl.delivery_status_cmd(did)[0], 0)
+                        self.assertNotIn('postlab_import', json.loads(db.read_text())[-1])
+                    proof.update(accepted_proof)
+                    current = expired
+                    self.assertEqual(cosctl.delivery_status_cmd(did)[0], 0)
+                else:
+                    self.assertEqual(result, 0, log)
+                self.assertFalse(reservation.exists())
+                self.assertEqual(len(raw_sends), 1)
+                saved = json.loads(db.read_text())[-1]
+                self.assertEqual(saved['postlab_import'], dict(
+                    idea_id=952, batch_id=proof['batch_id'], file_sha=proof['file_sha'],
+                    parent_ext_id=seed['accepted_ext_id']))
+                manifest = links/f"{proof['ext_id']}.json"
+                if event == 'immediate':
+                    self.assertEqual(list(blocked.iterdir()), [])
+                    links.unlink()
+                    for _ in range(2):
+                        self.assertEqual(cosctl.main(['v6-links']), 0)
+                    self.assertEqual(len(raw_sends), 1)
+                    self.assertFalse(reservation.exists())
+                    self.assertEqual(json.loads(db.read_text())[-1], saved)
+                    badge = io.StringIO()
+                    with contextlib.redirect_stdout(badge):
+                        self.assertEqual(cosctl.main(['v6-card', '952']), 0)
+                    route = json.loads(badge.getvalue())
+                    self.assertIs(route['postlab_v6'], True)
+                    self.assertIn(did, route.values())
+                    self.assertIn(proof['ext_id'], route.values())
+                    self.assertNotIn(seed['accepted_ext_id'], route.values())
+                self.assertEqual(json.loads(manifest.read_text()), dict(
+                    schema='postlab.links.v1', idea_id=952, ext_id=proof['ext_id'], original=url, support=[]))
+
+    def test_v6_private_link_actions(self):
+        seed = self.seed()
+        original, = seed['sources']
+        paper = 'http://eegilbert.org/papers/chi14.faces.bakhshi.pdf'
+        extra = 'https://twitter.com/another/status/1234567890123456789'
+        seed['sources'] += [paper, paper, extra, 'https://localhost/a',
+                            'https://public.org/a?token=hidden', 'https://public.org/a#fragment',
+                            'https://public.org/a/%2f/b', 'see https://public.org/b',
+                            'https://home.arpa/a', 'https://router.home.arpa/a',
+                            'https://public.org/download/signature/fixture/report.pdf',
+                            'https://public.org/share/access_token/sample',
+                            'https://public.org/export/secret=sample',
+                            'https://public.org/download/%73ignature/fixture/report.pdf',
+                            'https://public.org/share/access%5Ftoken/sample',
+                            'https://public.org/export/secret%3Dsample']
+        public = 'https://public.org/download/signature-guide.pdf'
+        seed['sources'].append(public)
+        cos = cosctl.cos
+        out = self.path/'state/postlab-v6-links'
+        with self.v6_workspace([seed, dict(self.d, pushed=True)]), patch.object(
+                cos.subprocess, 'run', side_effect=AssertionError('transport invoked')) as transport:
+            for args in (['v6-card'], ['v6-card', '0'], ['v6-card', '0952'],
+                         ['v6-card', '+952'], ['v6-card', '952', '953'], ['v6-links', 'extra']):
+                with self.subTest(args=args):
+                    self.assertNotEqual(cosctl.main(args), 0)
+                    self.assertFalse(out.exists())
+
+            def route(row):
+                capture = io.StringIO()
+                with contextlib.redirect_stdout(capture):
+                    self.assertEqual(cosctl.main(['v6-card', str(row)]), 0)
+                return json.loads(capture.getvalue())
+
+            badge = route(952)
+            self.assertIs(badge['postlab_v6'], True)
+            self.assertEqual(badge['idea_id'], 952)
+            self.assertIn(seed['accepted_ext_id'], badge.values())
+            self.assertIn(original, badge.values())
+            self.assertIs(route(999)['postlab_v6'], False)
+            self.assertFalse(out.exists())
+            for _ in range(2):
+                self.assertEqual(cosctl.main(['v6-links']), 0)
+            manifest, = out.iterdir()
+            self.assertEqual(manifest.name, seed['accepted_ext_id'] + '.json')
+            self.assertEqual(out.stat().st_mode & 0o777, 0o700)
+            self.assertEqual(manifest.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(json.loads(manifest.read_text()), dict(
+                schema='postlab.links.v1', idea_id=952, ext_id=seed['accepted_ext_id'], original=original,
+                support=[paper, extra.replace('twitter.com', 'x.com'), public]))
+            transport.assert_not_called()
 
 
 if __name__ == '__main__':
