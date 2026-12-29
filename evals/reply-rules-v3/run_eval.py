@@ -54,6 +54,10 @@ def _replay_group(cases, run_case=replay):
 
     def run(row):
         nonlocal failed
+        # A worker may dequeue a replacement before the scheduler can cancel it.
+        with dispatch_lock:
+            if failed:
+                return None
         try:
             return run_case(row)
         except BaseException:
@@ -91,6 +95,7 @@ def selfcheck():
     completed = []
     failure = RuntimeError("review unavailable")
     fail = False
+    dequeue_after_failure = False
     wait = concurrent.futures.wait
 
     def run_case(case):
@@ -117,6 +122,8 @@ def selfcheck():
 
     def complete(future):
         run, case = jobs.pop(future)
+        started = future.set_running_or_notify_cancel()
+        assert started
         try:
             result = run(case)
         except RuntimeError as error:
@@ -125,10 +132,18 @@ def selfcheck():
             future.set_result(result)
 
     def finish(pending, *, return_when):
-        if not any(future.done() for future in pending):
+        if dequeue_after_failure and completed == [4]:
+            # The scheduler has refilled case 4's slot. Fail case 3 and let its
+            # worker dequeue the replacement before the scheduler sees the failure.
+            replacement = next(reversed(jobs))
+            assert jobs[replacement][1] == 5
+            failing = next(future for future, (_, case) in jobs.items() if case == 3)
+            complete(failing)
+            complete(replacement)
+        elif not any(future.done() for future in pending):
             complete(next(reversed(jobs)))
         finished = wait(pending, return_when=return_when)
-        if fail and completed == [4]:
+        if fail and not dequeue_after_failure and completed == [4]:
             # A second completion can arrive after wait takes its snapshot.
             complete(next(reversed(jobs)))
         return finished
@@ -145,17 +160,22 @@ def selfcheck():
         assert [result["case"] for result in results] == cases
         assert results[4]["C"] == "FAIL"
 
-        submitted.clear()
-        completed.clear()
         fail = True
-        try:
-            _replay_group(cases, run_case)
-        except RuntimeError as error:
-            assert error is failure
-        else:
-            raise AssertionError("replay exception was swallowed")
-        assert submitted == cases[:5] and completed == [4, 3]
-        assert len(jobs) == 3 and all(future.cancelled() for future in jobs)
+        for dequeue_after_failure, expected_submitted in (
+            (False, cases[:5]),
+            (True, cases[:6]),
+        ):
+            jobs.clear()
+            submitted.clear()
+            completed.clear()
+            try:
+                _replay_group(cases, run_case)
+            except RuntimeError as error:
+                assert error is failure
+            else:
+                raise AssertionError("replay exception was swallowed")
+            assert submitted == expected_submitted and completed == [4, 3]
+            assert len(jobs) == 3 and all(future.cancelled() for future in jobs)
 
 
 if __name__ == "__main__":
