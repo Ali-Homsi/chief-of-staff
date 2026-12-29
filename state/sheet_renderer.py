@@ -37,6 +37,7 @@ MIN_IMAGE_SIDE = 600
 EXPECTED_PNG_WIDTH = 2120
 MAX_PNG_DIMENSION = 20000
 MAX_PNG_RAW_BYTES = 96 * 1024 * 1024
+PNG_INFLATE_SLICE = 64 * 1024
 
 ROOT = Path(__file__).resolve().parent.parent
 NOTES_DIR = ROOT / "notes"
@@ -2346,73 +2347,97 @@ PNG_ADAM7_PASSES = (
 )
 
 
-def _png_scanline_bytes(width, height, color_type, bit_depth, interlace):
-    channels = PNG_CHANNELS[color_type]
-    if interlace == 0:
-        stride = (width * channels * bit_depth + 7) // 8
-        return (1 + stride) * height
-    total = 0
-    for x0, y0, dx, dy in PNG_ADAM7_PASSES:
-        pw = (width - x0 + dx - 1) // dx if width > x0 else 0
-        ph = (height - y0 + dy - 1) // dy if height > y0 else 0
-        if pw and ph:
-            stride = (pw * channels * bit_depth + 7) // 8
-            total += (1 + stride) * ph
-    return total
-
-
-def _png_validate_filters(
-    raw, width, height, color_type, bit_depth, interlace
-):
-    channels = PNG_CHANNELS[color_type]
-    if interlace == 0:
-        stride = (width * channels * bit_depth + 7) // 8
-        row_size = 1 + stride
-        pos = 0
-        for _ in range(height):
-            if raw[pos] > 4:
-                raise RenderError(f"invalid PNG filter byte: {raw[pos]}")
-            pos += row_size
-        if pos != len(raw):
-            raise RenderError("invalid PNG image data size")
-        return
+def _png_filter_ranges(width, height, color_type, bit_depth, interlace):
+    bits_per_pixel = PNG_CHANNELS[color_type] * bit_depth
+    passes = PNG_ADAM7_PASSES if interlace else ((0, 0, 1, 1),)
     pos = 0
-    for x0, y0, dx, dy in PNG_ADAM7_PASSES:
-        pw = (width - x0 + dx - 1) // dx if width > x0 else 0
-        ph = (height - y0 + dy - 1) // dy if height > y0 else 0
-        if not (pw and ph):
+    for x0, y0, dx, dy in passes:
+        if width <= x0 or height <= y0:
             continue
-        stride = (pw * channels * bit_depth + 7) // 8
-        row_size = 1 + stride
-        for _ in range(ph):
-            if raw[pos] > 4:
-                raise RenderError(f"invalid PNG filter byte: {raw[pos]}")
-            pos += row_size
-    if pos != len(raw):
+        pass_width = (width - x0 + dx - 1) // dx
+        pass_height = (height - y0 + dy - 1) // dy
+        row_size = 1 + (pass_width * bits_per_pixel + 7) // 8
+        end = pos + row_size * pass_height
+        yield range(pos, end, row_size)
+        pos = end
+
+
+def _png_idat_slices(view, pos, end):
+    # The parser already checked every chunk in this consecutive IDAT span.
+    while pos < end:
+        (length,) = struct.unpack_from(">I", view, pos)
+        body_start = pos + 8
+        body_end = body_start + length
+        for offset in range(body_start, body_end, PNG_INFLATE_SLICE):
+            yield view[offset:min(offset + PNG_INFLATE_SLICE, body_end)]
+        pos = body_end + 4
+
+
+def _png_validate_idat(parts, filter_ranges):
+    # The last pass ends immediately after the final row's pixel data.
+    if not filter_ranges or filter_ranges[-1].stop > MAX_PNG_RAW_BYTES:
+        raise RenderError("PNG image data is too large")
+    expected_raw = filter_ranges[-1].stop
+    filters = (offset for pass_filters in filter_ranges for offset in pass_filters)
+    next_filter = next(filters, expected_raw)
+    output_pos = 0
+    decomp = zlib.decompressobj()
+    part = next(parts, None)
+    while part is not None:
+        # Leave room to detect a single surplus byte and to consume the trailer.
+        limit = min(PNG_INFLATE_SLICE, expected_raw - output_pos + 1)
+        try:
+            raw = decomp.decompress(part, limit)
+        except zlib.error:
+            raise RenderError("invalid PNG compressed image data") from None
+        if decomp.eof and (
+            decomp.unused_data
+            or decomp.unconsumed_tail
+            or next(parts, None) is not None
+        ):
+            raise RenderError("trailing data in PNG compressed image data")
+        output_end = output_pos + len(raw)
+        if output_end > expected_raw:
+            raise RenderError("invalid PNG image data size")
+        while next_filter < output_end:
+            filter_byte = raw[next_filter - output_pos]
+            if filter_byte > 4:
+                raise RenderError(f"invalid PNG filter byte: {filter_byte}")
+            next_filter = next(filters, expected_raw)
+        output_pos = output_end
+        if decomp.eof:
+            break
+        part = decomp.unconsumed_tail
+        # A full output slice can leave pending output even with no input tail.
+        if not part and len(raw) < limit:
+            part = next(parts, None)
+    if not decomp.eof:
+        raise RenderError("truncated PNG compressed image data")
+    if output_pos != expected_raw:
         raise RenderError("invalid PNG image data size")
 
 
 def _parse_png(data):
     if len(data) < 8 or data[:8] != PNG_SIGNATURE:
         raise RenderError("invalid PNG signature")
+    view = memoryview(data)
     pos = 8
     width = png_height = None
     color_type = bit_depth = interlace = None
-    saw_ihdr = saw_idat = saw_iend = saw_plte = False
-    idat_open = idat_closed = False
-    idat_parts = []
+    saw_ihdr = saw_iend = saw_plte = False
+    idat_start = idat_end = None
     while pos < len(data):
         if pos + 12 > len(data):
             raise RenderError("truncated PNG chunk")
-        (length,) = struct.unpack(">I", data[pos:pos + 4])
+        (length,) = struct.unpack_from(">I", view, pos)
         tag = data[pos + 4:pos + 8]
         body_start = pos + 8
         body_end = body_start + length
         if body_end + 4 > len(data):
             raise RenderError("truncated PNG chunk")
-        body = data[body_start:body_end]
-        (crc,) = struct.unpack(">I", data[body_end:body_end + 4])
-        if crc != (zlib.crc32(tag + body) & 0xFFFFFFFF):
+        body = view[body_start:body_end]
+        (crc,) = struct.unpack_from(">I", view, body_end)
+        if crc != zlib.crc32(body, zlib.crc32(tag)):
             raise RenderError("invalid PNG chunk CRC")
         if not saw_ihdr:
             if tag != b"IHDR" or length != 13:
@@ -2443,7 +2468,7 @@ def _parse_png(data):
             if (tag[0] & 0x20) == 0 and tag not in PNG_CRITICAL:
                 raise RenderError(f"unknown critical PNG chunk: {tag!r}")
             if tag == b"PLTE":
-                if saw_plte or saw_idat:
+                if saw_plte or idat_start is not None:
                     raise RenderError("invalid PNG PLTE chunk")
                 if length == 0 or length % 3 != 0 or length > 768:
                     raise RenderError("invalid PNG PLTE chunk")
@@ -2458,51 +2483,30 @@ def _parse_png(data):
             elif tag == b"IDAT":
                 if length == 0:
                     raise RenderError("empty PNG IDAT chunk")
-                if idat_closed:
+                if idat_start is None:
+                    idat_start = pos
+                elif pos != idat_end:
                     raise RenderError("nonconsecutive PNG IDAT chunks")
                 if color_type == 3 and not saw_plte:
                     raise RenderError("PNG palette image is missing PLTE")
-                idat_open = True
-                saw_idat = True
-                idat_parts.append(body)
-            else:
-                if idat_open:
-                    idat_open = False
-                    idat_closed = True
-                if tag == b"IEND":
-                    if length != 0:
-                        raise RenderError("invalid PNG IEND chunk")
-                    saw_iend = True
-                    pos = body_end + 4
-                    break
+                idat_end = body_end + 4
+            elif tag == b"IEND":
+                if length != 0:
+                    raise RenderError("invalid PNG IEND chunk")
+                saw_iend = True
+                pos = body_end + 4
+                break
         pos = body_end + 4
-    if not saw_ihdr or not saw_idat or not saw_iend:
+    if not saw_ihdr or idat_start is None or not saw_iend:
         raise RenderError("PNG is missing required chunks")
     if color_type == 3 and not saw_plte:
         raise RenderError("PNG palette image is missing PLTE")
     if pos != len(data):
         raise RenderError("trailing data after PNG IEND chunk")
-    expected_raw = _png_scanline_bytes(
-        width, png_height, color_type, bit_depth, interlace
+    filter_ranges = tuple(
+        _png_filter_ranges(width, png_height, color_type, bit_depth, interlace)
     )
-    if expected_raw <= 0 or expected_raw > MAX_PNG_RAW_BYTES:
-        raise RenderError("PNG image data is too large")
-    try:
-        decomp = zlib.decompressobj()
-        raw = decomp.decompress(b"".join(idat_parts), expected_raw + 1)
-        if decomp.eof is not True:
-            raise RenderError("truncated PNG compressed image data")
-        if decomp.unused_data != b"" or decomp.unconsumed_tail != b"":
-            raise RenderError("trailing data in PNG compressed image data")
-        if len(raw) != expected_raw:
-            raise RenderError("invalid PNG image data size")
-        if decomp.flush() != b"":
-            raise RenderError("unexpected trailing PNG decompressed data")
-    except zlib.error:
-        raise RenderError("invalid PNG compressed image data") from None
-    _png_validate_filters(
-        raw, width, png_height, color_type, bit_depth, interlace
-    )
+    _png_validate_idat(_png_idat_slices(view, idat_start, idat_end), filter_ranges)
     return width, png_height
 
 
@@ -3913,15 +3917,54 @@ def selfcheck():
                 + struct.pack(">I", zlib.crc32(tag + body) & 0xFFFFFFFF)
             )
 
+        def png_image(ihdr, *idat_parts, palette=None):
+            header = PNG_SIGNATURE + png_chunk(b"IHDR", ihdr)
+            if palette is not None:
+                header += png_chunk(b"PLTE", palette)
+            return (
+                header
+                + b"".join(png_chunk(b"IDAT", part) for part in idat_parts)
+                + png_chunk(b"IEND", b"")
+            )
+
         ihdr_rgb = struct.pack(">IIBBBBB", 4, 2, 8, 2, 0, 0, 0)
-        good_idat = zlib.compress((b"\x00" + b"\x00" * 12) * 2, 6)
-        good_png = (
-            PNG_SIGNATURE
-            + png_chunk(b"IHDR", ihdr_rgb)
-            + png_chunk(b"IDAT", good_idat)
-            + png_chunk(b"IEND", b"")
-        )
+        good_raw = b"\x00" * 26
+        good_idat = zlib.compress(good_raw, 6)
+        good_png = png_image(ihdr_rgb, good_idat)
         check("valid small PNG accepted", _parse_png(good_png) == (4, 2))
+        split_png = png_image(
+            ihdr_rgb, good_idat[:1], good_idat[1:-3], good_idat[-3:-1], good_idat[-1:]
+        )
+        check(
+            "split PNG zlib header and trailer accepted", _parse_png(split_png) == (4, 2)
+        )
+
+        wide_width = PNG_INFLATE_SLICE // 8
+        ihdr_wide = struct.pack(">IIBBBBB", wide_width, 2, 16, 6, 0, 0, 0)
+        wide_row = b"\x00" * (1 + wide_width * 8)
+        for compression in (0, 6):
+            wide_png = png_image(ihdr_wide, zlib.compress(wide_row * 2, compression))
+            check(
+                f"wide PNG rows accepted at level {compression}",
+                _parse_png(wide_png) == (wide_width, 2),
+            )
+
+        ihdr_adam7 = struct.pack(">IIBBBBB", 3, 3, 8, 2, 0, 0, 1)
+        adam7_raw = b"".join(
+            bytes([index % 5]) + b"\x00" * (3 * pass_width)
+            for index, pass_width in enumerate((1, 1, 2, 1, 1, 3))
+        )
+        adam7_png = png_image(ihdr_adam7, zlib.compress(adam7_raw))
+        check("tiny Adam7 passes accepted", _parse_png(adam7_png) == (3, 3))
+
+        ihdr_packed = struct.pack(">IIBBBBB", 9, 1, 1, 3, 0, 0, 0)
+        packed_png = png_image(
+            ihdr_packed,
+            zlib.compress(b"\x00\x55\x80"),
+            palette=b"\x00\x00\x00\xff\xff\xff",
+        )
+        check("packed PNG palette accepted", _parse_png(packed_png) == (9, 1))
+
         bad_crc = bytearray(good_png)
         bad_crc[-1] ^= 0xFF
         bad_color_ihdr = struct.pack(">IIBBBBB", 4, 2, 4, 2, 0, 0, 0)
@@ -4013,6 +4056,24 @@ def selfcheck():
                 + png_chunk(b"IDAT", good_idat + b"\xde\xad\xbe\xef")
                 + png_chunk(b"IEND", b""),
             ),
+            (
+                "bad PNG filter across output slices",
+                png_image(ihdr_wide, zlib.compress(wide_row + b"\x05" + wide_row[1:])),
+            ),
+            (
+                "PNG zlib EOF before the last byte",
+                png_image(ihdr_rgb, zlib.compress(good_raw[:-1])),
+            ),
+            (
+                "one surplus PNG image byte",
+                png_image(ihdr_rgb, zlib.compress(good_raw + b"\x00")),
+            ),
+            ("concatenated PNG zlib streams", png_image(ihdr_rgb, good_idat * 2)),
+            ("extra IDAT after PNG zlib EOF", png_image(ihdr_rgb, good_idat, good_idat)),
+            (
+                "over-expanding PNG image data",
+                png_image(ihdr_rgb, zlib.compress(good_raw + wide_row * 4)),
+            ),
         )
         for name, blob in malformed_pngs:
             try:
@@ -4020,6 +4081,13 @@ def selfcheck():
                 check(f"{name} rejected", False)
             except RenderError:
                 check(f"{name} rejected", True)
+
+        over_cap_ihdr = struct.pack(">IIBBBBB", 8192, 1536, 16, 6, 0, 0, 0)
+        try:
+            _parse_png(png_image(over_cap_ihdr, good_idat))
+            check("PNG raw cap enforced", False)
+        except RenderError as exc:
+            check("PNG raw cap enforced", str(exc) == "PNG image data is too large")
 
         fail_png = tmp_root / "pubfail.png"
         fail_html = tmp_root / "pubfail.html"

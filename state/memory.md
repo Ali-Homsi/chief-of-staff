@@ -378,3 +378,12 @@ Keep technical tangents and manufactured outrage out. Check raw source IDs manua
 **How** Merge a2aae75. In state/reply_learn.py keep source precedence and release the parent map after attribution.
 
 **Follow-up** Runtime savings remain unmeasured.
+- 2026-12-30: COMPUTE WINS.
+
+## 2026-12-30 - Bound PNG validation memory
+
+**What** Avoid storing the expanded image during validation.
+
+**How** Merge c70e575. In state/sheet_renderer.py check the zlib stream, expected length and row filters in 64 KiB slices.
+
+**Follow-up** Runtime savings remain unmeasured.
