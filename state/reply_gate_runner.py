@@ -1,7 +1,7 @@
 """Certify a cold batch in order. Dry runs never write a usable certificate."""
 
 import datetime as dt
-import argparse, concurrent.futures, json, os, re, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, io, json, os, re, subprocess, sys, tempfile, time
 from pathlib import Path
 from reply_graph import ROOT, RULES, query, digest, active_context
 
@@ -284,10 +284,18 @@ def run(drafts, candidates, tones, folder, workers=6, dry=False):
         return all(list(pool.map(one, items)))
 
 
+def _audit_records(f):
+    with io.BufferedReader(f) as reader:
+        for line in reader:
+            event = json.loads(line)
+            if not isinstance(event, dict):
+                raise ValueError("invalid audit record")
+            yield gh.authenticate("audit", event)
+
+
 def records():
     with gh.opened(AUDIT) as f:
-        for line in f:
-            yield gh.authenticate("audit", json.loads(line))
+        yield from _audit_records(f)
 
 
 def latest(events):
@@ -312,6 +320,54 @@ def lookup(tid, draft=None, *, certification=None):
     return data
 
 
+def _audit_version(f):
+    st = os.fstat(f.fileno())
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def _audit_batch(requests):
+    selected = {}
+    states = {}
+    with gh.opened(AUDIT) as f:
+        version = _audit_version(f)
+        for event in _audit_records(f):
+            h = event["reply_hash"]
+            status = event["status"]
+            tid = event["tweet_id"]
+            draft_hash = event["draft_hash"]
+            if status not in ("PASS", "FAIL"):
+                raise ValueError("invalid audit status")
+            states[h] = status
+            if status == "PASS" and tid in requests:
+                wanted, certification = requests[tid]
+                if draft_hash == wanted and (certification is None or h == certification):
+                    selected[tid] = event
+    # Keep the newest matching PASS even if its hash has since been revoked.
+    return version, {tid: (event, states[event["reply_hash"]]) for tid, event in selected.items()}
+
+
+def _audit_context(tid, matches):
+    if tid not in matches:
+        raise ValueError("missing review audit for " + tid)
+    event, status = matches[tid]
+    if not re.fullmatch("[a-f0-9]{64}", event["reply_hash"]) or status != "PASS":
+        raise ValueError("invalid or revoked review " + tid)
+    return context(STORE, event)
+
+
+def _current_audit_version():
+    with gh.opened(AUDIT) as f:
+        return _audit_version(f)
+
+
+def _confirm_audit_batch(requests, version, matches):
+    if _current_audit_version() == version:
+        return
+    new_version, new_matches = _audit_batch(requests)
+    if digest(new_matches) != digest(matches) or _current_audit_version() != new_version:
+        raise ValueError("review audit changed during verification")
+
+
 def context(store, r):
     h = r["reply_hash"]
     if not re.fullmatch("[a-f0-9]{64}", r["seal"]):
@@ -330,24 +386,30 @@ def stamp(item):
 def verify_push(drafts, candidates, tones, folder):
     items = _mechanics(drafts, list(candidates.values()), tones)
     notes = {}
-    for item in items:
+    for index, item in enumerate(items):
         tid = item["tweet_id"]
         receipt = gh.verify(folder, item)
-        data = lookup(tid, item["draft"], certification=gh.reply_hash(item))
+        if index == 0:
+            requests = {d["tweet_id"]: (digest(d["draft"]), gh.reply_hash(d)) for d in items}
+            version, matches = _audit_batch(requests)
+        data = _audit_context(tid, matches)
         if receipt != data["receipt"]:
             raise ValueError("unregistered receipt " + tid)
         notes[tid] = stamp(item)
+    _confirm_audit_batch(requests, version, matches)
     return notes
 
 
 def verify_envelope(doc):
     if not doc["items"] or len(set(i["tweet_id"] for i in doc["items"])) != len(doc["items"]):
         raise ValueError("empty or duplicate batch")
+    requests = {i["tweet_id"]: (digest(i["draft"]), None) for i in doc["items"]}
+    version, matches = _audit_batch(requests)
     items = []
     parents = []
     tones = {}
     for card in doc["items"]:
-        data = lookup(card["tweet_id"], card["draft"])
+        data = _audit_context(card["tweet_id"], matches)
         c = data["candidate"]
         if card.get("redraft", False) is not c.get("redraft", False):
             raise ValueError("wrong submission mode")
@@ -366,7 +428,9 @@ def verify_envelope(doc):
         parents.append(c)
         tones.update(data["tones"])
     _mechanics(items, parents, tones)
-    return {i["tweet_id"]: gh.reply_hash(i) for i in items}
+    certifications = {i["tweet_id"]: gh.reply_hash(i) for i in items}
+    _confirm_audit_batch(requests, version, matches)
+    return certifications
 
 
 def redraft_context(row):
@@ -418,13 +482,142 @@ def redraft_check(c, tones, draft):
 
 
 def selfcheck():
+    from unittest.mock import Mock, patch
+
+    def refused(call, message):
+        try:
+            call()
+        except ValueError as exc:
+            assert message in str(exc), str(exc)
+        else:
+            raise AssertionError(message)
+
+    def authenticate(domain, event):
+        if domain == "audit" and event.get("unauthenticated"):
+            raise ValueError("authentication failed")
+        return event
+
     assert latest([dict(reply_hash="a", status=s) for s in ("PASS", "FAIL")])["a"]["status"] == "FAIL"
-    try:
-        check_tone(dict(tweet_id="123", replies=0), {})
-    except ValueError:
-        pass
-    else:
-        raise AssertionError
+    with patch.object(gh, "authenticate", side_effect=authenticate) as auth:
+        refused(lambda: check_tone(dict(tweet_id="123", replies=0), {}), "thread snapshot")
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = Path(tmp).resolve() / "audit.jsonl"
+            store = audit.parent / "receipts"
+            receipts = {}
+
+            def certified(tid, revision):
+                item = dict(tweet_id=tid, draft="fixture " + tid, intent="fixture", facts=[],
+                            context_pack=dict(stances=[], rules=[]),
+                            graph_pack_hash=digest(revision), tone_proof_hash=digest(tid))
+                h = gh.reply_hash(item)
+                receipts[h] = {"fixture": h}
+                data = dict(item=item, candidate=dict(tweet_id=tid), tones={}, receipt=receipts[h])
+                seal = digest(data)
+                gh.write(store / (seal + ".context"), data)
+                return item, dict(tweet_id=tid, draft_hash=digest(item["draft"]), reply_hash=h,
+                                  status="PASS", at=1, seal=seal)
+
+            def lines(*events):
+                return "".join(json.dumps(event) + "\n" for event in events).encode()
+
+            def verified(folder, item):
+                return receipts[gh.reply_hash(item)]
+
+            old, old_pass = certified("101", 1)
+            new, new_pass = certified("101", 2)
+            other, other_pass = certified("102", 1)
+            revoke = dict(new_pass, status="FAIL")
+            unrelated = dict(revoke, tweet_id="103", reply_hash=digest("unrelated"))
+            events = [old_pass, dict(old_pass, status="FAIL"), old_pass, other_pass, new_pass]
+            baseline = lines(*events)
+            doc = {"items": [new, other]}
+            expected = {item["tweet_id"]: gh.reply_hash(item) for item in doc["items"]}
+            candidates = {item["tweet_id"]: item for item in doc["items"]}
+
+            def push():
+                return verify_push([old, other], candidates, {}, store)
+
+            def envelope():
+                return verify_envelope(doc)
+
+            def during_verification(change):
+                def verify(folder, item):
+                    if item["tweet_id"] == other["tweet_id"]:
+                        change()
+                    return verified(folder, item)
+                return patch.object(gh, "verify", side_effect=verify)
+
+            def append(tail):
+                with audit.open("ab") as f:
+                    f.write(tail)
+
+            def replace(contents):
+                replacement = audit.with_suffix(".new")
+                replacement.write_bytes(contents)
+                replacement.replace(audit)
+
+            mechanics = Mock(side_effect=lambda items, *_: items)
+            with (patch.dict(globals(), AUDIT=audit, STORE=store, _mechanics=mechanics),
+                  patch.object(gh, "verify", side_effect=verified)):
+                audit.write_bytes(baseline)
+                auth.reset_mock()
+                assert envelope() == expected
+                assert auth.call_count == len(events)
+                auth.reset_mock()
+                assert push() == {item["tweet_id"]: stamp(item) for item in (old, other)}
+                assert auth.call_count == len(events)
+
+                append(lines(revoke))
+                refused(envelope, "revoked review 101")
+                refused(lambda: lookup("101", new["draft"]), "revoked review 101")
+                assert lookup("101", old["draft"], certification=gh.reply_hash(old))["item"] == old
+
+                with patch.object(gh, "verify", return_value={"mismatch": True}):
+                    audit.write_bytes(baseline)
+                    refused(push, "unregistered receipt")
+                    refused(envelope, "receipt mismatch")
+
+                for tail, message in ((b"{\n", "Expecting property name"),
+                                      (b"[]\n", "invalid audit record"),
+                                      (lines(dict(unrelated, status="unknown")), "invalid audit status"),
+                                      (lines(dict(unrelated, unauthenticated=True)), "authentication failed")):
+                    audit.write_bytes(baseline + tail)
+                    refused(envelope, message)
+                    audit.write_bytes(baseline)
+                    with during_verification(lambda: append(tail)):
+                        refused(envelope, message)
+
+                audit.write_bytes(baseline)
+                auth.reset_mock()
+                mechanics.reset_mock()
+                with during_verification(lambda: append(lines(unrelated))):
+                    assert envelope() == expected
+                assert auth.call_count == 2 * len(events) + 1
+                assert mechanics.call_count == 1
+
+                audit.write_bytes(baseline)
+                with during_verification(lambda: append(lines(revoke))):
+                    refused(envelope, "review audit changed during verification")
+
+                audit.write_bytes(baseline)
+                with during_verification(lambda: replace(lines(*events[:-1]))):
+                    refused(envelope, "review audit changed during verification")
+
+                audit.write_bytes(baseline)
+                auth.reset_mock()
+                with during_verification(lambda: replace(baseline)):
+                    assert envelope() == expected
+                assert auth.call_count == 2 * len(events)
+
+                current_version = _current_audit_version
+
+                def changing_version():
+                    append(lines(unrelated))
+                    return current_version()
+
+                with patch.dict(globals(), _current_audit_version=changing_version):
+                    refused(envelope, "review audit changed during verification")
+
     print("runner PASS")
 
 
