@@ -3203,14 +3203,15 @@ def show_cmd(rest):
         print("(invalid drafts list)")
     else:
         for draft in drafts:
+            pushed = draft.get("pushed", False) if isinstance(draft, dict) else None
             try:
-                canon = _canon_did(draft.get("id")) if isinstance(draft, dict) else None
+                canon = _canon_did(draft.get("id")) if isinstance(pushed, bool) else None
             except ValueError:
                 canon = None
             if canon is None:
                 print("(invalid draft record)")
                 continue
-            status = "pushed" if draft.get("pushed") else "saved"
+            status = "pushed" if pushed else "saved"
             print(f"{canon} {status}")
     print("Use cosctl.py show --draft D3 to read one full draft.")
     return 0
@@ -3248,7 +3249,14 @@ def _show_selfcheck():
                 saved = {"id": " d7 ", "pushed": False, "text": "BODY_SAVED 雪"}
                 pushed = {"id": "D3", "pushed": True, "text": "BODY_PUSHED été", "extra": [1, 2]}
                 legacy = {"id": "D5", "text": "BODY_LEGACY"}
-                drafts = [saved, "INVALID_ROW", {"id": "INVALID_ID", "text": "BODY_INVALID"}, pushed, legacy]
+                malformed_flags = [
+                    {"id": f"D{index}", "pushed": flag, "text": "BODY_INVALID_FLAG"}
+                    for index, flag in enumerate(("false", 1, 0, None, [], {"private": "FLAG_PRIVATE"}), 10)
+                ]
+                drafts = [
+                    saved, "INVALID_ROW", {"id": "INVALID_ID", "text": "BODY_INVALID"},
+                    *malformed_flags, pushed, legacy,
+                ]
                 cos.MEM.write_text(memory, encoding="utf-8")
                 cos.jsave(cos.TASKS, [task, {"id": "T2", "done": True, "text": "COMPLETED_TASK"}])
                 cos.jsave(cos.DRAFTS, drafts)
@@ -3257,8 +3265,14 @@ def _show_selfcheck():
                 rc, out, err = run()
                 legacy_output = prefix + json.dumps(drafts, indent=1) + "\n"
                 assert rc is None and out.encode() == legacy_output.encode() and not err, "exact legacy bytes"
-                brief = prefix + "Drafts\nD7 saved\n(invalid draft record)\n(invalid draft record)\nD3 pushed\nD5 saved\n"
-                assert run("--brief") == (0, brief + hint, ""), "brief order, status, and omission of draft bodies"
+                brief = (
+                    prefix + "Drafts\nD7 saved\n"
+                    + "(invalid draft record)\n" * (2 + len(malformed_flags))
+                    + "D3 pushed\nD5 saved\n" + hint
+                )
+                rc, out, err = run("--brief")
+                assert "BODY_" not in out and "FLAG_PRIVATE" not in out, "brief omits draft bodies and flag values"
+                assert (rc, out, err) == (0, brief, ""), "brief order and status"
                 assert run("--draft", " d3 ") == (0, json.dumps(pushed, indent=1) + "\n", ""), "one full draft"
 
                 for args in [("--bad",), ("--brief", "D3"), ("--draft",), ("--draft", "D3", "D7"),
