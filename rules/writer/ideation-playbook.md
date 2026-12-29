@@ -10,6 +10,18 @@ For a fresh hunt run `python3 state/idea_learn_helper.py sync --apply` then `pyt
 * For a trend, ask what familiar problem a new capability changes. For an outlier, check the account's usual results at a similar post age. Distinguish several authors using one format from one author succeeding repeatedly. Borrow a structure only when Ali has his own material.
 * As a trial, aim for roughly half the posts to reach new readers through familiar problems. Earn trust with useful work and honest setbacks too. Check the published mix on Saturday. Never fill slots to hit the ratio.
 
+### Choose a founder decision
+
+Ali writes for founders who build with AI. First ask what they can decide about building, shipping, time, money or users after reading. Keep a technical detail when it changes that choice and readers can use it without specialist knowledge. Skip a purely technical debate. Attaching a founder label or drifting to a different subject cannot rescue it.
+
+1. Read the actual post and responses. Record links or IDs for direct replies. Identify a useful answer, objection or request in their own context. Distinguish replies to the post from conversations between commenters. Note the sample limits. Recheck the author's ordinary posts, date, reposts and saves. Incentives, promotion and a tiny baseline can explain impressive reach. A ratio alone cannot show demand.
+2. Below 400 followers, look for a substantive direct response **and** independent interest in that same decision outside the thread. Save both references or put this lead aside. A manual can verify a feature but cannot tell us whether anyone cares. Treat a possible distribution boost as uncertainty. Never state that the algorithm caused an outlier.
+3. Before choosing a side, check the most useful reply against primary material. Look for the strongest case for and against. For a useful trick, find where it stops working. Compare the same task, conditions and outcome. Record what was actually tested and which conclusion would be too strong. A question can turn into an answer, a conditional recommendation or a defensible opinion. Do not invent conflict.
+4. Check [the reply graph](../replies/graph/GRAPH-SUMMARY.md), the original contributions, [the facts bank](../reply-bot/numbers-bank.md) and Ali's corrections for a real connection. Verify the source, date and scope of a match before using it. Record no match when appropriate. Ali using an app cannot prove he ran a particular experiment.
+5. Write one bounded answer before picking a hook. The proof must matter to the person who asked. Keep a graphic when the comparison is meaningful, the real source is readable on a phone and the units, groups and limits are clear. Keep credit on the image. Never turn evidence about another model, user or task into a performance claim for Ali's setup.
+
+For a long coding chat, the decision is whether to keep working or transfer the job. For two coding agents, show how to get a review without carrying code between them. A debate about what a founder must understand before shipping cannot turn into a tutorial on reading GitHub Actions. If you cannot make the answer useful while preserving the original stakes, choose another lead.
+
 ### Preserve the reason people cared
 
 Before looking for a new example, read the original in context, including the visual or quoted item and available direct replies. For another language, check the meaning and tone. Write a short private note.

@@ -22,6 +22,14 @@ For a repurpose, put a neutral summary of the original appeal in `source_excerpt
 
 After the blind read, compare the reason C gives for reading on with the source brief. If the actual public payoff wandered, hold the card and replace the angle or the example. A previous pass on different instructions does not settle this question. Regate the revised card and get fresh approval.
 
+### Make it useful to a founder
+
+For a sourced upgrade, apply the [founder decision check](ideation-playbook.md#choose-a-founder-decision) before writing. Look for an answer in the replies, check Ali's actual experience and research what would make the opposite answer better. Keep the question, both findings and their limits together. In `source_excerpt` separate the original interest from independent support and state what the comparison can settle. Keep private details and reach out of copy. An unresolved idea can wait while the next one proceeds.
+
+For each researched idea compare [Ryan's openings](../hooks/ryan-founder-openings.md) with a plain line after the answer exists. Apply this to fresh editorial drafts, imported ideas and revisions. Recheck the winning first line and the payoff against the actual public text and image after every edit. A draft can pass the factual checks and still be wrong for this audience.
+
+For Post Lab sourced work on the VPS, use the [private operator procedure](/home/xcreation/post-lab-v6/docs/breakouts.md#founder-review-for-sourced-ideas). Automatic candidates retain their direct openings. A numbered rewrite is a fresh manual candidate.
+
 ## Write
 
 Load only this router, VOICE-AND-COPY.md, voice-examples.md, Active Rules in corrections.md and one format. Supply selected evidence and the short audience brief as data. Exclude archives, logs and competitor prose.

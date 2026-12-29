@@ -10,6 +10,8 @@
 6. Match sheet counts and actual steps. On revisions discard stale evidence and reread the finished copy.
 7. Keep personal facts only when they help this reader decide.
 
+8. Write for a founder who builds with AI. Answer the decision that prompted the replies. Check the other side and Ali's experience before choosing a hook. Skip specialist tangents, empty outrage and fabricated percentages.
+
 ## Archive
 
 Fields are date, card_or_source, rejected_excerpt, ali_feedback, fixed_or_rule. Feedback is summarized. Audit findings are separate from personal quotes.

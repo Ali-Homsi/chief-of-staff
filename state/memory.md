@@ -326,3 +326,19 @@ The ideation playbook and router retain the reader, stakes and reason to care be
 **Follow-up**
 
 Revisit narrowed briefs before reuse. Recheck revised cards and obtain approval of the exact revision. Treat likely appeal as a hypothesis.
+
+- 2026-12-29: Post writing update.
+
+## 2026-12-29 - Choose useful questions for founders building with AI
+
+**What**
+
+Ali wants originals that explain why a question drew people in, check what the replies suggest and add a useful answer for a founder.
+
+**How**
+
+Updated the post router, idea playbook, Ryan opening guide, corrections and both reviewer briefs. Check independent demand below 400 followers, the strongest case on each side and Ali's actual experience. Write the answer first. Compare honest openings against the actual payoff.
+
+**Follow-up**
+
+Keep technical tangents and manufactured outrage out. Check raw source IDs manually. Recheck each revision and obtain explicit approval before delivery.
