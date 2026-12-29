@@ -39,7 +39,7 @@ def image_needed(it):
 
 
 def png_dims(data):
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
+    if len(data) < 24 or data[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR":
         return None
     return struct.unpack(">II", data[16:24])
 
@@ -52,7 +52,11 @@ def jpeg_dims(data):
         if data[i] != 0xFF:
             return None
         marker, length = data[i + 1], struct.unpack(">H", data[i + 2:i + 4])[0]
+        if marker in (0x00, 0xD9, 0xDA, 0xFF) or length < 2 or i + 2 + length > n:
+            return None
         if marker in (0xC0, 0xC1, 0xC2):
+            if length < 7:
+                return None
             h, w = struct.unpack(">HH", data[i + 5:i + 9])
             return w, h
         i += 2 + length
@@ -63,10 +67,10 @@ def webp_dims(data):
     if data[:4] != b"RIFF" or data[8:12] != b"WEBP":
         return None
     kind = data[12:16]
-    if kind == b"VP8 " and len(data) >= 30:
+    if kind == b"VP8 " and len(data) >= 30 and data[23:26] == b"\x9d\x01\x2a":
         w, h = struct.unpack("<HH", data[26:30])
         return w & 0x3FFF, h & 0x3FFF
-    if kind == b"VP8L" and len(data) >= 25:
+    if kind == b"VP8L" and len(data) >= 25 and data[20] == 0x2F:
         bits = struct.unpack("<I", data[21:25])[0]
         return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
     if kind == b"VP8X" and len(data) >= 30:
@@ -77,8 +81,12 @@ def webp_dims(data):
 
 
 def dims_of(path):
-    data = Path(path).read_bytes()
-    return png_dims(data) or jpeg_dims(data) or webp_dims(data)
+    with Path(path).open("rb") as image:
+        header = image.read(30)
+        if header.startswith(b"\xff\xd8"):
+            image.seek(0)
+            return jpeg_dims(image.read())
+    return png_dims(header) or webp_dims(header)
 
 
 def write_png(path, w, h, rgb=(240, 240, 240)):
@@ -211,12 +219,48 @@ def selfcheck():
         fails = check(it, min_side=600)
         if bool(fails) != should_fail:
             bad.append(f"{name}: expected fail={should_fail}, got {fails}")
+
+    # Dimension prefixes are enough for this gate. JPEG has a full APP1 segment before SOF0.
+    png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + struct.pack(">II", 800, 600)
+    vp8 = b"RIFF\x16\x00\x00\x00WEBPVP8 \x0a\x00\x00\x00"
+    vp8 += b"\x10\x00\x00\x9d\x01\x2a" + struct.pack("<HH", 800, 600)
+    vp8l = b"RIFF\x12\x00\x00\x00WEBPVP8L\x05\x00\x00\x00\x2f"
+    vp8l += struct.pack("<I", 799 | (599 << 14))
+    vp8x = b"RIFF\x16\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00"
+    vp8x += b"\x00" * 4 + (799).to_bytes(3, "little") + (599).to_bytes(3, "little")
+    sof = b"\xff\xc0\x00\x0b\x08" + struct.pack(">HH", 600, 800) + b"\x01\x01\x11\x00"
+    jpeg = b"\xff\xd8\xff\xe1" + struct.pack(">H", 60002) + b"\x00" * 60000 + sof
+    dimensions = (800, 600)
+    dimension_cases = [
+        ("PNG", png, dimensions),
+        ("VP8", vp8, dimensions),
+        ("VP8L", vp8l, dimensions),
+        ("VP8X", vp8x, dimensions),
+        ("JPEG with long metadata", jpeg, dimensions),
+        ("short PNG", png[:-1], None),
+        ("short VP8", vp8[:-1], None),
+        ("short VP8L", vp8l[:-1], None),
+        ("short VP8X", vp8x[:-1], None),
+        ("short JPEG", jpeg[:-5], None),
+        ("invalid PNG chunk", png[:12] + b"IDAT" + png[16:], None),
+        ("invalid VP8 start code", vp8[:23] + b"\x00" + vp8[24:], None),
+        ("invalid VP8L signature", vp8l[:20] + b"\x00" + vp8l[21:], None),
+        ("invalid JPEG marker", b"\xff\xd8\xff\x00\x00\x02" + sof, None),
+        ("invalid JPEG frame length", b"\xff\xd8" + sof[:2] + b"\x00\x02" + sof[4:], None),
+        ("unsupported header", b"GIF89a", None),
+    ]
+    sample = tmp / "dimension-header"
+    for name, data, expected in dimension_cases:
+        sample.write_bytes(data)
+        actual = dims_of(sample)
+        if actual != expected:
+            bad.append(f"{name}: expected dimensions {expected}, got {actual}")
     if bad:
         print("selfcheck FAIL:")
         for b in bad:
             print(" ", b)
         return 1
-    print("lint-images selfcheck ok:", len(cases), "cases")
+    print("lint-images selfcheck ok:", len(cases) + len(dimension_cases), "cases")
     return 0
 
 

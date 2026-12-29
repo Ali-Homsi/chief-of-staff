@@ -24,11 +24,40 @@ def draft_hash(d, *, image_bytes=None):
     obj = {k: norm(d.get(k, '')) for k in FIELDS}
     raw_path = d.get('image_path')
     path = Path(raw_path).expanduser() if raw_path else None
-    if image_bytes is None and path and path.is_file():
-        image_bytes = path.read_bytes()
-    obj['image_sha256'] = hashlib.sha256(image_bytes).hexdigest() if image_bytes is not None else ''
+    image_digest = ''
+    if image_bytes is not None:
+        image_digest = hashlib.sha256(image_bytes).hexdigest()
+    elif path and path.is_file():
+        image_hash = hashlib.sha256()
+        with path.open('rb') as image:
+            while chunk := image.read(64 * 1024):
+                image_hash.update(chunk)
+        image_digest = image_hash.hexdigest()
+    obj['image_sha256'] = image_digest
     raw = json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(',', ':'))
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _selfcheck_image_hash():
+    from tempfile import TemporaryDirectory
+
+    with TemporaryDirectory() as directory:
+        path = Path(directory) / 'image.bin'
+        draft = {'image_path': str(path)}
+        missing_hash = draft_hash(draft)
+        path.write_bytes(b'')
+        empty_hash = draft_hash(draft)
+        assert empty_hash != missing_hash
+
+        data = b'\x00\xff' * (64 * 1024) + b'\x00'
+        path.write_bytes(data)
+        original_hash = draft_hash(draft)
+        assert original_hash == draft_hash(draft, image_bytes=data)
+        assert empty_hash == draft_hash(draft, image_bytes=b'')
+
+        path.write_bytes(data[:-1] + b'\x01')
+        assert draft_hash(draft) != original_hash
+        assert draft_hash(draft, image_bytes=data) == original_hash
 
 
 def status_identity(url):
