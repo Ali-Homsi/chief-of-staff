@@ -13,7 +13,7 @@ These are Ali's instructions from December 30, 2026 Damascus. Keep other writers
 ```sh
 cd ~/post-lab-v6
 .venv/bin/python -m plv6.founder_feedback sync
-.venv/bin/python -m plv6.post_performance sync --export "$V6_EXPORT"
+.venv/bin/python -m plv6.post_performance sync --export "$V6_EXPORT" --drafts "$VERIFIED_METADATA"
 .venv/bin/python -m plv6.post_performance report
 ```
 
