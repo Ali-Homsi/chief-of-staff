@@ -388,6 +388,9 @@ def content_fails(it, ld, path=None):
             f.append(f"em/en dash in {fname}")
         if "--" in scan:
             f.append(f"double hyphen in {fname}")
+    if it.get("postlab_intent") != "typography" and re.search(
+            r"\b(?:em|en)[ -]?dash(?:es)?\b", text + "\n" + img, re.I):
+        f.append("private CoS punctuation rule leaked into public copy (em/en dash mention)")
     for fname, val in (("text", text), ("image_text", img), ("alt", alt), ("cta", cta)):
         if not val:
             continue
@@ -424,6 +427,9 @@ def content_fails(it, ld, path=None):
             f.append("source_age_h must be a finite non-negative number")
     hook_raw = it.get("hook")
     direct = hook_raw == "direct"
+    if (direct and it.get("postlab_v6") is True and not gh.quote(it)
+            and not str(it.get("quote_url") or "").strip()):
+        f.append("Post Lab v6 original post requires a numbered Ryan hook # 1..50 (not direct)")
     hook = None
     if hook_raw is not None and not direct:
         if isinstance(hook_raw, bool):
@@ -863,6 +869,10 @@ def selfcheck():
         add("original idea needs a Ryan hook", bad(drop(v2, "hook"), "original post idea needs a Ryan hook"))
         direct = mut(v2, hook="direct")
         add("direct opening passes with fixture ranges", clean(direct))
+        v6_direct = mut(direct, postlab_v6=True)
+        add("v6 original direct opening fails",
+            bad(v6_direct, "Post Lab v6 original post requires a numbered Ryan hook # 1..50 (not direct)"))
+        add("v6 original numbered hook passes", clean(mut(v6_direct, hook=8)))
         add("direct template is literal direct", gh.template(direct) == "direct")
         add("direct hook changes draft hash", gh.draft_hash(direct) != gh.draft_hash(v2))
         add("direct still needs 3 angles",
@@ -879,7 +889,19 @@ def selfcheck():
         add("direct malformed hooks list fails opener guard", bad(mut(direct, hooks_tested="nope"), "OPENER_UNTESTED"))
         add("quote with direct and tested openings passes mechanics",
             clean(mut(quote, hook="direct", hooks_tested=v2["hooks_tested"])))
+        add("v6 quote with direct and tested openings passes mechanics",
+            clean(mut(quote, hook="direct", hooks_tested=v2["hooks_tested"], postlab_v6=True)))
         add("quote with direct alone fails", bad(mut(quote, hook="direct"), "OPENER_UNTESTED"))
+
+        copy_failure = "private CoS punctuation rule leaked into public copy (em/en dash mention)"
+        punctuation_text = mut(v2, text=base_text + "\nremove em dashes")
+        punctuation_image = mut(v2v, image_text=v2v["image_text"] + "\nEN-DASH")
+        add("punctuation rule mention in post text fails", bad(punctuation_text, copy_failure))
+        add("punctuation rule mention in image text fails", bad(punctuation_image, copy_failure))
+        add("typography intent allows punctuation rule mention in post text",
+            not bad(mut(punctuation_text, postlab_intent="typography"), copy_failure))
+        add("typography intent allows punctuation rule mention in image text",
+            not bad(mut(punctuation_image, postlab_intent="typography"), copy_failure))
         add("quote without hooks keeps null template", gh.template(quote) is None)
         add("2 angles fails", bad(mut(v2, angles_tested=["angle a", "angle b"]), "angles_tested must"))
         add("5 angles passes", clean(mut(v2, angles_tested=["angle a", "angle b", "angle c", "angle d", "angle e"])))

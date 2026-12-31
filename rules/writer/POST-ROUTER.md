@@ -22,7 +22,7 @@ For a sourced idea, follow the [source review](ideation-playbook.md#preserve-the
 
 For a repurpose, put a neutral summary of the original appeal in `source_excerpt` separately from the facts supporting the new contribution. Keep that summary fixed across revisions unless the source was misunderstood. In `why` retain the reader's question or promise and identify what Ali adds. Check both against the original before saving, including imported candidates. Return a narrowed brief to research. Each angle must still deliver what the reader came for.
 
-After the blind read, compare the reason C gives for reading on with the source brief. If the actual public payoff wandered, hold the card and replace the angle or the example. A previous pass on different instructions does not settle this question. Regate the revised card and get fresh approval.
+After the blind read, compare the reason C gives for reading on with the source brief. If the actual public payoff wandered, hold the card and replace the angle or the example. A previous pass on different instructions does not settle this question. Regate the revised card and apply the delivery rules below.
 
 ### Make it useful to a founder
 
@@ -53,7 +53,7 @@ Require images on all Grok Bot posts, including quotes and threads. Blank redraf
 
 Unless the quote frames it, compare five approaches in fresh context. Try claim, callout, puzzle, outcome, disagreement, story, count or proof. Include a plain line from the body. Move the strongest detail up. Read the pair aloud. Does line one earn line two through benefit, novelty, curiosity, emotion or identity? Can a short post stand alone?
 
-Use `hook: "direct"` for specific observations, decisions or questions with stakes. Declare numbered hooks and match rules/hooks/ryan-50-hooks.md. Skip 4, 31, how cooked and bare stat teasers.
+For Post Lab v6 original posts (`postlab_v6: true` without `quote_url`), `hook: "direct"` is banned: every original v6 post MUST declare and match a real numbered Ryan hook (`1..50`, skipping 4 and 31) from `rules/hooks/ryan-50-hooks.md` or `rules/hooks/ryan-founder-openings.md`, with distinct hooks across a batch. Only source-framed Direct QTs may omit a numbered Ryan hook. Outside v6, `hook: "direct"` remains available for specific observations, decisions or questions with stakes. Skip 4, 31, how cooked and bare stat teasers.
 
 ## Review
 
@@ -63,7 +63,7 @@ Use a valid source prefix in why. Keep Ali's actual question. State what readers
 
 Save via `cosctl.py add-draft`. Run `python3 cosctl.py gate D1` for the actual ID. A checks mechanics, B evidence and value, C is a fresh agent reading public words only. Never self-approve. Reconsider the weakest line even on PASS. Return each failed line, reason and fix to the original drafter. Regate every edit. Hold on missing review or two failed repairs.
 
-Show one passing draft in chat with ID, media and Damascus window. Option B stays paused. Only after Ali's explicit `/push D1` for that revision run `python3 cosctl.py push D1 --approved-by-ali`. Reconcile pending delivery before retry.
+**Requested post-idea batches and dashboard Redraft clicks (Ali, Dec 30, 2026 Damascus):** when Ali asks for post ideas, push each qualifying card straight to Post Ideas via `python3 cosctl.py push D1 --approved-by-ali` immediately as soon as it passes all gates (A, B, and C, plus 24-hour freshness, strict outlier bar, viral-analyst breakdown, and numbered Ryan hook for v6), without waiting for the rest of the batch or a second `/push` confirmation (respect any explicit hold/local-only request), then show the pushed cards and IDs in chat inside copy-ready fenced `text` blocks (never `>` blockquotes). Dashboard Redraft clicks also authorize auto-pushing the gated replacement directly onto that card and recording `cosctl.py redraft-result <tag> replaced "<one line>"`. For single ad-hoc drafts, articles, or unrequested/scheduled runs, show one passing draft in chat with ID, media and Damascus window and push only after Ali's explicit `/push D1` for that revision. Option B stays paused. Reconcile pending delivery before retry.
 
 ## Operations
 

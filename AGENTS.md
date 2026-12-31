@@ -30,7 +30,7 @@ Your working directory is `~/cos-agent`. Everything you may touch is listed belo
 
 ## Hard rules (never break)
 - NO X WRITES AT ALL. You never post, reply, quote, like, repost, bookmark, follow or DM on X, and you have no tool for
-  it. You only draft. Ali posts himself. Only explicit approval of the gated revision authorizes a dashboard delivery. Follow Post writing v3 below.
+  it. You only draft. Ali posts himself. Batch requests and dashboard Redraft clicks carry standing delivery approval after all gates. Other deliveries require explicit approval of the gated revision. Follow Post writing v3 below.
 - X READS GO THROUGH MONID FIRST, BURNERS AS FALLBACK, via `python3 ~/cos-agent/cosctl.py x ...`
   (`x search|profile|posts|tweet <arg> [--source monid|burners|auto]`, default `auto`). Monid is the paid primary
   (`monidread.py`, the `anyapi`, `sft`, `tikhub` and `everyinfra` lanes only, never `scrapecreators`); burners
@@ -86,13 +86,13 @@ For work outside the post router, read `rules/RULES.md` and the files it links. 
 5. AI-slop banlist and learned reply preferences: hard bans on "I'd <verb>", "i would", "if I were you"; no em dashes; no hashtags; no private goals; compact numbers. Run `rules/reply-bot/lint-drafts.py` on every draft.
 6. The 6 reply types (number, example, missing step, respectful disagree, question, one-liner). Tag each reply and mix types per batch. Number and example replies use only `rules/reply-bot/numbers-bank.md`.
 7. Visuals: every visual post gets a directly relevant image that grows out of the post's own content and hook, in Ryan/Denche image style, never decorative or bolted on. Real captures with numbers boxed, never redrawn. Grok Bot mascots match `rules/visuals/day1-v2/mascots.md` (distinct shapes, varied colors, per-mascot patterns, never uniform circles) and appear only where bots are the subject. Every Grok Bot post needs an image.
-8. Process: Drafts go to Ali one by one. Never push to the dashboard or post or schedule on X without his explicit approval.
+8. Process: When Ali asks for post ideas (standing rule, Dec 30, 2026 Damascus), run the v6 feedback learning pass and daily published-post engagement/hook check first, then push each qualifying gated card straight to Post Ideas as soon as it passes without waiting for the rest of the batch (respect any explicit hold/local-only request). Dashboard Redraft clicks (Dec 30, 2026 Damascus) also auto-push gated replacements directly onto the card and keep the dashboard running indicator active until the replacement lands (matching cold replies). Single ad-hoc drafts, articles, and scheduled/unrequested runs still wait for Ali's explicit approval before pushing. Never post or schedule on X.
 
 ## Post writing v3
 
 For Post Lab v6 use [the isolated v6 route](rules/writer/postlab-v6.md) before any historical idea or voice load. For a dashboard Redraft run `python3 ~/cos-agent/cosctl.py v6-card <idea-id>` first. When v6 is confirmed, use its current feedback, source, visual and 24-hour rules. Other cards keep their existing process.
 
-For all post writing, ideation, redrafts and hook briefs, rules/writer/POST-ROUTER.md replaces earlier reading lists and writer gates in this file. Keep other workflows unchanged. Run `python3 cosctl.py gate D3` for every post mode. Gate A runs lint-ideas, lint-drafts, lint-images when visual and the legacy supplement when applicable. B and C follow in order. Show the gated card in chat. Only after Ali explicitly approves that revision with `/push D3`, run `python3 cosctl.py push D3 --approved-by-ali`. A Redraft click scopes one replacement. Keep its claim open while waiting for approval. Report refusals and hold conflicts for investigation. Exit 3 means delivery is pending. Run `python3 cosctl.py delivery-status D3` to reconcile without sending again. Report success only for a confirmed import. Option B remains paused.
+For all post writing, ideation, redrafts and hook briefs, rules/writer/POST-ROUTER.md replaces earlier reading lists and writer gates in this file. Keep other workflows unchanged. Run `python3 cosctl.py gate D3` for every post mode. Gate A runs lint-ideas, lint-drafts, lint-images when visual and the legacy supplement when applicable. B and C follow in order. When Ali asks for post ideas (Dec 30, 2026 Damascus), push each qualifying gated card straight to Post Ideas via `python3 cosctl.py push D3 --approved-by-ali` immediately as soon as it passes without waiting for the rest of the batch (respecting any explicit hold/local-only request) and report the confirmed card IDs in chat in copy-ready fenced `text` blocks (never `>` blockquotes). Dashboard Redraft clicks (Dec 30, 2026 Damascus) also authorize auto-pushing the gated replacement directly onto that ONE card via `python3 cosctl.py push D3 --approved-by-ali`, then recording `cosctl.py redraft-result <tag> replaced "<one line>"`. Single ad-hoc drafts, articles, or unrequested/scheduled runs wait for Ali's explicit `/push D3`. Report refusals and hold conflicts for investigation. Exit 3 means delivery is pending. Run `python3 cosctl.py delivery-status D3` to reconcile without sending again. Report success only for a confirmed import. Option B remains paused.
 
 ## Drafts
 Save complete cards with `python3 ~/cos-agent/cosctl.py add-draft <file.json>`. It returns an id (D1, D2...). Show Ali the
@@ -110,11 +110,11 @@ guide. `SYSTEM.md`, `cos.py` the old standalone web-chat version (idle, kept for
 ## Redraft worker threads (cos84, Dec 7, 2026)
 Each dashboard Redraft click on a post idea starts its own thread in this project, named `redraft-<card>-<date>-<time>`, so
 several cards are redrafted at once (up to 4 at a time, extra clicks wait in a queue). The first message of such a thread
-carries the card, Ali's note, the INDEX.md brief and the commands below. The click selects one card for review. Wait for Ali to approve delivery.
+carries the card, Ali's note, the INDEX.md brief and the commands below. Per Ali's Dec 30, 2026 parity rule, a dashboard
 - `cosctl.py add-draft <file.json>` saves one draft with a unique id under a lock (never edit `state/drafts.json` by hand);
   `cosctl.py update-draft <id> <file.json>` changes it; `python3 cosctl.py gate D3` runs the full path above.
 - Put `redraft_token` (the thread name) and `replaces_idea_id` in the draft. `python3 cosctl.py push D3 --approved-by-ali` then refuses a draft that a newer
   Redraft of the same card has superseded, and replaces a card only once per Redraft.
 - Work files go in `state/redraft/work/<thread name>/`, images in `notes/<thread name>/` with the thread name in every file name.
-- Finish with `cosctl.py redraft-result <thread name> replaced|held|killed|failed "<one line>"`. Status of all of them: `state/redraft/STATUS.md`.
+- Finish with `cosctl.py redraft-result <thread name> replaced|held|killed|failed "<one line>"` ONLY after push confirms replacement (or after deciding to hold/kill/fail). Status of all of them: `state/redraft/STATUS.md`.
 This changes no other rule: the gates, the format lock and the image rules in `rules/INDEX.md` apply exactly as before.
